@@ -983,6 +983,13 @@
 - PDF window gained "COM / other" (unticking any type used to drop every COM job).
 - 12 tests `test_work_plan_sheet_pdf.py` (read the real PDF back with pdftotext), 3 `PdfFilterModal.test.tsx`.
 
+### Hours bars on the team-pool cards — 2026-11-30, NOT PUSHED
+- Ali chose option B (mockup U7JoA7K643uQ5tgXQCG9g1): one tiny bar per plan day (full = 8 h shift) +
+  average over his WORKING days (not off/leave; 0 h days count). Green ≤6 h, orange ≤8, red >8.
+  Hours = estimated_hours of every job he is on that day. Hover = each day + average.
+- `utils/crew-hours.ts`, `components/work-planning/DayHoursBars.tsx`, on `DraggableTeamMember`.
+  Before this nothing on the board showed hours per person (the badge counts JOBS). 6 tests. Web only.
+
 ### Still open
 - **SAP sync is at 97% of server memory (2026-11-27).** Render Starter = 512 MB (limit 537 MB).
   The 14:06 UTC in-process sync peaked at 519 MB. `flask rebuild-pool` in the shell starts a SECOND

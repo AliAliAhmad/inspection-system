@@ -112,6 +112,8 @@ import { PrmOverdueButton, PrmOverdueTag } from '../../components/work-planning/
 import { EqtAvailabilityButton, EqtAvailabilityTag } from '../../components/work-planning/EqtAvailability';
 import { LastPmLine } from '../../components/work-planning/LastPm';
 import { shortName } from '../../utils/short-name';
+import { hoursByUserAndDate } from '../../utils/crew-hours';
+import { DayHoursBars } from '../../components/work-planning/DayHoursBars';
 import { defaultBundleJobIds, isPrmJob, subTeamForJob } from '../../components/work-planning/bundleAssignRule';
 import { sapOrderNumber } from '../../utils/sap-order-number';
 
@@ -164,7 +166,9 @@ const DraggableTeamMember: React.FC<{
   planDays?: { date: string; day_name: string }[];
   assignedCount?: number;
   dailyBreakdown?: { label: string; count: number }[];
-}> = ({ user, isOnLeave, leaveInfo, leaveDates = [], offDates = [], planDays = [], assignedCount = 0, dailyBreakdown }) => {
+  /** {date: hours} for this man — the bars Ali asked for (2026-11-30). */
+  hoursByDate?: Record<string, number>;
+}> = ({ user, isOnLeave, leaveInfo, leaveDates = [], offDates = [], planDays = [], assignedCount = 0, dailyBreakdown, hoursByDate }) => {
   const { attributes, listeners, setNodeRef, transform, isDragging } = useDraggable({
     id: `employee-${user.id}`,
     data: { type: 'employee', user },
@@ -247,6 +251,15 @@ const DraggableTeamMember: React.FC<{
               );
             })}
           </span>
+        )}
+        {/* Hours per day + the average over his working days (option B). */}
+        {!isOnLeave && planDays.length > 0 && (
+          <DayHoursBars
+            planDates={planDays.map(d => d.date)}
+            hoursByDate={hoursByDate}
+            leaveDates={leaveDates}
+            offDates={offDates}
+          />
         )}
         {!isOnLeave && assignedCount > 0 && (
           <Tooltip title={badgeTitle} placement="top">
@@ -1920,6 +1933,12 @@ export default function WorkPlanningPage() {
     return map;
   }, [currentPlan]);
 
+  // Hours per person per day, for the bars on the team cards.
+  const userHoursByDate = useMemo(
+    () => hoursByUserAndDate(currentPlan?.days as any),
+    [currentPlan],
+  );
+
   // Fetch team users for compact team pool
   const { data: teamUsersData } = useQuery({
     queryKey: ['users', 'active'],
@@ -3312,6 +3331,7 @@ export default function WorkPlanningPage() {
                           planDays={(currentPlan?.days || []).map(d => ({ date: d.date, day_name: d.day_name || '' })).sort((a, b) => a.date.localeCompare(b.date))}
                           assignedCount={userAssignmentMap[user.id]?.total ?? 0}
                           dailyBreakdown={userAssignmentMap[user.id]?.days}
+                          hoursByDate={userHoursByDate[user.id]}
                         />
                       ))
                   }
@@ -3797,6 +3817,7 @@ export default function WorkPlanningPage() {
                                         planDays={(currentPlan?.days || []).map(d => ({ date: d.date, day_name: d.day_name || '' })).sort((a, b) => a.date.localeCompare(b.date))}
                                         assignedCount={userAssignmentMap[user.id]?.total ?? 0}
                                         dailyBreakdown={userAssignmentMap[user.id]?.days}
+                                        hoursByDate={userHoursByDate[user.id]}
                                       />
                                     );
                                   })}
