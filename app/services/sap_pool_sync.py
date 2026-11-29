@@ -1124,6 +1124,15 @@ def load_last_report(dry_run=False):
         return None
 
 
+def last_rebuild_time():
+    """When the last real (not dry-run) rebuild finished, UTC, or None."""
+    report = load_last_report()
+    try:
+        return datetime.fromisoformat(report['written_at']) if report else None
+    except (KeyError, TypeError, ValueError):
+        return None
+
+
 def _maintenance_base(candidate):
     """The app's word for what the parser calls pm_basis.
 

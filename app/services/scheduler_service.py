@@ -17,8 +17,14 @@ scheduler = BackgroundScheduler()
 def init_scheduler(app):
     """Initialize and start the background scheduler."""
 
-    def run_with_context(fn):
+    def run_with_context(fn=None, *, window_seconds=None):
         """Run a job inside the app context, and only in ONE worker.
+
+        `window_seconds` must be SHORTER than the job's own interval. The claim
+        refuses a second run inside the window, and the default is an hour: a
+        */5 job left on the default ran once an HOUR (found 2026-11-30 — the
+        delivery check, so new orders reached the pool up to an hour late).
+        Use @run_with_context(window_seconds=...) for anything more frequent.
 
         init_scheduler is called from create_app, and production runs
         GUNICORN_WORKERS=2 — so without the claim every cron trigger fires in
@@ -29,10 +35,14 @@ def init_scheduler(app):
         The claim fails OPEN: if it cannot be recorded the job runs, because
         running twice is today's behaviour and silently running never is worse.
         """
+        if fn is None:
+            return lambda f: run_with_context(f, window_seconds=window_seconds)
+
         def wrapper():
             with app.app_context():
                 from app.services.run_once import claim
-                if not claim(app, fn.__name__):
+                window = {'window_seconds': window_seconds} if window_seconds else {}
+                if not claim(app, fn.__name__, **window):
                     logger.debug('Scheduled task %s already claimed by another worker',
                                  fn.__name__)
                     return
@@ -1014,17 +1024,25 @@ def init_scheduler(app):
     # IW39 with yesterday's IW49 and IK17.
     DELIVERY_QUIET_SECONDS = 15 * 60
 
-    @run_with_context
+    # Fires every 5 minutes, so its run-once window is 2 (see run_with_context).
+    @run_with_context(window_seconds=120)
     def rebuild_pool_after_delivery():
-        from app.api.sap_sync import clear_delivery_marker, delivery_is_settled
+        from app.api.sap_sync import (clear_delivery_marker, delivery_is_settled,
+                                      sap_set_is_complete)
         from app.services.run_once import CrossWorkerLock
-        from app.services.sap_pool_sync import sync_pool_from_delivered_files
+        from app.services.sap_pool_sync import (last_rebuild_time,
+                                                sync_pool_from_delivered_files)
 
         settled, age = delivery_is_settled(DELIVERY_QUIET_SECONDS)
-        if not settled:
-            if age is not None:
-                logger.info('Delivery still arriving (%.0fs quiet, need %ds)',
-                            age, DELIVERY_QUIET_SECONDS)
+        if age is None:
+            return                      # nothing the rebuild reads has arrived
+        # Ali, 2026-11-30: read it as soon as it can be read. Both IW39 and
+        # IW49 newer than the last rebuild = the set is in; the quiet wait
+        # stays only as the fallback for a night when IW49 never comes.
+        complete = not settled and sap_set_is_complete(last_rebuild_time())
+        if not (settled or complete):
+            logger.info('Delivery still arriving (%.0fs quiet, need %ds)',
+                        age, DELIVERY_QUIET_SECONDS)
             return
 
         with CrossWorkerLock(app, 'sap-pool-rebuild') as lock:

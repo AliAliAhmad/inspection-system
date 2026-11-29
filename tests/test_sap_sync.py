@@ -710,3 +710,138 @@ class TestTheSignSurvivesTheOldWeekBeingDeleted:
         db_session.session.add(o)
         db_session.session.commit()
         assert not o.has_started(), 'planned but never begun is not started'
+
+
+class TestReadAsSoonAsTheSetIsIn:
+    """Ali, 2026-11-30: "why the read do not happen when just received?"
+
+    The quiet wait stops today's IW39 being paired with yesterday's IW49. Once
+    BOTH are newer than the last rebuild there is nothing to wait for. And a
+    file the rebuild never reads must not restart the wait at all.
+    """
+
+    def _rec(self, db_session, sheet, received_at, name=None):
+        from app.models import SapSyncFile
+        r = SapSyncFile(sheet_name=sheet, source_folder='sap_import',
+                        source_filename=name or f'{sheet} YTD.XLSX',
+                        sha256=f'{sheet}{received_at.isoformat()}'[:64], file_size=1,
+                        received_at=received_at, stored_path='x', is_current=True)
+        db_session.session.add(r)
+        db_session.session.commit()
+        return r
+
+    def test_only_files_the_rebuild_reads_restart_the_wait(self, client, app):
+        from app.api.sap_sync import clear_delivery_marker, delivery_is_settled
+        clear_delivery_marker()
+        _post(client, b'hr', filename='Eng- BGT-NM _Biometric- 2026.xlsx',
+              folder='Source file', sheet='OTHER')
+        _post(client, b'co', filename='Close Orders Bulk.xlsx',
+              folder='Source file', sheet='OTHER')
+        assert delivery_is_settled(quiet_seconds=0)[1] is None, 'HR / Close Orders left a mark'
+        _post(client, b'me5k', filename='ME5K ytd.XLSX', sheet='OTHER')
+        assert delivery_is_settled(quiet_seconds=0)[1] is not None
+
+    def test_feeds_the_rebuild(self):
+        from app.api.sap_sync import feeds_the_rebuild
+        assert feeds_the_rebuild('IW39', 'IW39 YTD.XLSX')
+        assert feeds_the_rebuild('ik17', 'x')
+        assert feeds_the_rebuild('OTHER', 'Maintenance Plan list.xlsx')
+        assert not feeds_the_rebuild('OTHER', 'EQT_Availability.xlsx')
+        assert not feeds_the_rebuild('OTHER', 'PRM_Overdue.xlsx')
+
+    def test_both_newer_than_the_last_rebuild_means_go(self, app, db_session):
+        from datetime import datetime, timedelta
+        from app.api.sap_sync import sap_set_is_complete
+        last = datetime(2026, 11, 29, 20, 22)
+        self._rec(db_session, 'IW39', last + timedelta(minutes=57))
+        assert not sap_set_is_complete(last), 'IW39 alone: operations still missing'
+        self._rec(db_session, 'IW49', last - timedelta(hours=20))
+        assert not sap_set_is_complete(last), 'yesterday\'s IW49 must not count'
+        self._rec(db_session, 'IW49', last + timedelta(minutes=78))
+        assert sap_set_is_complete(last)
+        assert sap_set_is_complete(None), 'never rebuilt: any full set is new'
+
+
+class TestTheSchedulerReadsAFullSetAtOnce:
+    """The */5 job: a full set rebuilds without waiting for quiet."""
+
+    @pytest.fixture
+    def job(self, app, monkeypatch, tmp_path):
+        from app.services import scheduler_service
+        # A fresh folder: the scheduler wrapper lets a job run once per slot and
+        # keeps that claim on disk, so another test's claim would block this one.
+        monkeypatch.setitem(app.config, 'UPLOAD_FOLDER', str(tmp_path))
+
+        class Fake:
+            jobs = {}
+            def add_job(self, fn, *a, id=None, **k): self.jobs[id] = fn
+            def get_jobs(self): return list(self.jobs)
+            def __getattr__(self, n): return lambda *a, **k: None
+        fake = Fake()
+        monkeypatch.setattr(scheduler_service, 'scheduler', fake)
+        monkeypatch.setattr(scheduler_service.atexit, 'register', lambda *a, **k: None)
+        scheduler_service.init_scheduler(app)
+        ran = []
+        monkeypatch.setattr('app.services.sap_pool_sync.sync_pool_from_delivered_files',
+                            lambda: ran.append(1) or {})
+        return fake.jobs['rebuild_pool_after_delivery'], ran
+
+    def test_a_full_set_rebuilds_without_waiting(self, job, client, monkeypatch):
+        from app.api.sap_sync import _mark_delivery
+        run, ran = job
+        _mark_delivery()                                   # just arrived: not quiet
+        monkeypatch.setattr('app.api.sap_sync.sap_set_is_complete', lambda t: True)
+        run()
+        assert ran == [1]
+
+    def test_half_a_set_still_waits_for_quiet(self, job, monkeypatch):
+        from app.api.sap_sync import _mark_delivery
+        run, ran = job
+        _mark_delivery()
+        monkeypatch.setattr('app.api.sap_sync.sap_set_is_complete', lambda t: False)
+        run()
+        assert ran == []
+
+    def test_no_mark_no_rebuild(self, job, monkeypatch):
+        from app.api.sap_sync import clear_delivery_marker
+        run, ran = job
+        clear_delivery_marker()
+        monkeypatch.setattr('app.api.sap_sync.sap_set_is_complete', lambda t: True)
+        run()
+        assert ran == []
+
+
+class TestTheDeliveryCheckReallyRunsEveryFiveMinutes:
+    """Found 2026-11-30: every scheduled job shared a one-hour run-once window,
+    so this */5 check ran once an HOUR and new orders waited up to an hour."""
+
+    def test_it_may_run_again_three_minutes_later(self, app, monkeypatch, tmp_path):
+        import os
+        from datetime import datetime, timedelta
+        from app.services import scheduler_service
+
+        monkeypatch.setitem(app.config, 'UPLOAD_FOLDER', str(tmp_path))
+
+        class Fake:
+            jobs = {}
+            def add_job(self, fn, *a, id=None, **k): self.jobs[id] = fn
+            def get_jobs(self): return list(self.jobs)
+            def __getattr__(self, n): return lambda *a, **k: None
+        fake = Fake()
+        monkeypatch.setattr(scheduler_service, 'scheduler', fake)
+        monkeypatch.setattr(scheduler_service.atexit, 'register', lambda *a, **k: None)
+        scheduler_service.init_scheduler(app)
+
+        calls = []
+        monkeypatch.setattr('app.api.sap_sync.delivery_is_settled',
+                            lambda q: calls.append(1) or (False, None))
+        state = tmp_path / 'scheduler'
+        os.makedirs(state, exist_ok=True)
+        (state / 'rebuild_pool_after_delivery.last').write_text(
+            (datetime.utcnow() - timedelta(minutes=3)).isoformat())
+
+        fake.jobs['rebuild_pool_after_delivery']()
+        assert calls == [1], 'the 5-minute check was blocked by a run 3 minutes ago'
+
+        fake.jobs['rebuild_pool_after_delivery']()     # the other worker, same tick
+        assert calls == [1], 'two workers on one tick must still run it once'

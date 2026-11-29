@@ -990,6 +990,18 @@
 - `utils/crew-hours.ts`, `components/work-planning/DayHoursBars.tsx`, on `DraggableTeamMember`.
   Before this nothing on the board showed hours per person (the badge counts JOBS). 6 tests. Web only.
 
+### New SAP files read as soon as they can be — 2026-11-30, NOT PUSHED
+- Ali: "why the read do not happen when just received?" TWO causes.
+- **Bug:** `run_with_context` gave EVERY job a one-hour run-once window, so the */5 delivery check ran
+  once an HOUR (new orders up to an hour late; explains the odd 01:25 rebuilds). It now takes
+  `window_seconds`; the delivery check uses 120. **Same bug, NOT fixed (outside task):** `check_red_zone`
+  (every 30 min → really hourly) and the hourly `check_backlog` / `send_review_reminders` (may skip runs).
+- **Rule:** rebuild as soon as BOTH IW39 and IW49 are newer than the last rebuild (`sap_set_is_complete`,
+  `last_rebuild_time`); the 15-min quiet stays as fallback. Only files the rebuild reads
+  (`feeds_the_rebuild`: IW39/IW49/IK17/ME5A/ME2L, ME5K, maintenance plan) restart the wait — the
+  Biometric HR file, Close Orders, EQT, PRM_Overdue no longer delay it or trigger stale rebuilds.
+- 9 tests in `tests/test_sap_sync.py`, each verified to fail without its fix.
+
 ### Still open
 - **SAP sync is at 97% of server memory (2026-11-27).** Render Starter = 512 MB (limit 537 MB).
   The 14:06 UTC in-process sync peaked at 519 MB. `flask rebuild-pool` in the shell starts a SECOND

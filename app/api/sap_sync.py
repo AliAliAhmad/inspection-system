@@ -202,7 +202,12 @@ def upload_sap_file():
     # moment it lands would pair today's IW39 with yesterday's IW49 and IK17.
     # So each upload just says "something arrived, and when", and the scheduler
     # rebuilds once the deliveries have gone quiet.
-    _mark_delivery()
+    # Only a file the rebuild READS restarts its clock (Ali, 2026-11-30). The
+    # HR biometric sheet every two hours, Close Orders, the availability mail:
+    # none of them change a single order, yet each one used to push the
+    # rebuild back fifteen minutes and then trigger a rebuild of stale data.
+    if feeds_the_rebuild(sheet_name, source_filename):
+        _mark_delivery()
 
     logger.info('SAP sync: stored %s/%s (%s, %.1f MB) superseded=%d freed=%.1f MB',
                 source_folder, source_filename, sheet_name,
@@ -219,6 +224,44 @@ def upload_sap_file():
 
 
 PENDING_REBUILD_MARKER = 'pending_rebuild'
+
+# What sap_pool_sync.sync_pool_from_delivered_files and parts_feed read.
+# Keep in step with them: a file read there but missing here is only picked up
+# by the 05:00 rebuild.
+REBUILD_SHEETS = {'IW39', 'IW49', 'IK17', 'ME5A', 'ME2L'}
+REBUILD_FILENAME_HINTS = ('me5k', 'maintenance plan')
+
+# The two files a rebuild cannot do without: the orders and their operations.
+REBUILD_NEEDS = ('IW39', 'IW49')
+
+
+def feeds_the_rebuild(sheet_name, source_filename):
+    """Does the pool rebuild read this file?"""
+    if (sheet_name or '').upper() in REBUILD_SHEETS:
+        return True
+    name = (source_filename or '').lower()
+    return any(hint in name for hint in REBUILD_FILENAME_HINTS)
+
+
+def sap_set_is_complete(last_rebuild_at):
+    """Have BOTH IW39 and IW49 arrived since the last rebuild?
+
+    Ali, 2026-11-30: "why the read do not happen when just received?" The
+    quiet wait exists so today's IW39 is never paired with yesterday's IW49.
+    Once both are newer than the last rebuild, that danger is gone and there
+    is nothing left to wait for. `last_rebuild_at` None = never rebuilt.
+    """
+    for sheet in REBUILD_NEEDS:
+        record = (SapSyncFile.query
+                  .filter(SapSyncFile.is_current.is_(True),
+                          SapSyncFile.sheet_name == sheet)
+                  .order_by(SapSyncFile.received_at.desc())
+                  .first())
+        if record is None:
+            return False
+        if last_rebuild_at is not None and record.received_at <= last_rebuild_at:
+            return False
+    return True
 
 
 def _marker_path():
