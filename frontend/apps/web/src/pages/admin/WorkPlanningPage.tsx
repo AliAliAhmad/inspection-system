@@ -2323,8 +2323,14 @@ export default function WorkPlanningPage() {
               sapOrderId: c.id,
               dayId: relatedPrompt.dayId,
               berth: relatedPrompt.berth,
+              // equipment_id + name: the instant card is grouped into the machine's
+              // bundle by equipment_id. Without them each related order landed as
+              // its own lone card until the refetch filled them in (Ali, 2026-11-29:
+              // "first it shows each alone then after some time become a bundle").
               sourceJob: { description: c.description, order_number: c.reference,
-                           estimated_hours: c.estimated_hours, job_type: c.job_type },
+                           estimated_hours: c.estimated_hours, job_type: c.job_type,
+                           equipment_id: c.equipment_id ?? undefined,
+                           equipment_name: relatedPrompt.equipmentName },
               autoGroup: false,
             });
           } else {
@@ -2338,7 +2344,7 @@ export default function WorkPlanningPage() {
               equipmentId: c.equipment_id ?? undefined,
               defectId: c.id,
               estimatedHours: c.estimated_hours || 2,
-              sourceJob: { description: c.description },
+              sourceJob: { description: c.description, equipment_name: relatedPrompt.equipmentName },
               autoGroup: false,
             });
           }
