@@ -966,6 +966,11 @@
 - `PrmOverdueButton` / `EqtAvailabilityButton` now sit right after East/West Berth (were in the top
   header). Same buttons, same lists. Web only.
 
+### Related jobs landed as lone cards, then became a bundle — FIXED 2026-11-29, NOT PUSHED
+- The instant (optimistic) card of each related SAP order chosen in the pop-up carried no
+  `equipment_id`, and the day groups bundles by `equipment_id`, so each showed alone until the
+  refetch. `addChosenRelated` now passes the candidate's `equipment_id` + machine name. Web only.
+
 ### Still open
 - **SAP sync is at 97% of server memory (2026-11-27).** Render Starter = 512 MB (limit 537 MB).
   The 14:06 UTC in-process sync peaked at 519 MB. `flask rebuild-pool` in the shell starts a SECOND
