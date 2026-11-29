@@ -2094,5 +2094,12 @@
     "due_hint": "Minus = overdue, like SAP",
     "tag_soon": "PRM due {{due}} h",
     "summary": "{{overdue}} overdue · {{total}} services this week"
+  },
+  "crew_circle": {
+    "remove": "Remove {{name}} from this job",
+    "tap_again": "Tap × to remove {{name}}",
+    "removed": "{{name}} removed from the job",
+    "undo": "Undo",
+    "restored": "{{name}} is back on the job"
   }
 }

@@ -1896,5 +1896,12 @@
     "due_hint": "السالب = متأخرة، مثل SAP",
     "tag_soon": "PRM مستحقة {{due}} س",
     "summary": "{{overdue}} متأخرة · {{total}} صيانة هذا الأسبوع"
+  },
+  "crew_circle": {
+    "remove": "إزالة {{name}} من هذا العمل",
+    "tap_again": "اضغط × لإزالة {{name}}",
+    "removed": "تمت إزالة {{name}} من العمل",
+    "undo": "تراجع",
+    "restored": "عاد {{name}} إلى العمل"
   }
 }

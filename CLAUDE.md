@@ -943,6 +943,16 @@
   night's shadow numbers: `me5k_prs_not_on_iw49`, `pos_by_line_count`, waiting/check/clear.
 - 24 tests `tests/test_parts_feed.py`. 1544 backend.
 
+### × on a person's circle removes him from the job — 2026-11-29, NOT PUSHED
+- Ali: hover the 2-letter circle (blue member / gold lead, letters = first 2 words of the name)
+  -> see-through red ×, click removes. iPad: 1st tap shows ×, 2nd removes. Removed at once,
+  "<name> removed — Undo" for 6s (Undo re-adds with the same lead/member role). Server refusal
+  (published job already started) puts him back and shows its reason. Job card circles only.
+- `components/work-planning/AssigneeCircle.tsx` (used by `BundleCard.tsx`), `circleUnassignMutation`
+  in `WorkPlanningPage.tsx`, i18n `crew_circle.*` EN/AR. 7 tests `AssigneeCircle.test.tsx` (incl. a press never drags the job: board uses Mouse+TouchSensor).
+- Undo does NOT bring back his operation-line names (server clears them; lines read "team").
+- **Unverified on a real iPad / browser** — tests only.
+
 ### Still open
 - **SAP sync is at 97% of server memory (2026-11-27).** Render Starter = 512 MB (limit 537 MB).
   The 14:06 UTC in-process sync peaked at 519 MB. `flask rebuild-pool` in the shell starts a SECOND

@@ -1,9 +1,10 @@
 import React, { useState } from 'react';
 import { Tag, Tooltip, Typography, Badge } from 'antd';
 import { JobOperationRows } from './JobOperationRows';
+import { AssigneeCircle } from './AssigneeCircle';
 import { CSS } from '@dnd-kit/utilities';
 import { useDraggable, useDroppable } from '@dnd-kit/core';
-import type { JobSubTask, WorkPlanJob } from '@inspection/shared';
+import type { JobSubTask, WorkPlanAssignment, WorkPlanJob } from '@inspection/shared';
 import { getOverdueInfo, isJobOverdue, getOverdueHeat, type OverdueMax } from '../../utils/overdue';
 import { PrmOverdueTag } from './PrmOverdue';
 import { EqtAvailabilityTag } from './EqtAvailability';
@@ -41,6 +42,8 @@ interface BundleCardProps {
   operationsByJob?: Record<string, JobSubTask[]>;
   /** Is this DAY opened wide? A retracted column cannot hold a full operation row. */
   dayExpanded?: boolean;
+  /** Take one person off one job — the × on his circle. Omitted: no ×. */
+  onUnassign?: (job: WorkPlanJob, assignment: WorkPlanAssignment) => void;
 }
 
 /** Pull team category (mech / elec) from the assignment user.specialization */
@@ -111,9 +114,10 @@ interface IndividualJobRowProps {
   dayExpanded?: boolean;
   /** Which crew's section this row sits under, so it shows only that trade's lines. */
   trade?: 'mech' | 'elec';
+  onUnassign?: (job: WorkPlanJob, assignment: WorkPlanAssignment) => void;
 }
 
-const IndividualJobRow: React.FC<IndividualJobRowProps> = ({ job, dayId, onJobClick, expanded, overdueMax, planId, subTaskCount, operations, dayExpanded, trade }) => {
+const IndividualJobRow: React.FC<IndividualJobRowProps> = ({ job, dayId, onJobClick, expanded, overdueMax, planId, subTaskCount, operations, dayExpanded, trade, onUnassign }) => {
   const overdue = getOverdueInfo(job as any);
   const isOverdue = overdue.isOverdue;
   const heat = getOverdueHeat(job as any, overdueMax);
@@ -341,30 +345,13 @@ const IndividualJobRow: React.FC<IndividualJobRowProps> = ({ job, dayId, onJobCl
         {(job.assignments || []).length > 0 && (
           <div style={{ display: 'flex', gap: 2, marginTop: 3, flexWrap: 'wrap' }}>
             {(job.assignments || []).slice(0, 4).map((a) => (
-              <Tooltip key={a.id} title={`${a.user?.full_name || 'User'}${a.is_lead ? ' ★ Lead' : ''}`}>
-                <div
-                  style={{
-                    width: 16,
-                    height: 16,
-                    borderRadius: '50%',
-                    fontSize: 8,
-                    fontWeight: 700,
-                    background: a.is_lead ? '#faad14' : '#1890ff',
-                    color: '#fff',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    cursor: 'default',
-                  }}
-                >
-                  {(a.user?.full_name || '?')
-                    .split(' ')
-                    .map((w: string) => w[0])
-                    .join('')
-                    .slice(0, 2)
-                    .toUpperCase()}
-                </div>
-              </Tooltip>
+              <AssigneeCircle
+                key={a.id}
+                assignment={a}
+                // A negative id is the instant placeholder of a drop still on
+                // its way to the server: there is no row to delete yet.
+                onRemove={onUnassign && a.id > 0 ? (x) => onUnassign(job, x) : undefined}
+              />
             ))}
             {(job.assignments || []).length > 4 && (
               <div
@@ -405,6 +392,7 @@ const BundleCardInner: React.FC<BundleCardProps> = ({
   subTaskCounts,
   operationsByJob,
   dayExpanded,
+  onUnassign,
 }) => {
   const [expanded, setExpanded] = useState(defaultExpanded);
 
@@ -707,6 +695,7 @@ const BundleCardInner: React.FC<BundleCardProps> = ({
                     operations={operationsByJob?.[String(job.id)]}
                     dayExpanded={dayExpanded}
                     trade="mech"
+                    onUnassign={onUnassign}
                   />
                 ))}
               </div>
@@ -758,6 +747,7 @@ const BundleCardInner: React.FC<BundleCardProps> = ({
                     operations={operationsByJob?.[String(job.id)]}
                     dayExpanded={dayExpanded}
                     trade="elec"
+                    onUnassign={onUnassign}
                   />
                 ))}
               </div>
@@ -794,5 +784,6 @@ export const BundleCard = React.memo(BundleCardInner, (prev, next) =>
   prev.subTaskCounts === next.subTaskCounts &&
   prev.operationsByJob === next.operationsByJob &&
   prev.dayExpanded === next.dayExpanded &&
+  prev.onUnassign === next.onUnassign &&
   sameJobs(prev.jobs, next.jobs)
 );

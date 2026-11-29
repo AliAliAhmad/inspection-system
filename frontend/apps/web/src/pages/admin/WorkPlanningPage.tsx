@@ -74,7 +74,7 @@ import {
 import { CSS } from '@dnd-kit/utilities';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { workPlansApi, workPlanTrackingApi, equipmentApi, rosterApi, usersApi, materialsApi, defectsApi, jobSubTasksApi, getApiClient, type WorkPlan, type WorkPlanJob, type WorkPlanDay, type Berth, type JobType, type JobPriority, type WorkPlanMaterial, type Material, type MaterialKit, type GenerationResult, type PlanScore as PlanScoreType, type PdfFilters, type RelatedJobCandidate } from '@inspection/shared';
+import { workPlansApi, workPlanTrackingApi, equipmentApi, rosterApi, usersApi, materialsApi, defectsApi, jobSubTasksApi, getApiClient, type WorkPlan, type WorkPlanJob, type WorkPlanDay, type Berth, type JobType, type JobPriority, type WorkPlanMaterial, type Material, type MaterialKit, type GenerationResult, type PlanScore as PlanScoreType, type PdfFilters, type RelatedJobCandidate, type WorkPlanAssignment } from '@inspection/shared';
 import dayjs from 'dayjs';
 import isoWeek from 'dayjs/plugin/isoWeek';
 import {
@@ -666,6 +666,23 @@ function applyOptimisticAssign(
   );
 }
 
+/** Take one person off one job so the × on his circle acts instantly. */
+function applyOptimisticUnassign(cache: any, planId: number, jobId: number, assignmentId: number) {
+  return updatePlanDays(cache, planId, (days) =>
+    days.map((day) => {
+      const next: any = { ...day };
+      for (const key of JOB_ARRAY_KEYS) {
+        next[key] = (day[key] || []).map((job: any) =>
+          job.id !== jobId
+            ? job
+            : { ...job, assignments: (job.assignments || []).filter((a: any) => a.id !== assignmentId) }
+        );
+      }
+      return next;
+    })
+  );
+}
+
 /** Remove jobs from the cached plan (drag back to pool / at-risk drawer). */
 function applyOptimisticJobRemove(cache: any, planId: number, jobIds: number[]) {
   const ids = new Set(jobIds);
@@ -1229,6 +1246,70 @@ export default function WorkPlanningPage() {
     },
     onError: (err: any) => {
       message.error(err.response?.data?.message || 'Failed to unassign user');
+    },
+  });
+
+  // The × on a person's circle on the board. Ali, 2026-11-29: remove at once,
+  // with an Undo for a mis-click. The name leaves the card before the server
+  // answers; if the server refuses (a published job already started), he comes
+  // back and its reason is shown as it is. Undo adds him again with the same
+  // lead/member role. It cannot bring back the operation lines he was named on:
+  // the server clears those when he leaves the job (Rule A, an unnamed line is
+  // the team's), so after Undo those lines read "team" until named again.
+  const circleUnassignMutation = useMutation({
+    mutationFn: ({ planId, jobId, assignment }: { planId: number; jobId: number; assignment: WorkPlanAssignment }) =>
+      workPlansApi.unassignUser(planId, jobId, assignment.id),
+    onMutate: async (vars) => {
+      await queryClient.cancelQueries({ queryKey: planQueryKey });
+      const previous = queryClient.getQueryData(planQueryKey);
+      queryClient.setQueryData(planQueryKey, (old: any) =>
+        applyOptimisticUnassign(old, vars.planId, vars.jobId, vars.assignment.id)
+      );
+      return { previous };
+    },
+    onSuccess: (_res, vars) => {
+      const name = shortName(vars.assignment.user?.full_name || 'User');
+      const key = `circle-unassign-${vars.jobId}-${vars.assignment.id}`;
+      message.open({
+        key,
+        type: 'success',
+        duration: 6,
+        content: (
+          <span>
+            {t('crew_circle.removed', { name })}{' '}
+            <Button
+              type="link"
+              size="small"
+              style={{ padding: 0, height: 'auto' }}
+              onClick={() => {
+                message.destroy(key);
+                assignMutation.mutate(
+                  {
+                    planId: vars.planId,
+                    jobId: vars.jobId,
+                    userId: vars.assignment.user_id,
+                    isLead: !!vars.assignment.is_lead,
+                    user: vars.assignment.user,
+                  },
+                  { onSuccess: () => message.success(t('crew_circle.restored', { name })) }
+                );
+              }}
+            >
+              {t('crew_circle.undo')}
+            </Button>
+          </span>
+        ),
+      });
+    },
+    onError: (err: any, _vars, context: any) => {
+      if (context?.previous) queryClient.setQueryData(planQueryKey, context.previous);
+      message.error(err.response?.data?.message || 'Failed to unassign user');
+    },
+    onSettled: (_res, _err, vars) => {
+      queryClient.invalidateQueries({ queryKey: ['work-plans'] });
+      // The server also clears his name from the job's operation lines; those
+      // come from their own query, so without this he stays green on a line.
+      queryClient.invalidateQueries({ queryKey: ['plan-job-sub-tasks', vars.planId] });
     },
   });
 
@@ -2305,6 +2386,14 @@ export default function WorkPlanningPage() {
     setSelectedJob(job);
     setJobDetailsModalOpen(true);
   }, []);
+
+  // Stable identity: BundleCard is memoised and compares this prop.
+  const circleUnassign = circleUnassignMutation.mutate;
+  const planIdForCircles = currentPlan?.id;
+  const handleCircleUnassign = useCallback((job: WorkPlanJob, assignment: WorkPlanAssignment) => {
+    if (!planIdForCircles) return;
+    circleUnassign({ planId: planIdForCircles, jobId: job.id, assignment });
+  }, [circleUnassign, planIdForCircles]);
 
   const handleAssign = (isLead: boolean) => {
     if (!pendingAssignment || !currentPlan) return;
@@ -3486,6 +3575,7 @@ export default function WorkPlanningPage() {
                                             subTaskCounts={subTaskCounts}
                                             operationsByJob={operationsByJob}
                                             dayExpanded={isExpanded}
+                                            onUnassign={handleCircleUnassign}
                                           />
                                         ));
                                       })()}
