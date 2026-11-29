@@ -962,6 +962,10 @@
   saves only ticked jobs. 3 tests `bundleAssignRule.test.ts`. A single-job drop is unchanged.
 - A non-PRM job with no work centre (and not a defect) counts as BOTH -> everyone gets it.
 
+### PRM + Not available buttons moved to the berth bar — 2026-11-29, NOT PUSHED
+- `PrmOverdueButton` / `EqtAvailabilityButton` now sit right after East/West Berth (were in the top
+  header). Same buttons, same lists. Web only.
+
 ### Still open
 - **SAP sync is at 97% of server memory (2026-11-27).** Render Starter = 512 MB (limit 537 MB).
   The 14:06 UTC in-process sync peaked at 519 MB. `flask rebuild-pool` in the shell starts a SECOND

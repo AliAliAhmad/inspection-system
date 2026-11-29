@@ -2601,10 +2601,6 @@ export default function WorkPlanningPage() {
           {/* Right side: primary actions only */}
           <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
 
-            {/* The planner's PRM overdue list (courier file PRM_Overdue.xlsx) */}
-            <PrmOverdueButton />
-            <EqtAvailabilityButton />
-
             {/* Smart Plan Generator */}
             {currentPlan && isDraft && (
               <GeneratePlanButton
@@ -2947,6 +2943,12 @@ export default function WorkPlanningPage() {
               )}
             </Button>
           </div>
+
+          {/* The planner's PRM list (PRM_Overdue.xlsx) and the planners' availability
+              mail (EQT_Availability.xlsx). Moved here from the top header — Ali,
+              2026-11-29: "move them to the bar that has the east and west berth". */}
+          <PrmOverdueButton />
+          <EqtAvailabilityButton />
 
           {/* Critical alert — always visible */}
           {currentPlan && weekStats && weekStats.unassigned > 0 && (
