@@ -1067,7 +1067,11 @@ export interface PdfFilters {
   days?: string[];                                        // ISO YYYY-MM-DD
   berths?: ('east' | 'west')[];                           // 'both' jobs always kept
   work_centers?: ('MECH' | 'ELEC')[];                     // ELME jobs always kept
-  job_types?: ('pm' | 'defect' | 'inspection')[];
+  job_types?: ('pm' | 'defect' | 'corrective' | 'inspection')[];
+  /** Task lines under each job — off unless set (app/services/work_plan_sheet_pdf.py). */
+  tasks?: ('operations' | 'notes')[];
+  /** Which jobs print their tasks; 'corrective' means COM and every other kind. */
+  task_job_types?: ('pm' | 'defect' | 'corrective')[];
 }
 
 export interface PlanRecipeInfo {

@@ -917,6 +917,8 @@ export default function WorkPlanningPage() {
       if (filters?.berths?.length) params.berths = filters.berths.join(',');
       if (filters?.work_centers?.length) params.work_centers = filters.work_centers.join(',');
       if (filters?.job_types?.length) params.job_types = filters.job_types.join(',');
+      if (filters?.tasks?.length) params.tasks = filters.tasks.join(',');
+      if (filters?.task_job_types?.length) params.task_job_types = filters.task_job_types.join(',');
 
       const response = await getApiClient().get(
         `/api/work-plans/${planId}/download-pdf`,

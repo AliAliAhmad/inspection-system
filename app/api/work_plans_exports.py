@@ -30,6 +30,9 @@ def _parse_pdf_filters_from_body(body):
         'berths': body.get('berths'),
         'work_centers': body.get('work_centers'),
         'job_types': body.get('job_types'),
+        # Task lines under the jobs: off unless asked (work_plan_sheet_pdf).
+        'tasks': body.get('tasks'),
+        'task_job_types': body.get('task_job_types'),
     }
     # Strip empty values so the service treats them as "no filter"
     return {k: v for k, v in filters.items() if v}
@@ -49,6 +52,8 @@ def _parse_pdf_filters_from_query():
         'berths': _split(request.args.get('berths')),
         'work_centers': _split(request.args.get('work_centers')),
         'job_types': _split(request.args.get('job_types')),
+        'tasks': _split(request.args.get('tasks')),
+        'task_job_types': _split(request.args.get('task_job_types')),
     }
     return {k: v for k, v in filters.items() if v}
 
@@ -122,56 +127,17 @@ def download_plan_pdf(plan_id):
     if not plan:
         return jsonify({'status': 'error', 'message': 'Plan not found'}), 404
 
-    # Generate PDF fresh (no Cloudinary) — applies filters inline
-    from app.services.work_plan_pdf_service import (
-        WorkPlanPDF,
-        _apply_filters_to_jobs,
-        _build_filter_note,
-    )
+    # Generate PDF fresh (no Cloudinary) — the supervisor's sheet
+    # (app/services/work_plan_sheet_pdf.py, Ali 2026-11-29).
+    from app.services.work_plan_sheet_pdf import build_sheet_pdf
     lang = request.args.get('lang', 'en')
     filters = _parse_pdf_filters_from_query() or None
-    # Version stamp so the Render logs reveal which code version is live.
-    # Bump the suffix on every PDF-service edit.
     logger.info(
-        'PDF VERSION round4 download-pdf | plan_id=%s lang=%s filters=%s',
+        'PDF VERSION sheet1 download-pdf | plan_id=%s lang=%s filters=%s',
         plan_id, lang, bool(filters),
     )
     try:
-        # Pre-compute filtered jobs per day (mirror of service logic)
-        allowed_day_dates = set(filters['days']) if filters and filters.get('days') else None
-        filtered_jobs_by_day = {}
-        for day in plan.days:
-            if allowed_day_dates is not None and day.date.strftime('%Y-%m-%d') not in allowed_day_dates:
-                filtered_jobs_by_day[day.id] = []
-                continue
-            filtered_jobs_by_day[day.id] = _apply_filters_to_jobs(
-                list(day.jobs) if day.jobs else [], filters,
-            )
-
-        filter_note = _build_filter_note(filters, lang) if filters else ''
-
-        pdf = WorkPlanPDF(plan, language=lang)
-        # Embed defect photo thumbnails when filters are active (per-day,
-        # per-berth, etc.) — skipped for full-week PDFs to avoid downloading
-        # hundreds of images.
-        pdf.filters_active = bool(filters)
-        pdf.add_cover_page(
-            filtered_jobs_by_day=filtered_jobs_by_day if filters else None,
-            filter_note=filter_note,
-        )
-        for day in sorted(plan.days, key=lambda d: d.date):
-            day_jobs = filtered_jobs_by_day.get(day.id)
-            if filters and not day_jobs:
-                continue  # Skip empty days under active filters
-            try:
-                pdf.add_day_page(day, filtered_jobs=day_jobs)
-            except Exception as e:
-                logger.error(f"PDF day render error {day.date}: {e}")
-                pdf.current_day_label = day.date.strftime('%A, %d %B %Y') + ' (ERROR)'
-                pdf.current_day_stats = ''
-                pdf.add_page()
-
-        pdf_bytes = bytes(pdf.output())
+        pdf_bytes = build_sheet_pdf(plan, lang, filters)
         filename = 'work_plan_%s.pdf' % plan.week_start.strftime('%Y_%m_%d')
 
         return Response(

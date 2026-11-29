@@ -2101,5 +2101,14 @@
     "removed": "{{name}} removed from the job",
     "undo": "Undo",
     "restored": "{{name}} is back on the job"
+  },
+  "pdf_tasks": {
+    "tasks_title": "Print tasks under the jobs",
+    "tasks_hint": "Off: one line per job, short and clean. On: choose what to keep.",
+    "which_tasks": "Which tasks",
+    "operations": "SAP operations (0010, 0020 …)",
+    "notes": "Notes typed by hand",
+    "under_which": "Under which jobs",
+    "pick_one": "Pick at least one kind of task and one job type, or turn tasks off."
   }
 }

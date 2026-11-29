@@ -2048,8 +2048,8 @@ def _build_filter_note(filters, language='en'):
 
     # Job types
     types = filters.get('job_types') or []
-    if types and len(types) < 3:
-        label_map = {'pm': 'PM', 'defect': 'Defects', 'inspection': 'Inspections'}
+    if types and len(types) < 4:
+        label_map = {'pm': 'PM', 'defect': 'Defects', 'corrective': 'COM', 'inspection': 'Inspections'}
         parts.append(' + '.join(label_map.get(t, t) for t in types))
 
     if not parts:
@@ -2064,81 +2064,34 @@ class WorkPlanPDFService:
 
     @staticmethod
     def generate_plan_pdf(plan, language='en', by_berth=True, filters=None):
-        """Generate a PDF for a work plan. Cover + card-based day pages.
+        """Generate the work plan PDF (the supervisor's sheet) and upload it.
 
         Args:
             plan: WorkPlan instance.
             language: 'en' or 'ar'.
             by_berth: Legacy flag (unused, kept for backward compatibility).
-            filters: Optional dict with keys days, berths, work_centers, job_types.
-                     See _apply_filters_to_jobs for details. When present, the
-                     PDF only includes days and jobs matching the filter, and
-                     the cover page shows a filter summary note.
+            filters: Optional dict with keys days, berths, work_centers, job_types,
+                     tasks, task_job_types. See _apply_filters_to_jobs and
+                     work_plan_sheet_pdf.task_options.
         """
         # Version stamp so the Render log tells us which code version is
         # actually running. Bump this whenever the PDF service is edited.
         current_app.logger.info(
-            'PDF VERSION round4 | plan_id=%s lang=%s filters=%s',
+            'PDF VERSION sheet1 | plan_id=%s lang=%s filters=%s',
             getattr(plan, 'id', None), language, bool(filters),
         )
         try:
-            # Pre-compute filtered jobs per day so we can:
-            #   1. Show accurate stats on the cover page
-            #   2. Skip days with zero matching jobs entirely
-            allowed_day_dates = None
-            if filters and filters.get('days'):
-                allowed_day_dates = set(filters['days'])
-
-            filtered_jobs_by_day = {}
-            for day in plan.days:
-                # Day-level filter
-                if allowed_day_dates is not None:
-                    if day.date.strftime('%Y-%m-%d') not in allowed_day_dates:
-                        filtered_jobs_by_day[day.id] = []
-                        continue
-                # Job-level filter
-                filtered_jobs_by_day[day.id] = _apply_filters_to_jobs(
-                    list(day.jobs) if day.jobs else [], filters,
-                )
-
-            filter_note = _build_filter_note(filters, language) if filters else ''
-            total_filtered = sum(len(v) for v in filtered_jobs_by_day.values())
-
-            pdf = WorkPlanPDF(plan, language)
-            # Tell the PDF to embed defect photos when ANY filter is active.
-            # We deliberately skip this for the full-week PDF because it
-            # would multiply the file size and trigger Cloudinary downloads
-            # for every defect on the plan.
-            pdf.filters_active = bool(filters)
-            pdf.add_cover_page(
-                filtered_jobs_by_day=filtered_jobs_by_day if filters else None,
-                filter_note=filter_note,
-            )
-
-            # Walk days in order, skipping ones with zero filtered jobs
-            rendered_days = 0
-            for day in sorted(plan.days, key=lambda d: d.date):
-                day_jobs = filtered_jobs_by_day.get(day.id)
-                # When filters are active, skip empty days entirely
-                if filters and not day_jobs:
-                    continue
-                try:
-                    pdf.add_day_page(day, filtered_jobs=day_jobs)
-                    rendered_days += 1
-                except Exception as day_err:
-                    current_app.logger.error('PDF day render failed for %s: %s' % (day.date, day_err))
-                    pdf.current_day_label = day.date.strftime('%A, %d %B %Y') + ' (ERROR)'
-                    pdf.current_day_stats = ''
-                    pdf.add_page()
-                    pdf._font('', 9)
-                    pdf.set_text_color(*RED)
-                    pdf.cell(CW, 8, 'Error rendering this day: %s' % str(day_err)[:100],
-                             new_x='LMARGIN', new_y='NEXT')
+            # The supervisor's sheet (Ali, 2026-11-29): one table per working
+            # day, no page for an empty day. The card layout in this file is no
+            # longer drawn; it stays until Ali has used the sheet for a week.
+            from app.services.work_plan_sheet_pdf import build_sheet_pdf
+            pdf_bytes = build_sheet_pdf(plan, language, filters)
 
             temp_dir = tempfile.gettempdir()
             filename = 'work_plan_%d_%s.pdf' % (plan.id, plan.week_start.strftime('%Y%m%d'))
             temp_path = os.path.join(temp_dir, filename)
-            pdf.output(temp_path)
+            with open(temp_path, 'wb') as out:
+                out.write(pdf_bytes)
 
             from app.services.file_service import FileService
             with open(temp_path, 'rb') as f:
@@ -2174,13 +2127,14 @@ class WorkPlanPDFService:
             if not target_day:
                 return None
 
-            pdf = WorkPlanPDF(plan, language)
-            pdf.add_day_page(target_day)
+            from app.services.work_plan_sheet_pdf import build_sheet_pdf
+            pdf_bytes = build_sheet_pdf(plan, language, only_day=day_date)
 
             temp_dir = tempfile.gettempdir()
             filename = 'work_plan_%d_day_%s.pdf' % (plan.id, day_date)
             temp_path = os.path.join(temp_dir, filename)
-            pdf.output(temp_path)
+            with open(temp_path, 'wb') as out:
+                out.write(pdf_bytes)
 
             from app.services.file_service import FileService
             with open(temp_path, 'rb') as f:

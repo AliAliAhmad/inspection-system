@@ -971,6 +971,18 @@
   `equipment_id`, and the day groups bundles by `equipment_id`, so each showed alone until the
   refetch. `addChosenRelated` now passes the candidate's `equipment_id` + machine name. Web only.
 
+### The supervisor's sheet — new work plan PDF — 2026-11-30, NOT PUSHED
+- Ali: blank pages, PRM task lists he didn't want, no per-person view. Mockup approved
+  (artifact 7t4riLgH7pTUVcDgm8uREB). `app/services/work_plan_sheet_pdf.py` (`build_sheet_pdf`):
+  per WORKING day (empty days never printed), per berth a table Machine|Job|Type|SAP order|Hrs|
+  Crew(* lead)|Start ☐|Done ☐|Remarks grouped by machine, then WHO DOES WHAT (person, jobs, hours);
+  footer supervisor/signature/time + Page n of N. Auto page break OFF, one `_room_for()` rule.
+- Tasks OFF by default; `tasks=operations,notes` + `task_job_types=pm,defect,corrective` (PDF window,
+  EN/AR). Used by generate-pdf, download-pdf, pdf/day. Old card layout still in
+  `work_plan_pdf_service.py`, unused — remove after a week, with Ali's OK.
+- PDF window gained "COM / other" (unticking any type used to drop every COM job).
+- 12 tests `test_work_plan_sheet_pdf.py` (read the real PDF back with pdftotext), 3 `PdfFilterModal.test.tsx`.
+
 ### Still open
 - **SAP sync is at 97% of server memory (2026-11-27).** Render Starter = 512 MB (limit 537 MB).
   The 14:06 UTC in-process sync peaked at 519 MB. `flask rebuild-pool` in the shell starts a SECOND
