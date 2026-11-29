@@ -112,6 +112,7 @@ import { PrmOverdueButton, PrmOverdueTag } from '../../components/work-planning/
 import { EqtAvailabilityButton, EqtAvailabilityTag } from '../../components/work-planning/EqtAvailability';
 import { LastPmLine } from '../../components/work-planning/LastPm';
 import { shortName } from '../../utils/short-name';
+import { defaultBundleJobIds, isPrmJob, subTeamForJob } from '../../components/work-planning/bundleAssignRule';
 import { sapOrderNumber } from '../../utils/sap-order-number';
 
 dayjs.extend(isoWeek);
@@ -713,6 +714,9 @@ export default function WorkPlanningPage() {
   const [selectedPlanId, setSelectedPlanId] = useState<number | null>(null);
   const [selectedJob, setSelectedJob] = useState<WorkPlanJob | null>(null);
   const [pendingAssignment, setPendingAssignment] = useState<PendingAssignment | null>(null);
+  // Bundle drop: the jobs ticked in the pop-up. Starts from Ali's rule
+  // (bundleAssignRule.ts) — PRM for everyone, other jobs by trade.
+  const [bundleTicked, setBundleTicked] = useState<number[]>([]);
   const [activeItem, setActiveItem] = useState<{ type: string; data: any } | null>(null);
   const [selectedJobIds, setSelectedJobIds] = useState<Set<number>>(new Set());
   const [bulkMoveModalOpen, setBulkMoveModalOpen] = useState(false);
@@ -2257,6 +2261,7 @@ export default function WorkPlanningPage() {
         return;
       }
 
+      setBundleTicked(defaultBundleJobIds(user, bundleJobs));
       setPendingAssignment({
         kind: 'bundle',
         user,
@@ -2399,9 +2404,11 @@ export default function WorkPlanningPage() {
     if (!pendingAssignment || !currentPlan) return;
 
     if (pendingAssignment.kind === 'bundle') {
+      const ticked = pendingAssignment.jobs.filter(j => bundleTicked.includes(j.id));
+      if (ticked.length === 0) return;
       bulkAssignMutation.mutate({
         planId: currentPlan.id,
-        jobIds: pendingAssignment.jobs.map(j => j.id),
+        jobIds: ticked.map(j => j.id),
         userId: pendingAssignment.user.id,
         isLead,
         user: pendingAssignment.user,   // rendered optimistically on the cards
@@ -3912,17 +3919,40 @@ export default function WorkPlanningPage() {
             {pendingAssignment.kind === 'bundle' ? (
               <>
                 <p style={{ fontSize: 15, marginBottom: 4 }}>
-                  Assign <strong>{pendingAssignment.user.full_name}</strong> to all{' '}
-                  <strong>{pendingAssignment.jobs.length} jobs</strong> on{' '}
+                  Assign <strong>{pendingAssignment.user.full_name}</strong> to{' '}
+                  <strong>{bundleTicked.length} of {pendingAssignment.jobs.length} jobs</strong> on{' '}
                   <strong>{pendingAssignment.equipmentName}</strong>
                 </p>
-                <ul style={{ textAlign: 'left', margin: '0 0 8px 0', paddingLeft: 20 }}>
-                  {pendingAssignment.jobs.map(j => (
-                    <li key={j.id} style={{ fontSize: 12, color: '#8c8c8c' }}>
-                      {j.description || `Job #${j.id}`}
-                    </li>
-                  ))}
-                </ul>
+                <Text type="secondary" style={{ fontSize: 11, display: 'block', marginBottom: 6 }}>
+                  PRM: everyone · other jobs: {pendingAssignment.user.specialization
+                    ? `his trade (${pendingAssignment.user.specialization})`
+                    : 'no trade on his profile, so all'} — tick to change
+                </Text>
+                <div style={{ textAlign: 'left', margin: '0 0 8px 0', maxHeight: 220, overflowY: 'auto' }}>
+                  {pendingAssignment.jobs.map(j => {
+                    const team = subTeamForJob(j);
+                    const type = isPrmJob(j) ? 'PRM' : j.job_type === 'defect' ? 'DEF' : j.job_type === 'corrective' ? 'CORR' : (j.job_type || '').toUpperCase();
+                    return (
+                      <div key={j.id} style={{ padding: '2px 0' }}>
+                        <Checkbox
+                          checked={bundleTicked.includes(j.id)}
+                          onChange={(e) => setBundleTicked(prev => e.target.checked
+                            ? [...prev, j.id] : prev.filter(id => id !== j.id))}
+                        >
+                          <Tag style={{ fontSize: 10, marginInlineEnd: 4 }}>{type}</Tag>
+                          <Tag color={team === 'mech' ? 'blue' : team === 'elec' ? 'orange' : 'default'}
+                               style={{ fontSize: 10, marginInlineEnd: 4 }}>
+                            {team === 'mech' ? '🔧 MECH' : team === 'elec' ? '⚡ ELEC' : 'BOTH'}
+                          </Tag>
+                          <span style={{ fontSize: 12 }}>{j.description || `Job #${j.id}`}</span>
+                          {j.estimated_hours ? (
+                            <Text type="secondary" style={{ fontSize: 11 }}> · {fmtHours(j.estimated_hours)}h</Text>
+                          ) : null}
+                        </Checkbox>
+                      </div>
+                    );
+                  })}
+                </div>
               </>
             ) : (
               <p style={{ fontSize: 15 }}>
@@ -3954,7 +3984,8 @@ export default function WorkPlanningPage() {
                 size="large"
                 onClick={() => handleAssign(true)}
                 loading={assignMutation.isPending || bulkAssignMutation.isPending}
-                disabled={assignmentWarnings.some(w => w.type === 'error' && w.message.includes('already assigned'))}
+                disabled={assignmentWarnings.some(w => w.type === 'error' && w.message.includes('already assigned'))
+                  || (pendingAssignment.kind === 'bundle' && bundleTicked.length === 0)}
               >
                 As Lead
               </Button>
@@ -3962,7 +3993,8 @@ export default function WorkPlanningPage() {
                 size="large"
                 onClick={() => handleAssign(false)}
                 loading={assignMutation.isPending || bulkAssignMutation.isPending}
-                disabled={assignmentWarnings.some(w => w.type === 'error' && w.message.includes('already assigned'))}
+                disabled={assignmentWarnings.some(w => w.type === 'error' && w.message.includes('already assigned'))
+                  || (pendingAssignment.kind === 'bundle' && bundleTicked.length === 0)}
               >
                 As Member
               </Button>

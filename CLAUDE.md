@@ -953,6 +953,15 @@
 - Undo does NOT bring back his operation-line names (server clears them; lines read "team").
 - **Unverified on a real iPad / browser** — tests only.
 
+### Drop a person on a bundle: PRM for all, other jobs by his trade — 2026-11-29, NOT PUSHED
+- Ali: a mechanic dropped on a bundle went on EVERY job. Rule (his choice): PRM (`job_type 'pm'`) ->
+  everyone; other jobs -> his trade (`user.specialization`) or a job needing both; no trade on the
+  profile -> all. ASSIGNMENT only; where jobs sit on the board is unchanged (his words).
+- `components/work-planning/bundleAssignRule.ts` (`defaultBundleJobIds`; the trade helpers moved
+  here from BundleCard so the MECH/ELEC boxes and the rule agree). Lead/Member pop-up = tick list,
+  saves only ticked jobs. 3 tests `bundleAssignRule.test.ts`. A single-job drop is unchanged.
+- A non-PRM job with no work centre (and not a defect) counts as BOTH -> everyone gets it.
+
 ### Still open
 - **SAP sync is at 97% of server memory (2026-11-27).** Render Starter = 512 MB (limit 537 MB).
   The 14:06 UTC in-process sync peaked at 519 MB. `flask rebuild-pool` in the shell starts a SECOND

@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Tag, Tooltip, Typography, Badge } from 'antd';
 import { JobOperationRows } from './JobOperationRows';
 import { AssigneeCircle } from './AssigneeCircle';
+import { isAcServiceJob, subTeamForJob } from './bundleAssignRule';
 import { CSS } from '@dnd-kit/utilities';
 import { useDraggable, useDroppable } from '@dnd-kit/core';
 import type { JobSubTask, WorkPlanAssignment, WorkPlanJob } from '@inspection/shared';
@@ -46,19 +47,6 @@ interface BundleCardProps {
   onUnassign?: (job: WorkPlanJob, assignment: WorkPlanAssignment) => void;
 }
 
-/** Pull team category (mech / elec) from the assignment user.specialization */
-const teamCategoryOf = (user: any): 'mech' | 'elec' | 'other' => {
-  const spec = (user?.specialization || '').toLowerCase();
-  if (spec.includes('mech')) return 'mech';
-  if (spec.includes('elec')) return 'elec';
-  return 'other';
-};
-
-const isAcServiceJob = (job: WorkPlanJob): boolean => {
-  const desc = (job.description || '').toUpperCase();
-  return ` ${desc} `.includes(' AC ') || desc.includes('AC SYSTEM');
-};
-
 const equipmentDisplayName = (job: WorkPlanJob): string =>
   (job as any).equipment?.name ||
   (job as any).equipment_name ||
@@ -72,34 +60,6 @@ const stripEquipmentPrefix = (raw: string, eq: string): string => {
   if (!raw || !eq || eq.startsWith('Job #')) return raw;
   if (raw.startsWith(eq)) return raw.slice(eq.length).replace(/^[\s\-_.]+/, '').trim();
   return raw;
-};
-
-/** Decide which sub-team a job belongs to (mech / elec / both)
- *  Priority order:
- *  1. job.work_center field (ELEC, MECH, ELME)
- *  2. AC PM detection (always elec only)
- *  3. defect.category for inspection defects
- *  4. PM with no other signal → both teams
- */
-const subTeamForJob = (job: WorkPlanJob): 'mech' | 'elec' | 'both' => {
-  // 1. Explicit work_center wins
-  const wc = ((job as any).work_center || '').toUpperCase();
-  if (wc === 'ELEC') return 'elec';
-  if (wc === 'MECH') return 'mech';
-  if (wc === 'ELME') return 'both';
-
-  // 2. AC service is always electrical only
-  if (job.job_type === 'pm' && isAcServiceJob(job)) return 'elec';
-
-  // 3. Defect from inspection uses defect.category
-  if (job.job_type === 'defect') {
-    const cat = (job as any).defect?.category;
-    if (cat === 'electrical') return 'elec';
-    return 'mech';
-  }
-
-  // 4. Regular PM with no signal → both teams work on it in parallel
-  return 'both';
 };
 
 interface IndividualJobRowProps {
