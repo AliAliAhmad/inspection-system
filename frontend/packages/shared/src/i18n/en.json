@@ -2110,5 +2110,11 @@
     "notes": "Notes typed by hand",
     "under_which": "Under which jobs",
     "pick_one": "Pick at least one kind of task and one job type, or turn tasks off."
+  },
+  "team_pool_filter": {
+    "search": "Search a name…",
+    "whole_week": "Whole week",
+    "today": "Today",
+    "tomorrow": "Tomorrow"
   }
 }

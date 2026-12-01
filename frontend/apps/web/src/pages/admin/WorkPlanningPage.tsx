@@ -53,7 +53,7 @@ import {
   RobotOutlined,
   WarningFilled,
   UpOutlined,
-  DownOutlined,
+  DownOutlined, SearchOutlined
 } from '@ant-design/icons';
 import {
   DndContext,
@@ -113,6 +113,7 @@ import { EqtAvailabilityButton, EqtAvailabilityTag } from '../../components/work
 import { LastPmLine } from '../../components/work-planning/LastPm';
 import { shortName } from '../../utils/short-name';
 import { hoursByUserAndDate } from '../../utils/crew-hours';
+import { dayChoices, matchesName, workingOn } from '../../utils/team-pool-filter';
 import { DayHoursBars } from '../../components/work-planning/DayHoursBars';
 import { defaultBundleJobIds, isPrmJob, subTeamForJob } from '../../components/work-planning/bundleAssignRule';
 import { sapOrderNumber } from '../../utils/sap-order-number';
@@ -759,6 +760,10 @@ export default function WorkPlanningPage() {
   const [atRiskDrawerOpen, setAtRiskDrawerOpen] = useState(false);
   const [teamPoolDisc, setTeamPoolDisc] = useState<'all' | 'mechanical' | 'electrical'>('all');
   const [teamPoolBerth, setTeamPoolBerth] = useState<'all' | 'east' | 'west'>('all');
+  // Ali, 2026-11-30: who is WORKING on a given day (rostered: not off, not on
+  // leave), and a name search. '' = the whole week, as before.
+  const [teamPoolDay, setTeamPoolDay] = useState<string>('');
+  const [teamPoolSearch, setTeamPoolSearch] = useState<string>('');
   const [addMaterialId, setAddMaterialId] = useState<number | null>(null);
   const [addMaterialQty, setAddMaterialQty] = useState<number>(1);
   // Smart Plan Generator state
@@ -3769,6 +3774,33 @@ export default function WorkPlanningPage() {
                         </Space>
                       </div>
 
+                      {/* Day filter + name search (Ali, 2026-11-30) */}
+                      <div style={{ display: 'flex', gap: 6, marginBottom: 8, flexShrink: 0, alignItems: 'center', flexWrap: 'wrap' }}>
+                        <Input
+                          size="small"
+                          allowClear
+                          prefix={<SearchOutlined style={{ color: '#bfbfbf' }} />}
+                          placeholder={t('team_pool_filter.search')}
+                          value={teamPoolSearch}
+                          onChange={e => setTeamPoolSearch(e.target.value)}
+                          style={{ flex: '1 1 140px', minWidth: 120 }}
+                        />
+                        <Select
+                          size="small"
+                          value={teamPoolDay}
+                          onChange={setTeamPoolDay}
+                          style={{ flex: '0 0 170px' }}
+                          options={dayChoices(
+                            (currentPlan?.days || []).map((d: any) => d.date).sort(),
+                            dayjs().format('YYYY-MM-DD'),
+                            dayjs().add(1, 'day').format('YYYY-MM-DD'),
+                            d => dayjs(d).format('ddd D MMM'),
+                            { week: t('team_pool_filter.whole_week'), today: t('team_pool_filter.today'),
+                              tomorrow: t('team_pool_filter.tomorrow') },
+                          )}
+                        />
+                      </div>
+
                       {/* Leave summary */}
                       {leaveDetails.length > 0 && (
                         <div style={{ marginBottom: 8, padding: '4px 8px', background: '#fff7e6', borderRadius: 4, flexShrink: 0 }}>
@@ -3790,10 +3822,18 @@ export default function WorkPlanningPage() {
                             return ['specElec', 'inspElec'].includes(col.key);
                           })
                           .map(col => {
+                            const wanted = (u: any) => matchesName(u, teamPoolSearch) && (!teamPoolDay
+                              || workingOn(teamPoolDay, userLeaveDatesMap.get(u.id), userOffDatesMap.get(u.id)));
                             const availableUsers = col.users.filter((u: any) =>
                               !leaveUserIds.has(u.id) && (teamBerthUserIds === null || teamBerthUserIds.has(u.id))
+                              && wanted(u)
                             );
-                            const fullLeaveUsers = col.users.filter((u: any) => leaveUserIds.has(u.id));
+                            // A day filter means "who works that day" — the all-week leave list is not that.
+                            const fullLeaveUsers = teamPoolDay ? [] : col.users.filter((u: any) =>
+                              leaveUserIds.has(u.id) && matchesName(u, teamPoolSearch));
+                            // While filtering, a group with nobody in it is noise.
+                            if ((teamPoolSearch || teamPoolDay) && availableUsers.length === 0
+                                && fullLeaveUsers.length === 0) return null;
                             return (
                               <div key={col.key} style={{ marginBottom: 10 }}>
                                 <div style={{ display: 'flex', alignItems: 'center', gap: 4, marginBottom: 4, paddingBottom: 4, borderBottom: `2px solid ${col.color}30` }}>

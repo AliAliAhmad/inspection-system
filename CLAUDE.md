@@ -1002,6 +1002,13 @@
   Biometric HR file, Close Orders, EQT, PRM_Overdue no longer delay it or trigger stale rebuilds.
 - 9 tests in `tests/test_sap_sync.py`, each verified to fail without its fix.
 
+### Team pool: who is working on a day + name search — 2026-11-30, NOT PUSHED
+- Ali: "filter for whom working in specific day or tomorrow, also search on a name". Team pool tab only.
+  Day picker: Whole week / Today / Tomorrow / each plan day. WORKING = rostered (not off, not on leave);
+  free men included. Today/Tomorrow disabled outside the plan week (roster only loaded for that week).
+  Search: full name, Arabic name, short name (Ali.K.A.A), username, staff id; NFC + case-insensitive.
+  Empty groups hidden while filtering. `utils/team-pool-filter.ts`, 3 tests, EN/AR `team_pool_filter.*`.
+
 ### Still open
 - **SAP sync is at 97% of server memory (2026-11-27).** Render Starter = 512 MB (limit 537 MB).
   The 14:06 UTC in-process sync peaked at 519 MB. `flask rebuild-pool` in the shell starts a SECOND
