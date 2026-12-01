@@ -240,6 +240,11 @@ def feeds_the_rebuild(sheet_name, source_filename):
     if (sheet_name or '').upper() in REBUILD_SHEETS:
         return True
     name = (source_filename or '').lower()
+    # sap_import/Backlog.XLSX (Ali, 2026-12-01): a spare key for a late IW39,
+    # so its arrival alone must be able to start a rebuild.
+    from app.services.backlog_overlay import is_backlog_file
+    if is_backlog_file(source_filename):
+        return True
     return any(hint in name for hint in REBUILD_FILENAME_HINTS)
 
 

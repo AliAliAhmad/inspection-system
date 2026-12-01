@@ -213,6 +213,8 @@ export type {
   NaturalLanguageSearchResponse,
 } from './materials.api';
 export { prmOverdueApi } from './prm-overdue.api';
+export { poolFreshnessApi } from './pool-freshness.api';
+export type { PoolFreshness, PoolBacklogInfo } from './pool-freshness.api';
 export type { PrmOverdueRow, PrmOverdueList } from './prm-overdue.api';
 export { lastPmApi } from './last-pm.api';
 export type { LastPmList } from './last-pm.api';

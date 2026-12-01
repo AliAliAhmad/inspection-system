@@ -15,12 +15,13 @@ import {
 import { useDraggable, useDroppable } from '@dnd-kit/core';
 import { CSS } from '@dnd-kit/utilities';
 import { useQuery } from '@tanstack/react-query';
-import { workPlansApi, type AvailablePMJob, type AvailableDefectJob, type SAPWorkOrder } from '@inspection/shared';
+import { workPlansApi, poolFreshnessApi, type AvailablePMJob, type AvailableDefectJob, type SAPWorkOrder } from '@inspection/shared';
 import { getOverdueInfo, isJobOverdue, getOverdueHeat, computeOverdueMax, type OverdueMax } from '../../utils/overdue';
 import { PrmOverdueTag } from './PrmOverdue';
 import { EqtAvailabilityTag } from './EqtAvailability';
 import { useLanguage } from '../../providers/LanguageProvider';
 import { sapOrderNumber } from '../../utils/sap-order-number';
+import { poolSourceLine } from '../../utils/pool-freshness';
 
 // Priority order for sorting
 const PRIORITY_ORDER: Record<string, number> = {
@@ -338,6 +339,16 @@ export const JobsPool: React.FC<JobsPoolProps> = ({
     staleTime: 30000, // Cache for 30 seconds to prevent excessive refetches
     refetchOnWindowFocus: false,
   });
+
+  // Which SAP file the pool is running on — IW39, or a newer Backlog.XLSX laid
+  // over it (Ali, 2026-12-01). Changes at most once per rebuild.
+  const { data: freshness } = useQuery({
+    queryKey: ['pool-freshness'],
+    queryFn: () => poolFreshnessApi.get().then(r => r.data.data),
+    staleTime: 5 * 60 * 1000,
+    refetchOnWindowFocus: false,
+  });
+  const sourceLine = poolSourceLine(freshness, isRTL);
 
   // Get unique equipment list for filter
   const equipmentList = useMemo(() => {
@@ -660,6 +671,12 @@ export const JobsPool: React.FC<JobsPoolProps> = ({
                 )}
               </Space>
             </div>
+
+            {sourceLine && (
+              <div style={{ fontSize: 10, color: '#8c8c8c', marginTop: -4, marginBottom: 6 }}>
+                {sourceLine}
+              </div>
+            )}
 
             {/* Filters */}
             <Space direction="vertical" style={{ width: '100%' }} size={6}>

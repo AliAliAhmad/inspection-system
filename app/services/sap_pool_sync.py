@@ -239,6 +239,11 @@ def sync_pool_from_delivered_files(today=None, dry_run=False):
     iw39_frame = load_iw39(iw39)
     del iw39
     memory.mark('iw39 parsed')
+    # Ali, 2026-12-01: a newer sap_import/Backlog.XLSX lays its OPEN orders over
+    # a stale IW39 — adds and refreshes, never closes. See backlog_overlay.py.
+    from app.services.backlog_overlay import apply_backlog
+    iw39_frame, backlog_report = apply_backlog(iw39_frame, iw39_record)
+    memory.mark('backlog overlay')
 
     # Each raw workbook is 10-25 MB and is needed only until it is parsed.
     # Holding all four for the whole run added ~50 MB of dead weight to a
@@ -629,6 +634,7 @@ def sync_pool_from_delivered_files(today=None, dry_run=False):
         # makes every machine look unserviced on 1 January.
         'last_pm': last_pm.summary(last_pm_by_machine),
         'parts': parts_report,
+        'backlog': backlog_report,
         # Step 0 of tasks/bites-reader-plan.md. 'operations' (above) has already
         # stored the IW49 lines when this list is read, so its last mark covers it.
         'memory_steps': memory.steps,
