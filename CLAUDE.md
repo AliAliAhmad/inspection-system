@@ -1015,18 +1015,17 @@
   worker pressed Start in the app) — the same rule as the orange STARTED tag. App defects count as
   not started. `matchesStartFilter()` in `JobsPool.tsx`, 3 tests in `JobsPool.filters.test.ts`. Web only.
 
-### Backlog.XLSX as a spare key for a late IW39 — 2026-12-01, NOT PUSHED
+### Backlog.XLSX as a spare key for a late IW39 — 2026-12-01, finished orders NOT PUSHED
 - Ali: "sometimes the IW39 is not read or not updated but this is updated". `sap_import/Backlog.XLSX`
   is IW39's own layout, recent orders only (499 rows on 2026-11-29). `app/services/backlog_overlay.py`:
-  when it is NEWER than IW39 (captured_at, else received_at), its OPEN rows (`is_plannable_status`)
-  replace/add by order number. **Never closes or removes**: finished rows ('REL  CNF') dropped, an
-  order missing from it keeps IW39's row. No IW39 at all -> sync still skips. Exact folder+name — an
+  when it is NEWER than IW39 (captured_at, else received_at), ALL its rows replace/add by order
+  number. Finished rows (CNF/TECO/CLSD) leave the pool and go through the removal rules, like IW39
+  (Ali, 2026-12-01). An order MISSING from it keeps IW39's row. No IW39 at all -> sync still skips. Exact folder+name — an
   old `Source file/Backlog.XLSX` (Oct) is never used. Its arrival starts a rebuild (`feeds_the_rebuild`).
 - Report key `backlog`; `GET /api/pool-freshness` (own file, planners only) -> grey line under the
   pool header: "Updated from Backlog … · IW39 from …" or "From IW39 …" (Baghdad time).
-- **Open, Ali's call:** using the backlog's FINISHED rows to take work off early (not built).
-- 11 tests `tests/test_backlog_overlay.py` (open-only + freshness gate verified by breaking them),
-  4 `utils/pool-freshness.test.ts`. 1580 backend, 107 web, 98 shared.
+- 12 tests `tests/test_backlog_overlay.py` (finished-row closing + freshness gate verified by breaking
+  them), 4 `utils/pool-freshness.test.ts`. 1581 backend, 107 web, 98 shared.
 
 ### Still open
 - **SAP sync is at 97% of server memory (2026-11-27).** Render Starter = 512 MB (limit 537 MB).

@@ -95,21 +95,36 @@ class TestANewerBacklogHelps:
         assert order.has_started() is True
 
 
-class TestItNeverClosesAnything:
-    def test_a_finished_backlog_row_closes_nothing(self, client, db_session):
-        """The server's file DOES carry finished orders ('REL  CNF ...')."""
+class TestFinishedOrdersAreHandledLikeIW39:
+    def test_a_finished_backlog_row_takes_the_order_out_of_the_pool(self, client, db_session):
+        """Ali, 2026-12-01: CNF orders must not stay — treat them as IW39 does."""
         _machine(db_session)
-        _deliver_pair(
-            client,
-            [_open_order("700000000001", status="CRTD NMAT PRC")],
-            [_open_order("700000000001", status="REL  CNF  CSER PRC  SETC")],
-        )
+        iw39_rows = [_open_order('700000000001', status='CRTD NMAT PRC'),
+                     _open_order('700000000002')]
+        # Day 1: IW39 alone puts both in the pool.
+        _send(client, _iw39(iw39_rows), 'IW39 YTD.XLSX', 'IW39', IW39_AT)
+        sync_pool_from_delivered_files(today='2026-11-30')
+        assert _numbers() == {'700000000001', '700000000002'}
 
-        report = sync_pool_from_delivered_files(today="2026-11-30")
+        # Day 2: IW39 is late; a newer backlog says 001 is finished.
+        _deliver_pair(client, iw39_rows,
+                      [_open_order('700000000001', status='REL  CNF  CSER PRC  SETC')])
+        report = sync_pool_from_delivered_files(today='2026-11-30')
 
-        assert _numbers() == {"700000000001"}
-        assert SAPWorkOrder.query.one().system_status == "CRTD NMAT PRC"
-        assert report["backlog"]["finished_rows_ignored"] == 1
+        assert _numbers() == {'700000000002'}
+        assert report['removed_from_pool'] == 1
+        assert report['backlog']['finished_rows_applied'] == 1
+
+    def test_the_removal_rules_see_the_backlog_status(self):
+        """The same index IW39 feeds the removal rules is built from the merged rows."""
+        from app.services.sap_order_parser import build_order_status_index
+        iw39 = pd.DataFrame([{**{c: None for c in IW39_COLUMNS},
+                              **_open_order('9', status='REL  PRC')}],
+                            columns=list(IW39_COLUMNS))
+        backlog = iw39.copy()
+        backlog['System status'] = 'TECO CNF PRC'
+        merged, _ = overlay_open_orders(iw39, backlog)
+        assert build_order_status_index(merged)['9']['state'] == 'done'
 
     def test_an_order_missing_from_the_backlog_stays(self, client, db_session):
         _machine(db_session)
@@ -135,7 +150,6 @@ class TestItNeverClosesAnything:
             [
                 _open_order("2", status="REL  PRC"),
                 _open_order("3"),
-                _open_order("1", status="TECO CNF"),
             ]
         )
 
@@ -146,7 +160,7 @@ class TestItNeverClosesAnything:
             "1": "CRTD CSER NMAT PRC",
             "2": "REL  PRC",
             "3": "CRTD CSER NMAT PRC",
-        }
+        }, "order 1 is missing from the backlog, not finished"
         assert counts["orders_added"] == 1 and counts["orders_refreshed"] == 1
 
 

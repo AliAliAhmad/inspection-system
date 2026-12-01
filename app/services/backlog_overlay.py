@@ -6,20 +6,18 @@ every one of IW39_COLUMNS is in it — covering recent orders only (499 rows on
 2026-11-29, against IW39's ~19,000). It arrives on its own clock.
 
 THE RULE HE APPROVED: when the backlog is NEWER than the IW39 being used, its
-OPEN orders are laid over IW39's — a new order is added, a changed status or
-text replaces IW39's stale copy. It never closes or removes anything:
+rows are laid over IW39's by order number — a new order is added, a changed
+status or text replaces IW39's stale copy.
 
-  * Only rows the parser's own `is_plannable_status` calls open are used. The
-    file also carries finished orders ('REL  CNF ...'); those are dropped here,
-    so a closed backlog row can never stand in for an IW39 row that is open.
+  * FINISHED rows count too (Ali, 2026-12-01: "CNF orders should not be in job
+    plan it should deal with it like what is dealing with the IW39"). A backlog
+    row saying CNF/TECO/CLSD replaces IW39's open row, so the order leaves the
+    pool and the removal rules handle it on a plan — the same path as IW39.
   * An order MISSING from the backlog keeps IW39's row. The backlog covers a
     few weeks, so absence means nothing — the same reason the removal rules
-    ignore absence.
+    ignore absence. Only a status SAP actually wrote can close an order.
   * IW39 stays the boss. The moment an IW39 newer than the backlog arrives, the
     backlog is not read at all.
-
-Using the backlog's FINISHED rows to take work off early is a separate decision
-Ali has not made. Until he does, this module must keep throwing them away.
 
 It covers a STALE IW39, not a missing or unreadable one: with no IW39 the sync
 still skips. Running on 499 rows alone would make the stale sweep empty the pool.
@@ -99,7 +97,7 @@ def overlay_open_orders(iw39_frame, backlog_frame):
     backlog = backlog_frame[columns]
     keys = backlog["Order"].map(_order_key)
     is_open = backlog["System status"].map(is_plannable_status).astype(bool)
-    usable = backlog[is_open & (keys != "")].copy()
+    usable = backlog[keys != ""].copy()
     usable_keys = keys[usable.index]
     # A file can list an order twice; the last line wins, as in SAP's own sort.
     usable = usable[~usable_keys.duplicated(keep="last")]
@@ -113,10 +111,10 @@ def overlay_open_orders(iw39_frame, backlog_frame):
     merged = pd.concat([kept, usable], ignore_index=True)
     counts = {
         "backlog_rows": len(backlog),
-        "backlog_open_rows": len(usable),
+        "backlog_orders_used": len(usable),
         "orders_added": len(usable_keys - known),
         "orders_refreshed": len(usable_keys & known),
-        "finished_rows_ignored": int((~is_open).sum()),
+        "finished_rows_applied": int((~is_open[usable.index]).sum()),
     }
     return merged, counts
 
