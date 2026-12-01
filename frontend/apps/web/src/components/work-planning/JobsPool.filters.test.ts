@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { SEVERITY_TO_PRIORITY, isHandTypedOrder } from './JobsPool';
+import { SEVERITY_TO_PRIORITY, isHandTypedOrder, matchesStartFilter } from './JobsPool';
 
 /**
  * Ali, 2026-09-09: the job-pool filters "feel unreliable, specially when I open
@@ -44,5 +44,31 @@ describe('a hand-typed job parked in the pool is recognised as such', () => {
     expect(isHandTypedOrder({ order_number: '4000123456', is_manual: false })).toBe(false);
     expect(isHandTypedOrder({})).toBe(false);
     expect(isHandTypedOrder(null)).toBe(false);
+  });
+});
+
+describe('the Started (SAP REL) filter', () => {
+  // Ali, 2026-12-01. `started` is decided by the server (REL without CNF, or a
+  // worker pressed Start in the app) — the filter only reads it.
+  const started = { started: true };
+  const fresh = { started: false };
+  const appDefect = {}; // app defects carry no flag
+
+  it('All keeps everything', () => {
+    for (const j of [started, fresh, appDefect]) {
+      expect(matchesStartFilter(j, 'all')).toBe(true);
+    }
+  });
+
+  it('Started keeps only started orders', () => {
+    expect(matchesStartFilter(started, 'started')).toBe(true);
+    expect(matchesStartFilter(fresh, 'started')).toBe(false);
+    expect(matchesStartFilter(appDefect, 'started')).toBe(false);
+  });
+
+  it('Not started keeps the rest, including a job with no flag', () => {
+    expect(matchesStartFilter(started, 'not_started')).toBe(false);
+    expect(matchesStartFilter(fresh, 'not_started')).toBe(true);
+    expect(matchesStartFilter(appDefect, 'not_started')).toBe(true);
   });
 });

@@ -1009,6 +1009,12 @@
   Search: full name, Arabic name, short name (Ali.K.A.A), username, staff id; NFC + case-insensitive.
   Empty groups hidden while filtering. `utils/team-pool-filter.ts`, 3 tests, EN/AR `team_pool_filter.*`.
 
+### Job pool: Started (REL) filter — 2026-12-01, NOT PUSHED
+- Ali: "a function for the REL order status in the job pool". Row of buttons under Priority:
+  All / Started (REL) / Not started. Reads the server's `started` flag (REL without CNF, or a
+  worker pressed Start in the app) — the same rule as the orange STARTED tag. App defects count as
+  not started. `matchesStartFilter()` in `JobsPool.tsx`, 3 tests in `JobsPool.filters.test.ts`. Web only.
+
 ### Still open
 - **SAP sync is at 97% of server memory (2026-11-27).** Render Starter = 512 MB (limit 537 MB).
   The 14:06 UTC in-process sync peaked at 519 MB. `flask rebuild-pool` in the shell starts a SECOND

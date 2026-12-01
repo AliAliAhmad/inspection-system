@@ -38,6 +38,21 @@ const HOURS_CYCLES = [4000, 3000, 2000, 1500, 1000, 500, 250];
  *  and sends `is_manual` on each pool order. */
 export const isHandTypedOrder = (job: any): boolean => job?.is_manual === true;
 
+/** The Started / Not started filter (Ali, 2026-12-01: "a function for the REL
+ *  order status in the job pool").
+ *
+ *  Reads `started`, which the SERVER decides (`has_started()` in
+ *  app/models/sap_work_order.py): SAP says REL without CNF, OR the app saw a
+ *  worker press Start. The same rule as the orange STARTED tag on the card, so
+ *  the filter and the tag can never disagree. A job with no flag (an app
+ *  defect) counts as not started. */
+export type StartFilter = 'all' | 'started' | 'not_started';
+export const matchesStartFilter = (job: any, filter: StartFilter): boolean => {
+  if (filter === 'all') return true;
+  const started = job?.started === true;
+  return filter === 'started' ? started : !started;
+};
+
 // A defect carries a SEVERITY; the pool filters on PRIORITY. Same idea, two
 // vocabularies, and nothing was translating between them.
 export const SEVERITY_TO_PRIORITY: Record<string, string> = {
@@ -306,6 +321,8 @@ export const JobsPool: React.FC<JobsPoolProps> = ({
   const [equipmentFilter, setEquipmentFilter] = useState<string>('');
   const [equipmentTypeFilter, setEquipmentTypeFilter] = useState<string>('');
   const [priorityFilter, setPriorityFilter] = useState<string>('all');
+  const [startFilter, setStartFilter] = useState<StartFilter>('all');
+  const { isRTL } = useLanguage();
   const [tradeFilter, setTradeFilter] = useState<'all' | 'mechanical' | 'electrical'>('all');
 
   // Droppable zone — accepts calendar jobs dragged back to remove them from the plan
@@ -394,6 +411,10 @@ export const JobsPool: React.FC<JobsPoolProps> = ({
       }
       // Priority filter
       if (priorityFilter !== 'all' && job.priority !== priorityFilter) {
+        return false;
+      }
+      // Started (SAP REL) filter
+      if (!matchesStartFilter(job, startFilter)) {
         return false;
       }
       return true;
@@ -511,7 +532,7 @@ export const JobsPool: React.FC<JobsPoolProps> = ({
              prmAllCount: prmAll.length,
              hourlyCount: prmHourly.length,
              calendarCount: prmCalendar.length };
-  }, [availableJobs, searchText, equipmentFilter, equipmentTypeFilter, priorityFilter, prmSubTab, tradeFilter]);
+  }, [availableJobs, searchText, equipmentFilter, equipmentTypeFilter, priorityFilter, startFilter, prmSubTab, tradeFilter]);
 
   // Worst overdue (per unit) across the pool — normalises the overdue heat so the
   // most-overdue pool items run hot, consistent with the day-column heat scale.
@@ -693,6 +714,29 @@ export const JobsPool: React.FC<JobsPoolProps> = ({
                   </Button>
                 ))}
               </div>
+
+              {/* Started filter — SAP REL (without CNF) or started in the app */}
+              <div style={{ display: 'flex', gap: 4 }}>
+                {([
+                  { key: 'all', en: 'All', ar: 'الكل' },
+                  { key: 'started', en: 'Started (REL)', ar: 'بدأ (REL)' },
+                  { key: 'not_started', en: 'Not started', ar: 'لم يبدأ' },
+                ] as const).map(o => (
+                  <Button
+                    key={o.key}
+                    size="small"
+                    type={startFilter === o.key ? 'primary' : 'default'}
+                    onClick={() => setStartFilter(o.key)}
+                    style={{
+                      flex: 1, fontSize: 10,
+                      ...(o.key === 'started' && startFilter === o.key
+                        ? { background: '#fa8c16', borderColor: '#fa8c16' } : {}),
+                    }}
+                  >
+                    {isRTL ? o.ar : o.en}
+                  </Button>
+                ))}
+              </div>
             </Space>
           </div>
 
@@ -786,6 +830,7 @@ export const JobsPool: React.FC<JobsPoolProps> = ({
               <Empty
                 description={
                   searchText || equipmentFilter || equipmentTypeFilter || priorityFilter !== 'all'
+                  || startFilter !== 'all'
                     ? "No jobs match filters"
                     : `No ${activeTab.toUpperCase()} jobs available`
                 }
