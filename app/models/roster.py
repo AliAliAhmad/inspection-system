@@ -29,6 +29,12 @@ class RosterEntry(db.Model):
     #               has been marked manual or swap, and that can only happen
     #               after the first import.
     source = db.Column(db.String(10), nullable=True, index=True)
+    # Standby (Ali, 2026-12-02): the roster's SD / SN codes. The man WORKS that
+    # shift — `shift` stays 'day' or 'night' and he gets jobs like anyone else —
+    # but he is the backup, and the board marks the day purple. Every reader of
+    # `shift` is untouched because standby lives in its own column.
+    standby = db.Column(db.Boolean, nullable=False, default=False,
+                        server_default=db.false())
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
 
     user = db.relationship('User')
@@ -44,6 +50,7 @@ class RosterEntry(db.Model):
             'date': self.date.isoformat() if self.date else None,
             'shift': self.shift,
             'source': self.source,
+            'standby': bool(self.standby),
             # What the roster screen should mark. Both are a person's decision.
             'changed_by_hand': self.source in ('manual', 'swap'),
         }

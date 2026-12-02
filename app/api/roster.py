@@ -81,6 +81,9 @@ def _parse_shift_value(cell_value):
         'day': 'day',
         'n': 'night',
         'night': 'night',
+        'sd': 'day',      # stand by day  -- standby is set by the caller
+        'sn': 'night',    # stand by night
+
         'off': 'off',
         'o': 'off',
         'leave': 'leave',
@@ -199,6 +202,8 @@ def upload_roster():
             shift = _parse_shift_value(cell_value)
             if shift is None:
                 continue
+            # SD / SN: the same rule as the courier import (Ali, 2026-12-02).
+            standby = str(cell_value).strip().lower() in ('sd', 'sn')
 
             # A day the person set stays exactly as they set it.
             # Read from the set loaded ONCE above, never a query per cell:
@@ -212,6 +217,7 @@ def upload_roster():
                 user_id=user.id,
                 date=col_date,
                 shift=shift,
+                standby=standby,
                 source='import'
             )
             db.session.add(entry)
@@ -274,12 +280,15 @@ def get_week_roster():
 
     # Build a lookup: user_id -> { date_str: shift }
     roster_map = {}
+    standby_map = {}  # user_id -> {date_str} of SD / SN days
     user_ids = set()
     for entry in roster_entries:
         user_ids.add(entry.user_id)
         if entry.user_id not in roster_map:
             roster_map[entry.user_id] = {}
         roster_map[entry.user_id][entry.date.isoformat()] = entry.shift
+        if entry.standby:
+            standby_map.setdefault(entry.user_id, set()).add(entry.date.isoformat())
 
     # Query approved leaves overlapping the date range
     leaves = Leave.query.filter(
@@ -340,11 +349,14 @@ def get_week_roster():
         user_roster = roster_map.get(u.id, {})
         user_leave_dates = leave_map.get(u.id, set())
 
+        standby = []
         for d_str in date_strings:
             if d_str in user_leave_dates:
                 entries[d_str] = 'leave'
             elif d_str in user_roster:
                 entries[d_str] = user_roster[d_str]
+                if d_str in standby_map.get(u.id, ()):
+                    standby.append(d_str)
 
         total_balance = u.annual_leave_balance or 24
         used = leave_used_map.get(u.id, 0)
@@ -356,6 +368,9 @@ def get_week_roster():
             'specialization': u.specialization,
             'is_on_leave': u.is_on_leave,
             'entries': entries,
+            # Kept OUT of `entries` so every reader of 'day'/'night' is
+            # unchanged. A day on approved leave is never listed.
+            'standby': standby,
             'annual_leave_balance': total_balance,
             'leave_used': used,
             'leave_remaining': total_balance - used,
@@ -404,8 +419,11 @@ def get_day_availability():
 
     # Build roster lookup: user_id -> shift
     roster_map = {}
+    standby_ids = set()
     for entry in roster_entries:
         roster_map[entry.user_id] = entry.shift
+        if entry.standby:
+            standby_ids.add(entry.user_id)
 
     # Query approved leaves covering this date
     leaves = Leave.query.filter(
@@ -484,6 +502,7 @@ def get_day_availability():
                 if not matches:
                     continue
             user_info['shift'] = roster_shift
+            user_info['standby'] = bool(standby_ids and u.id in standby_ids)
             available.append(user_info)
         else:
             # No roster entry — include user as available (default shift from profile)
@@ -1190,6 +1209,8 @@ def approve_swap_request(request_id):
     ).first()
     if req_entry:
         req_entry.shift = swap_req.target_shift
+        # Ali, 2026-12-02: a swap CLEARS standby; it does not move with it.
+        req_entry.standby = False
         # An approved swap is a person's decision, so the roster import must
         # never flatten it back to whatever the Excel file says.
         req_entry.source = 'swap'
@@ -1209,6 +1230,7 @@ def approve_swap_request(request_id):
     ).first()
     if tgt_entry:
         tgt_entry.shift = swap_req.requester_shift
+        tgt_entry.standby = False
         tgt_entry.source = 'swap'
     else:
         tgt_entry = RosterEntry(

@@ -69,6 +69,14 @@ SHIFT_CODES = {
                       # earned off. It is leave: he is not at work.
 }
 
+# Standby (Ali, 2026-12-02): "SD and SN ... stand by day, stand by night".
+# He chose that a standby man WORKS the shift and gets normal jobs, so the
+# shift is the plain one and the standby is a separate yes/no.
+STANDBY_CODES = {
+    'SD': 'day',
+    'SN': 'night',
+}
+
 # An import may replace a day it wrote itself, or one from before this existed.
 # It must never replace 'manual' or 'swap'.
 REPLACEABLE_SOURCES = (None, 'import')
@@ -106,7 +114,8 @@ def _as_date(value):
 def parse(workbook_bytes):
     """(rows, report) — one row per person, without touching the database.
 
-    A row is {'sap_id': str, 'name': str, 'days': {date: shift}}.
+    A row is {'sap_id': str, 'name': str, 'days': {date: shift},
+              'standby_days': {date, ...}}  -- the SD / SN days.
     """
     import openpyxl
 
@@ -150,6 +159,7 @@ def parse(workbook_bytes):
         report['people_in_sheet'] += 1
 
         days = {}
+        standby_days = set()
         for index, day in date_columns:
             if index >= len(line):
                 continue
@@ -158,6 +168,10 @@ def parse(workbook_bytes):
                 report['blank_cells_skipped'] += 1
                 continue
             code = str(raw).strip().upper()
+            if code in STANDBY_CODES:
+                days[day] = STANDBY_CODES[code]
+                standby_days.add(day)
+                continue
             shift = SHIFT_CODES.get(code)
             if shift is None:
                 unknown[code] = unknown.get(code, 0) + 1
@@ -177,12 +191,17 @@ def parse(workbook_bytes):
         if sap_id in seen_ids:
             merged = rows[seen_ids[sap_id]]
             merged['days'].update(days)
+            # The later line wins for standby too: a day it names drops the
+            # earlier line's standby mark unless this line also says SD/SN.
+            merged['standby_days'] = (
+                (merged['standby_days'] - set(days)) | standby_days)
             duplicates[sap_id] = duplicates.get(sap_id, 1) + 1
             continue
         seen_ids[sap_id] = len(rows)
         rows.append({'sap_id': sap_id,
                      'name': (line[2] or '') if len(line) > 2 else '',
-                     'days': days})
+                     'days': days,
+                     'standby_days': standby_days})
 
     report['unknown_codes'] = dict(sorted(unknown.items(),
                                           key=lambda kv: -kv[1])[:20])
@@ -235,20 +254,24 @@ def apply_roster(workbook_bytes, dry_run=False, commit=True):
     for row in matched:
         user_id = users[row['sap_id']]
         for day, shift in row['days'].items():
+            standby = day in row['standby_days']
             entry = existing.get((user_id, day))
             if entry is None:
                 if not dry_run:
                     db.session.add(RosterEntry(user_id=user_id, date=day,
-                                               shift=shift, source='import'))
+                                               shift=shift, standby=standby,
+                                               source='import'))
                 report['created'] += 1
                 continue
             if entry.source not in REPLACEABLE_SOURCES:
                 # A person set this day. Ali: keep it as his change.
                 report['left_alone_manual'] += 1
                 continue
-            if entry.shift != shift or entry.source != 'import':
+            if (entry.shift != shift or bool(entry.standby) != standby
+                    or entry.source != 'import'):
                 if not dry_run:
                     entry.shift = shift
+                    entry.standby = standby
                     entry.source = 'import'
                 report['updated'] += 1
 

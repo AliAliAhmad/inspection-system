@@ -8,6 +8,8 @@ export interface RosterWeekUser {
   specialization: string | null;
   is_on_leave: boolean;
   entries: Record<string, string>; // date string -> 'day'|'night'|'off'|'leave'
+  /** Dates that are standby (roster SD / SN). The shift in `entries` is still 'day'/'night'. */
+  standby?: string[];
   annual_leave_balance: number;
   leave_used: number;
   leave_remaining: number;
@@ -20,7 +22,7 @@ export interface RosterWeekData {
 
 export interface DayAvailabilityData {
   date: string;
-  available: Array<{ id: number; full_name: string; role: string; specialization: string | null; shift: string }>;
+  available: Array<{ id: number; full_name: string; role: string; specialization: string | null; shift: string; standby?: boolean }>;
   on_leave: Array<{ id: number; full_name: string; role: string; specialization: string | null }>;
   off: Array<{ id: number; full_name: string; role: string; specialization: string | null }>;
 }

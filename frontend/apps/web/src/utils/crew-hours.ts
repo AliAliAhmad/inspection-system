@@ -56,13 +56,6 @@ export function weekHours(
   return { days, average };
 }
 
-/** Green up to a planned day, orange up to a shift, red beyond. */
-export function hoursColor(hours: number): string {
-  if (hours > SHIFT_HOURS) return '#ff4d4f';
-  if (hours > PLANNED_DAY_HOURS) return '#fa8c16';
-  return '#52c41a';
-}
-
 /** Readable text colour on white for the same three bands (4.5:1). */
 export function hoursTextColor(hours: number): string {
   if (hours > SHIFT_HOURS) return '#c41d1f';

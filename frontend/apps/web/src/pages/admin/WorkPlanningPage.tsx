@@ -114,7 +114,9 @@ import { LastPmLine } from '../../components/work-planning/LastPm';
 import { shortName } from '../../utils/short-name';
 import { hoursByUserAndDate } from '../../utils/crew-hours';
 import { dayChoices, matchesName, workingOn } from '../../utils/team-pool-filter';
-import { DayHoursBars } from '../../components/work-planning/DayHoursBars';
+import { DayPills } from '../../components/work-planning/DayPills';
+import type { PillRoster } from '../../utils/day-pills';
+import { useLanguage } from '../../providers/LanguageProvider';
 import { defaultBundleJobIds, isPrmJob, subTeamForJob } from '../../components/work-planning/bundleAssignRule';
 import { sapOrderNumber } from '../../utils/sap-order-number';
 
@@ -169,7 +171,10 @@ const DraggableTeamMember: React.FC<{
   dailyBreakdown?: { label: string; count: number }[];
   /** {date: hours} for this man — the bars Ali asked for (2026-11-30). */
   hoursByDate?: Record<string, number>;
-}> = ({ user, isOnLeave, leaveInfo, leaveDates = [], offDates = [], planDays = [], assignedCount = 0, dailyBreakdown, hoursByDate }) => {
+  /** His roster week: shift per date + the SD/SN standby dates (2026-12-02). */
+  roster?: { shifts?: Record<string, string>; standby?: string[] };
+}> = ({ user, isOnLeave, leaveInfo, leaveDates = [], offDates = [], planDays = [], assignedCount = 0, dailyBreakdown, hoursByDate, roster }) => {
+  const { isRTL } = useLanguage();
   const { attributes, listeners, setNodeRef, transform, isDragging } = useDraggable({
     id: `employee-${user.id}`,
     data: { type: 'employee', user },
@@ -186,8 +191,8 @@ const DraggableTeamMember: React.FC<{
     cursor: isOnLeave ? 'not-allowed' : 'grab',
     display: 'inline-flex',
     alignItems: 'center',
-    gap: 4,
-    padding: '3px 6px',
+    gap: 6,
+    padding: '4px 6px',
     backgroundColor: isDragging ? '#e6f7ff' : isOnLeave ? '#f5f5f5' : hasPartialLeave ? '#fffbe6' : '#fff',
     border: `1px ${isOnLeave ? 'dashed' : 'solid'} ${isDragging ? '#1890ff' : hasPartialLeave ? '#faad14' : '#d9d9d9'}`,
     borderRadius: 6,
@@ -227,52 +232,38 @@ const DraggableTeamMember: React.FC<{
         {/* Ali.K.A.A, not just Ali — several men share a first name. minWidth 0
             lets it end in "…" in a narrow column instead of pushing the week
             dots off the edge; the tooltip still has the whole name. */}
-        <span style={{ fontSize: 14, fontWeight: 700, color: isOnLeave ? '#8c8c8c' : '#262626', whiteSpace: 'nowrap', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}>
-          {shortName(user.full_name)}
-        </span>
-        {isOnLeave && leaveInfo && (
-          <span style={{ fontSize: 9, color: '#fa8c16' }}>All week</span>
-        )}
-        {/* Mini week dots: green = working, red = leave (roster-based) */}
-        {hasPartialLeave && planDays.length > 0 && (
-          <span style={{ display: 'inline-flex', gap: 2, flexShrink: 0, padding: '1px 3px', background: '#fafafa', borderRadius: 4, border: '1px solid #f0f0f0' }}>
-            {planDays.map(d => {
-              const status = getDayStatus(d.date);
-              const dotColor = status === 'leave' ? '#ff4d4f' : status === 'off' ? '#d9d9d9' : '#52c41a';
-              const label = `${dayjs(d.date).format('ddd D')}: ${statusLabel[status]}`;
-              return (
-                <Tooltip key={d.date} title={label} placement="top">
-                  <span style={{
-                    width: 8, height: 8, borderRadius: '50%',
-                    background: dotColor,
-                    display: 'inline-block',
-                    border: status === 'leave' ? '1px solid #ff7875' : 'none',
-                  }} />
-                </Tooltip>
-              );
-            })}
-          </span>
-        )}
-        {/* Hours per day + the average over his working days (option B). */}
-        {!isOnLeave && planDays.length > 0 && (
-          <DayHoursBars
-            planDates={planDays.map(d => d.date)}
-            hoursByDate={hoursByDate}
-            leaveDates={leaveDates}
-            offDates={offDates}
-          />
-        )}
-        {!isOnLeave && assignedCount > 0 && (
-          <Tooltip title={badgeTitle} placement="top">
-            <span style={{
-              fontSize: 9, fontWeight: 700, lineHeight: '14px',
-              padding: '0 4px', borderRadius: 8,
-              background: badgeColor, color: '#fff', flexShrink: 0,
-            }}>
-              {assignedCount}
+        <span style={{ display: 'flex', flexDirection: 'column', gap: 3, minWidth: 0 }}>
+          <span style={{ display: 'flex', alignItems: 'center', gap: 4, minWidth: 0 }}>
+            <span style={{ fontSize: 14, fontWeight: 700, color: isOnLeave ? '#8c8c8c' : '#262626', whiteSpace: 'nowrap', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}>
+              {shortName(user.full_name)}
             </span>
-          </Tooltip>
-        )}
+            {isOnLeave && leaveInfo && (
+              <span style={{ fontSize: 9, color: '#fa8c16' }}>All week</span>
+            )}
+            {!isOnLeave && assignedCount > 0 && (
+              <Tooltip title={badgeTitle} placement="top">
+                <span style={{
+                  fontSize: 9, fontWeight: 700, lineHeight: '14px',
+                  padding: '0 4px', borderRadius: 8, marginInlineStart: 'auto',
+                  background: badgeColor, color: '#fff', flexShrink: 0,
+                }}>
+                  {assignedCount}
+                </span>
+              </Tooltip>
+            )}
+          </span>
+          {/* Day pills (Ali, 2026-12-02): one box per plan day — its colour is
+              the kind of day (purple = standby SD/SN, navy 🌙 = night), its fill
+              his planned hours. Replaces the dots and bars that drew the week twice. */}
+          {!isOnLeave && planDays.length > 0 && (
+            <DayPills
+              planDates={planDays.map(d => d.date)}
+              roster={{ ...roster, leaveDates, offDates } as PillRoster}
+              hoursByDate={hoursByDate}
+              rtl={isRTL}
+            />
+          )}
+        </span>
       </div>
     </Tooltip>
   );
@@ -1548,6 +1539,15 @@ export default function WorkPlanningPage() {
         }
       });
     }
+    return map;
+  }, [rosterData]);
+
+  // userId -> his roster week, for the day pills (shift per date + SD/SN days)
+  const rosterByUser = useMemo(() => {
+    const map: Record<number, { shifts: Record<string, string>; standby: string[] }> = {};
+    (rosterData?.users || []).forEach((u: any) => {
+      map[u.id] = { shifts: u.entries || {}, standby: u.standby || [] };
+    });
     return map;
   }, [rosterData]);
 
@@ -3337,6 +3337,7 @@ export default function WorkPlanningPage() {
                           assignedCount={userAssignmentMap[user.id]?.total ?? 0}
                           dailyBreakdown={userAssignmentMap[user.id]?.days}
                           hoursByDate={userHoursByDate[user.id]}
+                          roster={rosterByUser[user.id]}
                         />
                       ))
                   }
@@ -3858,6 +3859,7 @@ export default function WorkPlanningPage() {
                                         assignedCount={userAssignmentMap[user.id]?.total ?? 0}
                                         dailyBreakdown={userAssignmentMap[user.id]?.days}
                                         hoursByDate={userHoursByDate[user.id]}
+                                        roster={rosterByUser[user.id]}
                                       />
                                     );
                                   })}

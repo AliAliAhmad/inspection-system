@@ -82,7 +82,8 @@ with app.app_context():
     # background thread nobody is watching.
     # Where a roster day came from, so an import never overwrites a person's
     # own change. NO DOUBLE QUOTES here either -- see the note above.
-    for col_name, col_type in (('source', 'VARCHAR(10)'),):
+    for col_name, col_type in (('source', 'VARCHAR(10)'),
+                               ('standby', 'BOOLEAN NOT NULL DEFAULT FALSE')):
         try:
             db.session.execute(text(
                 f'ALTER TABLE roster_entries ADD COLUMN {col_name} {col_type}'))

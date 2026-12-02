@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { hoursByUserAndDate, weekHours, hoursColor } from './crew-hours';
+import { hoursByUserAndDate, weekHours } from './crew-hours';
 
 /** Ali, 2026-11-30: option B, average over his WORKING days (0 h days count). */
 const DAYS = [
@@ -35,9 +35,5 @@ describe('crew hours', () => {
     expect(days[2].working).toBe(false);
     expect(average).toBeCloseTo(21.5 / 2);
     expect(weekHours(DATES, map[2], [], DATES).average).toBeNull();
-  });
-
-  it('green to a planned day, orange to a shift, red beyond', () => {
-    expect([6, 6.5, 8, 8.5].map(hoursColor)).toEqual(['#52c41a', '#fa8c16', '#fa8c16', '#ff4d4f']);
   });
 });

@@ -1027,6 +1027,25 @@
 - 12 tests `tests/test_backlog_overlay.py` (finished-row closing + freshness gate verified by breaking
   them), 4 `utils/pool-freshness.test.ts`. 1581 backend, 107 web, 98 shared.
 
+### Roster SD / SN = standby + Day pills on the team pool — 2026-12-02, NOT PUSHED
+- Ali: the courier's roster has `SD` (stand by day) and `SN` (stand by night). Before, both were
+  "unknown codes": the day was skipped, and a skipped day reads as available on the profile shift.
+- His choice (option 1): a standby man WORKS the shift and gets normal jobs. `SD` -> shift 'day',
+  `SN` -> 'night', plus new `roster_entries.standby` (bool, default FALSE). Migration
+  `v2w3x4y5z6a7` (only if missing) + the same column in start.sh. Every reader of `shift` unchanged.
+- `parse()` keeps `days` as before and adds `standby_days`. `/roster/week` sends `standby: [dates]`
+  beside `entries`; `/day-availability` sends `standby` per available man.
+- Team pool card: **Day pills** (`components/work-planning/DayPills.tsx`, `utils/day-pills.ts`) replace
+  the status dots and hours bars. White = day, navy 🌙 = night, light purple = SD, dark purple 🌙 +
+  ring = SN, stripes = off, red ✕ = leave; fill = his hours (green/orange/red), average kept. EN/AR
+  letters. `DayHoursBars` deleted (unused).
+- Roster page: `N` is now navy (was purple); purple only for `SD` / `SN 🌙`.
+- The old manual Upload button reads SD/SN the same way (Ali: "1 yes"). An approved shift swap
+  CLEARS standby on both days (Ali: "2 clear"). Not checked in a real browser yet.
+- A roster file already read is not read again: standby shows from the NEXT courier roster.
+  Check its report: `unknown_codes` must no longer list SD/SN. Phone `TeamRosterScreen.tsx` untouched.
+- 13 tests `tests/test_roster_standby.py` (12 fail on the old code), 7 web. 1594 backend, 111 web, web+shared tsc clean.
+
 ### Still open
 - **SAP sync is at 97% of server memory (2026-11-27).** Render Starter = 512 MB (limit 537 MB).
   The 14:06 UTC in-process sync peaked at 519 MB. `flask rebuild-pool` in the shell starts a SECOND

@@ -81,13 +81,17 @@ const ROLE_COLORS: Record<string, string> = {
   admin: 'red',
 };
 
-function shiftTag(value: string | undefined) {
+// Purple means STANDBY everywhere (the roster's SD / SN, Ali 2026-12-02), so a
+// normal night is navy — the same colours as the day pills on the work plan.
+function shiftTag(value: string | undefined, standby = false) {
   if (!value) return <Text type="secondary">-</Text>;
+  if (standby && value === 'day') return <Tag color="#9254de">SD</Tag>;
+  if (standby && value === 'night') return <Tag color="#391085">SN 🌙</Tag>;
   switch (value) {
     case 'day':
       return <Tag color="blue">D</Tag>;
     case 'night':
-      return <Tag color="purple">N</Tag>;
+      return <Tag color="#1d2b53">N 🌙</Tag>;
     case 'off':
       return <Tag color="default">Off</Tag>;
     case 'leave':
@@ -507,7 +511,8 @@ export default function TeamRosterPage() {
       key: date,
       width: 80,
       align: 'center' as const,
-      render: (_: unknown, record: RosterWeekUser) => shiftTag(record.entries[date]),
+      render: (_: unknown, record: RosterWeekUser) =>
+        shiftTag(record.entries[date], !!record.standby?.includes(date)),
     })),
   ];
 
