@@ -1046,6 +1046,13 @@
   Check its report: `unknown_codes` must no longer list SD/SN. Phone `TeamRosterScreen.tsx` untouched.
 - 13 tests `tests/test_roster_standby.py` (12 fail on the old code), 7 web. 1594 backend, 111 web, web+shared tsc clean.
 
+### Team pool groups fold — 2026-12-02, NOT PUSHED
+- Ali: too much scrolling to find a name. He chose "fold the groups" (mockup 9DKiFLi98QYqM6YcSmC8cv).
+  Click a group name to open/close it; a closed group shows "N men · K on nights". Open all / Close all.
+  Nothing saved yet -> first group open; the browser remembers (`localStorage` `wp.teamPool.openGroups`).
+  A search or day filter opens every group still shown, so a match never hides. Cards unchanged.
+- `utils/team-pool-folds.ts` (6 tests), EN/AR `team_pool_filter.*`. Web only. 117 web tests, tsc clean.
+
 ### Still open
 - **SAP sync is at 97% of server memory (2026-11-27).** Render Starter = 512 MB (limit 537 MB).
   The 14:06 UTC in-process sync peaked at 519 MB. `flask rebuild-pool` in the shell starts a SECOND

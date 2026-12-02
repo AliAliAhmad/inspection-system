@@ -2115,6 +2115,10 @@
     "search": "Search a name…",
     "whole_week": "Whole week",
     "today": "Today",
-    "tomorrow": "Tomorrow"
+    "tomorrow": "Tomorrow",
+    "open_all": "Open all",
+    "close_all": "Close all",
+    "groups_open": "{{open}} of {{total}} groups open",
+    "group_summary": "{{men}} men · {{nights}} on nights"
   }
 }

@@ -114,6 +114,7 @@ import { LastPmLine } from '../../components/work-planning/LastPm';
 import { shortName } from '../../utils/short-name';
 import { hoursByUserAndDate } from '../../utils/crew-hours';
 import { dayChoices, matchesName, workingOn } from '../../utils/team-pool-filter';
+import { isGroupOpen, loadOpenGroups, nightCount, saveOpenGroups, toggleGroup } from '../../utils/team-pool-folds';
 import { DayPills } from '../../components/work-planning/DayPills';
 import type { PillRoster } from '../../utils/day-pills';
 import { useLanguage } from '../../providers/LanguageProvider';
@@ -703,6 +704,7 @@ function applyOptimisticJobRemove(cache: any, planId: number, jobIds: number[]) 
 
 export default function WorkPlanningPage() {
   const { t, i18n } = useTranslation();
+  const { isRTL } = useLanguage();
   const queryClient = useQueryClient();
 
   const [weekOffset, setWeekOffset] = useState(0);
@@ -755,6 +757,13 @@ export default function WorkPlanningPage() {
   // leave), and a name search. '' = the whole week, as before.
   const [teamPoolDay, setTeamPoolDay] = useState<string>('');
   const [teamPoolSearch, setTeamPoolSearch] = useState<string>('');
+  // Folding groups (Ali, 2026-12-02): null = nothing saved yet -> first group open.
+  const [teamOpenGroups, setTeamOpenGroups] = useState<string[] | null>(
+    () => loadOpenGroups(typeof window !== 'undefined' ? window.localStorage : null));
+  const rememberOpenGroups = (keys: string[]) => {
+    setTeamOpenGroups(keys);
+    saveOpenGroups(typeof window !== 'undefined' ? window.localStorage : null, keys);
+  };
   const [addMaterialId, setAddMaterialId] = useState<number | null>(null);
   const [addMaterialQty, setAddMaterialQty] = useState<number>(1);
   // Smart Plan Generator state
@@ -2497,6 +2506,20 @@ export default function WorkPlanningPage() {
     ...(teamColumns.other.length > 0 ? [{ key: 'other', label: 'Other', emoji: '👤', color: '#8c8c8c', users: teamColumns.other }] : []),
   ];
 
+  // Groups shown in the team pool (engineers have their own list; the trade buttons narrow it).
+  const shownTeamGroups = teamColumnConfig
+    .filter(col => col.key !== 'engineers')
+    .filter(col => {
+      if (teamPoolDisc === 'all') return true;
+      if (col.key === 'maintenance' || col.key === 'other') return true; // always show
+      if (teamPoolDisc === 'mechanical') return ['specMech', 'inspMech'].includes(col.key);
+      return ['specElec', 'inspElec'].includes(col.key);
+    });
+  const teamPoolFiltering = !!(teamPoolSearch || teamPoolDay);
+  const openTeamGroupKeys = shownTeamGroups
+    .filter(col => isGroupOpen(col.key, teamOpenGroups, shownTeamGroups[0]?.key, false))
+    .map(col => col.key);
+
   // User IDs assigned to jobs on the selected berth (for team pool berth filter)
   const teamBerthUserIds = useMemo(() => {
     if (teamPoolBerth === 'all') return null;
@@ -3802,6 +3825,25 @@ export default function WorkPlanningPage() {
                         />
                       </div>
 
+                      {/* Open all / Close all (Ali, 2026-12-02) — hidden while filtering: every match is open then. */}
+                      {!teamPoolFiltering && (
+                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6, flexShrink: 0, fontSize: 11 }}>
+                          <Text type="secondary" style={{ fontSize: 11 }}>
+                            {t('team_pool_filter.groups_open', { open: openTeamGroupKeys.length, total: shownTeamGroups.length })}
+                          </Text>
+                          <Space size={4}>
+                            <Button type="link" size="small" style={{ fontSize: 11, padding: '0 4px' }}
+                              onClick={() => rememberOpenGroups(shownTeamGroups.map(col => col.key))}>
+                              {t('team_pool_filter.open_all')}
+                            </Button>
+                            <Button type="link" size="small" style={{ fontSize: 11, padding: '0 4px' }}
+                              onClick={() => rememberOpenGroups([])}>
+                              {t('team_pool_filter.close_all')}
+                            </Button>
+                          </Space>
+                        </div>
+                      )}
+
                       {/* Leave summary */}
                       {leaveDetails.length > 0 && (
                         <div style={{ marginBottom: 8, padding: '4px 8px', background: '#fff7e6', borderRadius: 4, flexShrink: 0 }}>
@@ -3814,14 +3856,7 @@ export default function WorkPlanningPage() {
 
                       {/* Non-engineer team groups */}
                       <div style={{ flex: 1, overflowY: 'auto' }}>
-                        {teamColumnConfig
-                          .filter(col => col.key !== 'engineers')
-                          .filter(col => {
-                            if (teamPoolDisc === 'all') return true;
-                            if (col.key === 'maintenance' || col.key === 'other') return true; // always show
-                            if (teamPoolDisc === 'mechanical') return ['specMech', 'inspMech'].includes(col.key);
-                            return ['specElec', 'inspElec'].includes(col.key);
-                          })
+                        {shownTeamGroups
                           .map(col => {
                             const wanted = (u: any) => matchesName(u, teamPoolSearch) && (!teamPoolDay
                               || workingOn(teamPoolDay, userLeaveDatesMap.get(u.id), userOffDatesMap.get(u.id)));
@@ -3835,16 +3870,35 @@ export default function WorkPlanningPage() {
                             // While filtering, a group with nobody in it is noise.
                             if ((teamPoolSearch || teamPoolDay) && availableUsers.length === 0
                                 && fullLeaveUsers.length === 0) return null;
+                            const groupOpen = isGroupOpen(col.key, teamOpenGroups, shownTeamGroups[0]?.key, teamPoolFiltering);
                             return (
-                              <div key={col.key} style={{ marginBottom: 10 }}>
-                                <div style={{ display: 'flex', alignItems: 'center', gap: 4, marginBottom: 4, paddingBottom: 4, borderBottom: `2px solid ${col.color}30` }}>
+                              <div key={col.key} style={{ marginBottom: groupOpen ? 10 : 4 }}>
+                                {/* Click the group name to fold it (Ali, 2026-12-02). */}
+                                <button
+                                  type="button"
+                                  aria-expanded={groupOpen}
+                                  disabled={teamPoolFiltering}
+                                  onClick={() => rememberOpenGroups(toggleGroup(col.key, openTeamGroupKeys))}
+                                  style={{ display: 'flex', alignItems: 'center', gap: 4, width: '100%', marginBottom: groupOpen ? 4 : 0, padding: '2px 0 4px', border: 0, borderBottom: `2px solid ${col.color}30`, background: 'none', cursor: teamPoolFiltering ? 'default' : 'pointer', textAlign: 'start' }}
+                                >
+                                  <span style={{ fontSize: 10, width: 10, color: '#595959' }}>{groupOpen ? '▾' : (isRTL ? '◂' : '▸')}</span>
                                   <span style={{ fontSize: 12 }}>{col.emoji}</span>
                                   <Text style={{ fontSize: 11, fontWeight: 600, color: col.color }}>{col.label}</Text>
                                   <Badge count={availableUsers.length} size="small" style={{ backgroundColor: col.color }} />
                                   {fullLeaveUsers.length > 0 && (
                                     <Text type="secondary" style={{ fontSize: 10 }}>({fullLeaveUsers.length} on leave)</Text>
                                   )}
-                                </div>
+                                  {!groupOpen && (
+                                    <Text type="secondary" style={{ fontSize: 10, marginInlineStart: 'auto' }}>
+                                      {t('team_pool_filter.group_summary', {
+                                        men: availableUsers.length,
+                                        nights: nightCount(availableUsers.map((u: any) => u.id),
+                                          (currentPlan?.days || []).map((d: any) => d.date), rosterByUser),
+                                      })}
+                                    </Text>
+                                  )}
+                                </button>
+                                {groupOpen && (
                                 <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
                                   {availableUsers.map((user: any) => {
                                     const userLeave = leaveDetails.find(l => l.userId === user.id);
@@ -3878,6 +3932,7 @@ export default function WorkPlanningPage() {
                                     <Text type="secondary" style={{ fontSize: 10, padding: 4 }}>None</Text>
                                   )}
                                 </div>
+                                )}
                               </div>
                             );
                           })}

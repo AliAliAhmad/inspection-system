@@ -1917,6 +1917,10 @@
     "search": "ابحث عن اسم…",
     "whole_week": "كل الأسبوع",
     "today": "اليوم",
-    "tomorrow": "غداً"
+    "tomorrow": "غداً",
+    "open_all": "فتح الكل",
+    "close_all": "إغلاق الكل",
+    "groups_open": "{{open}} من {{total}} مجموعات مفتوحة",
+    "group_summary": "{{men}} أشخاص · {{nights}} بالليل"
   }
 }
