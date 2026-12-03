@@ -1121,6 +1121,17 @@
 ### Knot 4 move 3: Crew → `work_plans_crew.py` — 2026-12-04
 - Move only: 6 routes, same URLs/names, route photo identical. Next: Crew A/B/C.
 
+### Crew A/B/C — 2026-12-04 (overnight run)
+- **A ★ Make lead** + **B ⇄ Replace** live in Job Details → "Team on this job", NOT on the 16 px
+  circle: a click on the circle already means "remove" (Ali's × of 2026-11-29), so a second action
+  there would turn a slip into a removed man. Tell Ali this changed from the plan.
+- `POST /<plan>/jobs/<job>/lead` makes ONE lead (setting is_lead never cleared the old lead — a job
+  could have two). `POST .../replace` uses `crew_change.apply_change` (new man keeps the role; old
+  man's operation lines cleared; both told on a published week). Both obey `assert_crew_editable`.
+- **C**: `GET /<plan>/crew-change-requests/pending`; card shows purple "⇄ N"; Job Details shows
+  `CrewRequestBanner.tsx` with Approve / Refuse through the same approvals bulk-action.
+- 7 tests `tests/test_crew_lead_replace_pending.py`, 2 web. 1634 backend, 129 web.
+
 ### Still open
 - **SAP sync is at 97% of server memory (2026-11-27).** Render Starter = 512 MB (limit 537 MB).
   The 14:06 UTC in-process sync peaked at 519 MB. `flask rebuild-pool` in the shell starts a SECOND

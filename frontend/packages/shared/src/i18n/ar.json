@@ -1975,5 +1975,23 @@
       "unlock_day": "فتح اليوم",
       "day_locked_done": "تم قفل اليوم ({{count}} أعمال)",
       "day_unlocked_done": "تم فتح اليوم ({{count}} أعمال)"
+  },
+  "crew_edit": {
+      "make_lead": "اجعله القائد",
+      "replace": "استبدل هذا الشخص",
+      "replace_with": "استبدل {{name}} بـ…",
+      "lead_done": "تم تغيير القائد",
+      "replace_done": "تم الاستبدال — الشخص الجديد بنفس الدور",
+      "failed": "تعذّر تغيير الفريق"
+  },
+  "crew_request": {
+      "title": "{{name}} يطلب تغيير الفريق",
+      "take_off": "إزالة {{name}}",
+      "put_on": "إضافة {{name}}",
+      "approve": "موافقة",
+      "refuse": "رفض",
+      "approved": "تمت الموافقة — تغيّر الفريق",
+      "refused": "تم الرفض",
+      "failed": "تعذّر البت في الطلب"
   }
 }

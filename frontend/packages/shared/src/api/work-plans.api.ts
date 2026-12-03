@@ -756,6 +756,23 @@ export const workPlansApi = {
     );
   },
 
+  /** ★ Make one man the job's only lead (2026-12-04). */
+  makeLead(planId: number, jobId: number, userId: number) {
+    return getApiClient().post(`/api/work-plans/${planId}/jobs/${jobId}/lead`, { user_id: userId });
+  },
+
+  /** ⇄ Replace one man with another; the new man keeps the old role. */
+  replaceMember(planId: number, jobId: number, removeUserId: number, addUserId: number) {
+    return getApiClient().post(`/api/work-plans/${planId}/jobs/${jobId}/replace`,
+      { remove_user_id: removeUserId, add_user_id: addUserId });
+  },
+
+  /** Every waiting crew-change request in this week (board badge + Job Details). */
+  getPendingCrewRequests(planId: number) {
+    return getApiClient().get<{ status: string; data: CrewChangeRequest[] }>(
+      `/api/work-plans/${planId}/crew-change-requests/pending`);
+  },
+
   /** 🔒 Lock / unlock one job against Generate, Re-generate and Reject. */
   lockJob(planId: number, jobId: number, locked: boolean) {
     return getApiClient().post(`/api/work-plans/${planId}/jobs/${jobId}/lock`, { locked });

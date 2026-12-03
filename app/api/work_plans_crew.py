@@ -247,3 +247,89 @@ def withdraw_crew_change_request(request_id):
     withdraw_request(req, user)
     db.session.commit()
     return jsonify({'status': 'success', 'message': 'Request withdrawn'}), 200
+
+
+# ==================== CREW A/B/C (Ali, 2026-12-04) ====================
+
+def _crew_job(plan_id, job_id):
+    """Planner + the job in this plan + the same published-week rule as assign."""
+    engineer_or_admin_required()
+    plan = db.session.get(WorkPlan, plan_id)
+    if not plan:
+        raise NotFoundError("Work plan not found")
+    job = db.session.get(WorkPlanJob, job_id)
+    if not job or job.day.work_plan_id != plan_id:
+        raise NotFoundError("Job not found in this plan")
+    from app.services.crew_change import assert_crew_editable
+    assert_crew_editable(plan, job)
+    return plan, job
+
+
+@bp.route('/<int:plan_id>/jobs/<int:job_id>/lead', methods=['POST'])
+@jwt_required()
+def make_lead(plan_id, job_id):
+    """★ Make this man the job's ONE lead; everyone else on it becomes a member.
+
+    Before, the only way was to remove him and add him again as Lead — and
+    setting is_lead on one man never took it off the old lead, so a job could
+    end up with two.
+    """
+    plan, job = _crew_job(plan_id, job_id)
+    data = request.get_json(silent=True) or {}
+    rows = WorkPlanAssignment.query.filter_by(work_plan_job_id=job.id).all()
+    if not any(r.user_id == data.get('user_id') for r in rows):
+        raise ValidationError("That person is not on this job")
+    for r in rows:
+        r.is_lead = r.user_id == data['user_id']
+    db.session.commit()
+    return jsonify({'status': 'success',
+                    'assignments': [r.to_dict() for r in rows]}), 200
+
+
+@bp.route('/<int:plan_id>/jobs/<int:job_id>/replace', methods=['POST'])
+@jwt_required()
+def replace_member(plan_id, job_id):
+    """⇄ Take one man off and put another on in one step. The new man keeps the
+    old man's role (lead stays lead) — the same rule the approved published-week
+    swap uses (`crew_change.apply_change`). On a published week both are told.
+    """
+    plan, job = _crew_job(plan_id, job_id)
+    data = request.get_json(silent=True) or {}
+    remove_id, add_id = data.get('remove_user_id'), data.get('add_user_id')
+    if not remove_id or not add_id:
+        raise ValidationError("remove_user_id and add_user_id are required")
+    if remove_id == add_id:
+        raise ValidationError("That is the same person")
+    if not WorkPlanAssignment.query.filter_by(work_plan_job_id=job.id, user_id=remove_id).first():
+        raise ValidationError("The person to replace is not on this job")
+    if WorkPlanAssignment.query.filter_by(work_plan_job_id=job.id, user_id=add_id).first():
+        raise ValidationError("The new person is already on this job")
+    if not db.session.get(User, add_id):
+        raise NotFoundError("User not found")
+    from app.services.crew_change import apply_change, validate_new_member, notify_crew_moved
+    if plan.status == 'published':
+        validate_new_member(add_id, job)
+    apply_change(job, remove_user_id=remove_id, add_user_id=add_id)
+    db.session.commit()
+    if plan.status == 'published':
+        notify_crew_moved(job, added_id=add_id, removed_id=remove_id)
+    rows = WorkPlanAssignment.query.filter_by(work_plan_job_id=job.id).all()
+    return jsonify({'status': 'success',
+                    'assignments': [r.to_dict() for r in rows]}), 200
+
+
+@bp.route('/<int:plan_id>/crew-change-requests/pending', methods=['GET'])
+@jwt_required()
+def pending_crew_requests_for_plan(plan_id):
+    """Every waiting crew-change request in one week — the board marks those jobs
+    and Job Details lets a planner approve or refuse there (Crew C)."""
+    engineer_or_admin_required()
+    from app.models import WorkPlanCrewChangeRequest
+    rows = (WorkPlanCrewChangeRequest.query
+            .join(WorkPlanJob, WorkPlanJob.id == WorkPlanCrewChangeRequest.work_plan_job_id)
+            .join(WorkPlanDay, WorkPlanDay.id == WorkPlanJob.work_plan_day_id)
+            .filter(WorkPlanDay.work_plan_id == plan_id,
+                    WorkPlanCrewChangeRequest.status == 'pending')
+            .order_by(WorkPlanCrewChangeRequest.created_at).all())
+    lang = get_language()
+    return jsonify({'status': 'success', 'data': [r.to_dict(lang) for r in rows]}), 200

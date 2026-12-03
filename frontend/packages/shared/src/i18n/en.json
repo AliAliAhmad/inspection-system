@@ -2173,5 +2173,23 @@
       "unlock_day": "Unlock day",
       "day_locked_done": "Day locked ({{count}} jobs)",
       "day_unlocked_done": "Day unlocked ({{count}} jobs)"
+  },
+  "crew_edit": {
+      "make_lead": "Make lead",
+      "replace": "Replace this person",
+      "replace_with": "Replace {{name}} with…",
+      "lead_done": "Lead changed",
+      "replace_done": "Replaced — the new person keeps the same role",
+      "failed": "Could not change the crew"
+  },
+  "crew_request": {
+      "title": "{{name}} asks to change the crew",
+      "take_off": "Take off {{name}}",
+      "put_on": "Put on {{name}}",
+      "approve": "Approve",
+      "refuse": "Refuse",
+      "approved": "Approved — crew changed",
+      "refused": "Refused",
+      "failed": "Could not decide the request"
   }
 }

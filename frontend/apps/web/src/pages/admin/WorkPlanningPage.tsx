@@ -106,6 +106,7 @@ import {
 } from '../../components/work-planning';
 import InspectionSummaryBar, { InspectionCountBadge } from '../../components/work-planning/InspectionSummaryBar';
 import JobWhyHere from '../../components/work-planning/JobWhyHere';
+import CrewRequestBanner from '../../components/work-planning/CrewRequestBanner';
 import VoiceTextArea from '../../components/VoiceTextArea';
 import { InputNumber } from 'antd';
 import { getOverdueInfo, isJobOverdue, computeOverdueMax, getOverdueHeat } from '../../utils/overdue';
@@ -1361,6 +1362,38 @@ export default function WorkPlanningPage() {
     onError: (err: any) => {
       message.error(err.response?.data?.message || 'Failed to add to the job');
     },
+  });
+
+  // Crew C (2026-12-04): every waiting crew-change request this week.
+  const { data: pendingCrewData, refetch: refetchPendingCrew } = useQuery({
+    queryKey: ['crew-requests-pending', currentPlan?.id],
+    queryFn: () => workPlansApi.getPendingCrewRequests(currentPlan!.id).then((r) => r.data.data),
+    enabled: !!currentPlan?.id,
+    staleTime: 60_000,
+  });
+  const pendingCrewByJob = useMemo(() => {
+    const m: Record<number, number> = {};
+    (pendingCrewData || []).forEach((r) => { m[r.work_plan_job_id] = (m[r.work_plan_job_id] || 0) + 1; });
+    return m;
+  }, [pendingCrewData]);
+
+  // Crew A + B (2026-12-04): ★ make lead / ⇄ replace, from Job Details.
+  const [replacingUserId, setReplacingUserId] = useState<number | null>(null);
+  const crewEditMutation = useMutation({
+    mutationFn: (v: { kind: 'lead' | 'replace'; planId: number; jobId: number; userId: number; addUserId?: number }) =>
+      v.kind === 'lead'
+        ? workPlansApi.makeLead(v.planId, v.jobId, v.userId)
+        : workPlansApi.replaceMember(v.planId, v.jobId, v.userId, v.addUserId!),
+    onSuccess: (res: any, v) => {
+      const rows = res?.data?.assignments;
+      if (Array.isArray(rows)) {
+        setSelectedJob((prev) => prev && prev.id === v.jobId ? { ...prev, assignments: rows } : prev);
+      }
+      setReplacingUserId(null);
+      message.success(t(v.kind === 'lead' ? 'crew_edit.lead_done' : 'crew_edit.replace_done'));
+      queryClient.invalidateQueries({ queryKey: ['work-plans'] });
+    },
+    onError: (err: any) => message.error(err.response?.data?.message || t('crew_edit.failed')),
   });
 
   // Make the dropped man the SUPERVISOR of one job, or of every job on a bundle.
@@ -3654,6 +3687,7 @@ export default function WorkPlanningPage() {
                                             operationsByJob={operationsByJob}
                                             dayExpanded={isExpanded}
                                             onUnassign={handleCircleUnassign}
+                                            pendingCrewByJob={pendingCrewByJob}
                                           />
                                         ));
                                       })()}
@@ -4506,6 +4540,11 @@ export default function WorkPlanningPage() {
               </Card>
             )}
 
+            {/* Crew C: a supervisor's waiting request — approve / refuse here. */}
+            <CrewRequestBanner
+              requests={(pendingCrewData || []).filter((r) => r.work_plan_job_id === selectedJob.id)}
+              onDone={() => { refetchPendingCrew(); refetch(); setJobDetailsModalOpen(false); }} />
+
             {/* Why here? + 🔒 lock (Ali, 2026-12-04 — Generation B + C). */}
             <JobWhyHere job={selectedJob} planId={currentPlan?.id}
               onLockedChange={(locked) => { setSelectedJob({ ...selectedJob, locked }); refetch(); }} />
@@ -4611,6 +4650,23 @@ export default function WorkPlanningPage() {
                       <Tag color={a.is_lead ? 'gold' : 'blue'} style={{ margin: 0 }}>{a.is_lead ? 'Lead' : 'Member'}</Tag>
                       <span style={{ flex: 1 }}>{a.user?.full_name}</span>
                       <Text type="secondary" style={{ fontSize: 12 }}>({a.user?.role})</Text>
+                      {currentPlan && !a.is_lead && (
+                        <Tooltip title={t('crew_edit.make_lead')}>
+                          <Button type="text" size="small" aria-label={t('crew_edit.make_lead')}
+                            loading={crewEditMutation.isPending}
+                            onClick={() => crewEditMutation.mutate({ kind: 'lead', planId: currentPlan.id, jobId: selectedJob.id, userId: a.user_id })}>
+                            ★
+                          </Button>
+                        </Tooltip>
+                      )}
+                      {currentPlan && (
+                        <Tooltip title={t('crew_edit.replace')}>
+                          <Button type="text" size="small" aria-label={t('crew_edit.replace')}
+                            onClick={() => setReplacingUserId(replacingUserId === a.user_id ? null : a.user_id)}>
+                            ⇄
+                          </Button>
+                        </Tooltip>
+                      )}
                       {/* Draft OR published. On a published week the server
                           allows it only while nobody has started the job, and
                           tells the man. */}
@@ -4628,6 +4684,29 @@ export default function WorkPlanningPage() {
                       )}
                     </div>
                   ))}
+                  {currentPlan && replacingUserId && (
+                    <Select
+                      showSearch autoFocus defaultOpen
+                      size="small"
+                      style={{ width: '100%', marginTop: 4 }}
+                      placeholder={t('crew_edit.replace_with', {
+                        name: selectedJob.assignments.find((x) => x.user_id === replacingUserId)?.user?.full_name || '' })}
+                      optionFilterProp="label"
+                      value={null as any}
+                      loading={crewEditMutation.isPending}
+                      onSelect={(addUserId: number) => crewEditMutation.mutate({
+                        kind: 'replace', planId: currentPlan.id, jobId: selectedJob.id, userId: replacingUserId, addUserId })}
+                      onBlur={() => setReplacingUserId(null)}
+                      options={((assignableUsersData as any)?.data || [])
+                        .filter((u: any) => !(selectedJob.assignments || []).some((x) => x.user_id === u.id))
+                        .map((u: any) => {
+                          const day = currentPlan.days?.find((d: any) => d.id === selectedJob.work_plan_day_id);
+                          const onLeave = !!(day && userLeaveDatesMap.get(u.id)?.has(day.date));
+                          return { value: u.id, disabled: onLeave,
+                            label: onLeave ? `🔴 ${u.full_name} — On Leave` : `${u.full_name} (${u.role})` };
+                        })}
+                    />
+                  )}
                 </div>
               ) : (
                 <div style={{ color: '#8c8c8c', marginTop: 8 }}>No team assigned yet</div>

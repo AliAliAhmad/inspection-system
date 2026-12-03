@@ -2,7 +2,7 @@
 Ali: go topic by topic, pick ideas, then build them ALL one after another.
 Each topic: MOVE its routes out of app/api/work_plans.py first (own checked step), THEN build.
 
-## 1. Crew -> work_plans_crew.py (6 routes) — picked A, B, C
+## 1. Crew -> work_plans_crew.py (6 routes) — ✅ MOVED + BUILT 2026-12-04 (A, B in Job Details, not on the circle)
 - A. Make lead with one tap (server already accepts is_lead change)
 - B. Swap a man by dropping on his circle (keeps his role)
 - C. Waiting crew-change request badge on the job card, approve/refuse there

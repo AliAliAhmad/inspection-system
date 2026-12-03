@@ -45,6 +45,8 @@ interface BundleCardProps {
   dayExpanded?: boolean;
   /** Take one person off one job — the × on his circle. Omitted: no ×. */
   onUnassign?: (job: WorkPlanJob, assignment: WorkPlanAssignment) => void;
+  /** Waiting crew-change requests per job id (Crew C, 2026-12-04). */
+  pendingCrewByJob?: Record<number, number>;
 }
 
 const equipmentDisplayName = (job: WorkPlanJob): string =>
@@ -353,8 +355,10 @@ const BundleCardInner: React.FC<BundleCardProps> = ({
   operationsByJob,
   dayExpanded,
   onUnassign,
+  pendingCrewByJob,
 }) => {
   const [expanded, setExpanded] = useState(defaultExpanded);
+  const pendingCrew = jobs.reduce((n, j) => n + (pendingCrewByJob?.[j.id] || 0), 0);
 
   // Bundle drag (drag the whole bundle to another day)
   const { attributes, listeners, setNodeRef: setDragRef, transform, isDragging } = useDraggable({
@@ -532,6 +536,11 @@ const BundleCardInner: React.FC<BundleCardProps> = ({
           >
             <PrmOverdueTag equipmentName={equipmentName} />
             <EqtAvailabilityTag equipmentName={equipmentName} />
+            {pendingCrew > 0 && (
+              // A supervisor asked to change the crew — open Job Details to decide.
+              <Tag color="purple" style={{ fontSize: 9, lineHeight: '14px', padding: '0 4px', margin: 0 }}
+                title="Crew change request waiting">⇄ {pendingCrew}</Tag>
+            )}
             {jobs.some((j) => j.locked) && (
               // 🔒 Generate / Re-generate / Reject leave it alone (2026-12-04).
               <Tag style={{ fontSize: 9, lineHeight: '14px', padding: '0 4px', margin: 0 }}
@@ -750,5 +759,6 @@ export const BundleCard = React.memo(BundleCardInner, (prev, next) =>
   prev.operationsByJob === next.operationsByJob &&
   prev.dayExpanded === next.dayExpanded &&
   prev.onUnassign === next.onUnassign &&
+  prev.pendingCrewByJob === next.pendingCrewByJob &&
   sameJobs(prev.jobs, next.jobs)
 );
