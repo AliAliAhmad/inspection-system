@@ -171,6 +171,7 @@ def create_app(config_name='development'):
         prm_overdue,
         last_pm,
         eqt_availability,
+        parts_status,
         pool_freshness,
         # Smart Plan Generator — Worker Assignment Rules
         worker_assignment_rules,
@@ -306,6 +307,7 @@ def create_app(config_name='development'):
     app.register_blueprint(prm_overdue.bp, url_prefix='/api/prm-overdue')
     app.register_blueprint(last_pm.bp, url_prefix='/api/last-pm')
     app.register_blueprint(eqt_availability.bp, url_prefix='/api/eqt-availability')
+    app.register_blueprint(parts_status.bp, url_prefix='/api/parts-status')
     app.register_blueprint(pool_freshness.bp, url_prefix='/api/pool-freshness')
 
     # Data Cleanup (admin tooling)

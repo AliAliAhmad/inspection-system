@@ -1,4 +1,5 @@
 import React, { useState, useMemo } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Card, Tag, Button, Space, Input, Select, Empty, Spin, Badge, Popconfirm, Tabs, Tooltip, Avatar, Dropdown, type MenuProps } from 'antd';
 import {
   PlusOutlined,
@@ -18,7 +19,9 @@ import { useQuery } from '@tanstack/react-query';
 import { workPlansApi, poolFreshnessApi, type AvailablePMJob, type AvailableDefectJob, type SAPWorkOrder } from '@inspection/shared';
 import { getOverdueInfo, isJobOverdue, getOverdueHeat, computeOverdueMax, type OverdueMax } from '../../utils/overdue';
 import { PrmOverdueTag } from './PrmOverdue';
-import { EqtAvailabilityTag } from './EqtAvailability';
+import { EqtAvailabilityTag, useEqtAvailability } from './EqtAvailability';
+import { PartsTag, usePartsStatus, partsState } from './PartsStatus';
+import { machineCode } from './PrmOverdue';
 import { useLanguage } from '../../providers/LanguageProvider';
 import { sapOrderNumber } from '../../utils/sap-order-number';
 import { poolSourceLine } from '../../utils/pool-freshness';
@@ -244,6 +247,7 @@ const DraggableJobItemInner: React.FC<DraggableJobItemProps> = ({ job, jobType, 
         {/* The planner's number, beside the app's own (Ali, 2026-11-25). */}
         <PrmOverdueTag equipmentName={equipmentName} />
         <EqtAvailabilityTag equipmentName={equipmentName} />
+        <PartsTag orderNumber={job.order_number} />
       </div>
       {/* Row 2: Description (single line, truncated) */}
       {description && (
@@ -343,6 +347,18 @@ export const JobsPool: React.FC<JobsPoolProps> = ({
   const [startFilter, setStartFilter] = useState<StartFilter>('all');
   const { isRTL } = useLanguage();
   const [tradeFilter, setTradeFilter] = useState<TradeFilter>('all');
+  // Pool B (2026-12-04): only work a crew can really do — parts here, machine available.
+  const { t } = useTranslation();
+  const [readyOnly, setReadyOnly] = useState(false);
+  const { data: partsData } = usePartsStatus();
+  const { stopped: stoppedMachines, data: eqtData } = useEqtAvailability();
+  /** Why a job is not ready now, or null. Old files never hide anything. */
+  const notReady = (job: any): boolean => {
+    const waiting = !partsData?.stale && partsState(partsData, job.order_number) === 'waiting';
+    const code = machineCode(job.equipment?.name || job.defect?.equipment?.name);
+    const stoppedNow = !eqtData?.is_stale && !!code && stoppedMachines.has(code);
+    return waiting || stoppedNow;
+  };
 
   // Droppable zone — accepts calendar jobs dragged back to remove them from the plan
   const { setNodeRef: setPoolDropRef, isOver: isPoolOver } = useDroppable({
@@ -402,7 +418,7 @@ export const JobsPool: React.FC<JobsPoolProps> = ({
   }, [availableJobs]);
 
   // Filter and sort jobs
-  const { prmJobs, defectJobs, prmAllCount, hourlyCount, calendarCount } = useMemo(() => {
+  const { prmJobs, defectJobs, prmAllCount, hourlyCount, calendarCount, hiddenNotReady } = useMemo(() => {
     if (!availableJobs) return { prmJobs: [], defectJobs: [], prmAllCount: 0,
                                  hourlyCount: 0, calendarCount: 0 };
 
@@ -417,7 +433,12 @@ export const JobsPool: React.FC<JobsPoolProps> = ({
     // them — stored in the pool, drawn nowhere. Found 2026-09-03.
 
     // Filter function
+    let hiddenNotReady = 0;
     const filterJob = (job: any) => {
+      if (readyOnly && notReady(job)) {
+        hiddenNotReady += 1;
+        return false;
+      }
       // Text search filter
       if (searchText) {
         const search = searchText.toLowerCase();
@@ -546,8 +567,10 @@ export const JobsPool: React.FC<JobsPoolProps> = ({
     return { prmJobs: prm, defectJobs: defect,
              prmAllCount: prmAll.length,
              hourlyCount: prmHourly.length,
-             calendarCount: prmCalendar.length };
-  }, [availableJobs, searchText, equipmentFilter, equipmentTypeFilter, priorityFilter, startFilter, prmSubTab, tradeFilter]);
+             calendarCount: prmCalendar.length,
+             hiddenNotReady };
+  }, [availableJobs, searchText, equipmentFilter, equipmentTypeFilter, priorityFilter, startFilter, prmSubTab, tradeFilter,
+      readyOnly, partsData, stoppedMachines, eqtData]);
 
   // Worst overdue (per unit) across the pool — normalises the overdue heat so the
   // most-overdue pool items run hot, consistent with the day-column heat scale.
@@ -757,6 +780,22 @@ export const JobsPool: React.FC<JobsPoolProps> = ({
                     {isRTL ? o.ar : o.en}
                   </Button>
                 ))}
+              </div>
+
+              {/* Pool B (2026-12-04): Ready to plan — parts here, machine available. */}
+              <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                <Tooltip title={t('parts_tag.ready_tip')}>
+                  <Button size="small" type={readyOnly ? 'primary' : 'default'}
+                    onClick={() => setReadyOnly(!readyOnly)} style={{ fontSize: 10 }}>
+                    ✅ {t('parts_tag.ready')}
+                  </Button>
+                </Tooltip>
+                {readyOnly && (hiddenNotReady ?? 0) > 0 && (
+                  <Button type="link" size="small" style={{ fontSize: 10, padding: 0 }}
+                    onClick={() => setReadyOnly(false)}>
+                    {t('parts_tag.hidden', { count: hiddenNotReady })}
+                  </Button>
+                )}
               </div>
             </Space>
           </div>

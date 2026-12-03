@@ -2217,5 +2217,15 @@
       "spread_partial": "{{placed}} jobs spread — {{left}} did not fit on any day",
       "select_day": "Select this day's jobs",
       "select_machine": "Select all jobs of this machine this week"
+  },
+  "parts_tag": {
+      "waiting": "Parts",
+      "check": "Parts?",
+      "waiting_tip": "Waiting for parts: {{refs}} (SAP files of {{date}})",
+      "check_tip": "Parts state unclear: {{refs}} (SAP files of {{date}})",
+      "stale": "these parts files are old ({{date}}), check before trusting",
+      "ready": "Ready to plan",
+      "ready_tip": "Hide jobs waiting for parts and machines marked not available",
+      "hidden": "{{count}} hidden — show"
   }
 }

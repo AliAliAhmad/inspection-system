@@ -29,7 +29,7 @@ Guiding rule (Ali, 2026-12-04): every idea must make planning EASY, EFFECTIVE an
 - ✅ BUILT 2026-12-04 — B. "Why here?" on each generated job (overdue reason, rule/team, lead)
 - ✅ BUILT 2026-12-04 (+ Reject fix) — C. Lock a job or a day so Generate/Regenerate never moves, re-crews or deletes it — needs a DB field: show Ali first
 
-## 6. SAP import / pool -> work_plans_sap_import.py (5 routes) — picked A, B, C (build A -> B -> C)
+## 6. SAP import / pool -> work_plans_sap_import.py (5 routes) — ✅ MOVED + A, B BUILT 2026-12-04 (C: see below)
 - A. 📦 "Parts not here" (PR/PO) on pool cards from parts_status.json; grey "parts: unknown", never a silent block. FIRST read last night's parts numbers; if unknown is too common, tell Ali before building
 - B. "Ready to plan" filter: hide parts-blocked + stopped machines, with "N hidden — show"
 - C. One card per machine in the pool (expand to orders); dragging one order must work exactly as today

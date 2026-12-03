@@ -1164,6 +1164,17 @@
 - Checked: the 36 "stranded" orders in the 22:27 UTC sync came from Ali's own Clear jobs (3x, week
   2026-11-29) — the sync healed them. Not a bug.
 
+### Pool A + B — 2026-12-04 (overnight run)
+- **A 📦**: `GET /api/parts-status` (own file `app/api/parts_status.py`, planners only) reads the
+  nightly `parts_status.json`; pool cards show "📦 Parts · 27 Nov" (waiting, orange) or "Parts?"
+  (unclear), with the PR/PO numbers on hover. **Grey when the ME5K/ME5A/ME2L files are > 3 days old.**
+  Checked first (last sync): 24 orders, 15 waiting, 9 clear, **0 unknown** — so not noise. **But the
+  parts files are from 2026-11-27** (6 days): the courier has not sent fresh ME5K/ME5A/ME2L since.
+- **B ✅ Ready to plan** in the pool: hides parts-waiting orders and machines marked not available,
+  "N hidden — show". Stale files never hide anything. Nothing is held for the generator (that is
+  parts-plan step 4, still Ali's call).
+- 4 tests `tests/test_parts_status_api.py`, 2 web. 1675 backend, 133 web.
+
 ### Still open
 - **SAP sync is at 97% of server memory (2026-11-27).** Render Starter = 512 MB (limit 537 MB).
   The 14:06 UTC in-process sync peaked at 519 MB. `flask rebuild-pool` in the shell starts a SECOND

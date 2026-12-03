@@ -219,6 +219,8 @@ export type { PrmOverdueRow, PrmOverdueList } from './prm-overdue.api';
 export { lastPmApi } from './last-pm.api';
 export type { LastPmList } from './last-pm.api';
 export { eqtAvailabilityApi } from './eqt-availability.api';
+export { partsStatusApi } from './parts-status.api';
+export type { PartsStatus, PartsOrder, PartsLine } from './parts-status.api';
 export type { EqtAvailabilityRow, EqtAvailabilityList } from './eqt-availability.api';
 export { cyclesApi } from './cycles.api';
 export type {
