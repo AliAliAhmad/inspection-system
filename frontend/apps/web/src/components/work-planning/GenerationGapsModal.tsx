@@ -65,7 +65,7 @@ const GenerationGapsModal: React.FC<Props> & { Headline: typeof Headline } = ({ 
                   title={<>{u.equipment_name || '—'} {u.order_number && (
                     <Text copyable={{ text: u.order_number }} type="secondary" style={{ fontSize: 12 }}>#{u.order_number}</Text>)}</>}
                   description={<>
-                    <Tag color="gold">{t('generation_gaps.reason_week_full')}</Tag>
+                    <Tag color="gold">{t(`generation_gaps.reason_${u.reason || 'week_full'}`)}</Tag>
                     <Text type="secondary" style={{ fontSize: 12 }}>{u.estimated_hours} h · {u.description}</Text>
                   </>}
                 />

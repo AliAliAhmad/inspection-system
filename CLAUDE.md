@@ -1206,6 +1206,16 @@
 ### Knot 4 move 9: Settings → `work_plans_settings.py` — 2026-12-04
 - Move only: 14 routes, route photo identical.
 
+### Settings B — machine blocked on dates — 2026-12-04 (overnight run)
+- An equipment restriction of type **blackout** (start/end dates or permanent) was saved and read by
+  nothing. Generate now leaves those days out for that machine (`app/services/equipment_blackout.py`);
+  blocked all week -> stays in the pool, reason "Machine blocked" in the Generate gaps list.
+- **Fixed on the way:** the restrictions screen offered 5 types; 4 (maintenance_window,
+  limited_access, concurrent_limit, gap_required) are refused by `check_restriction_type`, so saving
+  one failed. Only blackout is offered now. 4 tests `tests/test_equipment_blackout.py` (the 2 Generate
+  ones fail with the rule off, verified). **Held:** Settings A (editable 6/8 h — needs a settings
+  table) and C (certified skills — Ali names the certificates).
+
 ### Still open
 - **SAP sync is at 97% of server memory (2026-11-27).** Render Starter = 512 MB (limit 537 MB).
   The 14:06 UTC in-process sync peaked at 519 MB. `flask rebuild-pool` in the shell starts a SECOND

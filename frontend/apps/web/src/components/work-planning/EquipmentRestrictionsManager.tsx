@@ -293,11 +293,9 @@ export const EquipmentRestrictionsManager: React.FC = () => {
             style={{ width: 180 }}
             onChange={(v) => setFilterType(v || null)}
           >
-            <Select.Option value="blackout">{t('restrictionType.blackout')}</Select.Option>
-            <Select.Option value="maintenance_window">{t('restrictionType.maintenance_window')}</Select.Option>
-            <Select.Option value="limited_access">{t('restrictionType.limited_access')}</Select.Option>
-            <Select.Option value="concurrent_limit">{t('restrictionType.concurrent_limit')}</Select.Option>
-            <Select.Option value="gap_required">{t('restrictionType.gap_required')}</Select.Option>
+            {/* Only blackout: the other four types this list offered are refused by the
+                database (check_restriction_type), and Generate reads blackout only (2026-12-04). */}
+                <Select.Option value="blackout">{t('restrictionType.blackout')}</Select.Option>
           </Select>
           <Button type="primary" icon={<PlusOutlined />} onClick={() => handleOpenModal()}>
             {t('workPlan.addRestriction')}
@@ -343,10 +341,6 @@ export const EquipmentRestrictionsManager: React.FC = () => {
             >
               <Select>
                 <Select.Option value="blackout">{t('restrictionType.blackout')}</Select.Option>
-                <Select.Option value="maintenance_window">{t('restrictionType.maintenance_window')}</Select.Option>
-                <Select.Option value="limited_access">{t('restrictionType.limited_access')}</Select.Option>
-                <Select.Option value="concurrent_limit">{t('restrictionType.concurrent_limit')}</Select.Option>
-                <Select.Option value="gap_required">{t('restrictionType.gap_required')}</Select.Option>
               </Select>
             </Form.Item>
             <Form.Item name="equipment_id" label={t('equipment.equipment')}>

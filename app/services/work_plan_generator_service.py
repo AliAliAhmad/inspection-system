@@ -314,7 +314,7 @@ class WorkPlanGeneratorService:
                         'description': (c.get('description') or '')[:120],
                         'estimated_hours': c.get('estimated_hours', 0),
                         'berth': c.get('berth'),
-                        'reason': 'week_full',
+                        'reason': c.get('_unscheduled_reason', 'week_full'),
                     }
                     for c in unscheduled
                 ],
@@ -1539,11 +1539,21 @@ def _step_distribute(
     # Apply recipe-specific ordering
     ordered_bundles = _apply_recipe_ordering(bundles, days, recipe)
 
+    # Settings B (2026-12-04): days a machine is blacked out are not offered to it.
+    from app.services.equipment_blackout import blocked_days
+    blocked = blocked_days({m.get('equipment_id') for b in ordered_bundles for m in b['members']},
+                           [d.date for d in days])
+
     capacity_full_count = 0
     for bundle_index, bundle in enumerate(ordered_bundles):
+        eq_id = next((m.get('equipment_id') for m in bundle['members'] if m.get('equipment_id')), None)
+        open_days = [d for d in days if (eq_id, d.date) not in blocked] if blocked else days
         placements = _plan_bundle_placement(
-            bundle, days, day_load, capacity_tracker, wallets, recipe)
+            bundle, open_days, day_load, capacity_tracker, wallets, recipe) if open_days else None
         if not placements:
+            if not open_days:
+                for m in bundle['members']:
+                    m['_unscheduled_reason'] = 'machine_blocked'
             unscheduled.extend(bundle['members'])
             capacity_full_count += 1
             continue

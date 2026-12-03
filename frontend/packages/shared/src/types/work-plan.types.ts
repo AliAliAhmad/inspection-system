@@ -1115,7 +1115,7 @@ export interface UnscheduledItem {
   description: string;
   estimated_hours: number;
   berth: string | null;
-  reason: 'week_full';
+  reason: 'week_full' | 'machine_blocked';
 }
 
 export interface GenerationSummary {

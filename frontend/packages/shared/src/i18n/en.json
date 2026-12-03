@@ -2130,6 +2130,7 @@
     "nobody_on_berth": "Nobody has this home berth. Set each man's home berth on the Users page."
   },
   "generation_gaps": {
+      "reason_machine_blocked": "Machine blocked (blackout in Settings)",
       "rejected": "{{count}} generated jobs removed (locked and hand-placed jobs kept)",
       "title": "What Generate could not do",
       "see_list": "see list",

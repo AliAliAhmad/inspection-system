@@ -47,7 +47,7 @@ Guiding rule (Ali, 2026-12-04): every idea must make planning EASY, EFFECTIVE an
 ## 9. Job templates -> work_plans_job_templates.py (11 routes) — WAITING: same TablePlus count
 - Generate uses PM templates, not job templates. Options: A standard parts kit on a PM (needs Ali's IW3M kit sheet), B "Save as template" from Job Details, C retire if 0 jobs_from_templates
 
-## 10. Settings -> work_plans_settings.py (14 routes) — picked A, B, C
+## 10. Settings -> work_plans_settings.py (14 routes) — ✅ MOVED + B BUILT 2026-12-04; A + C HELD
 - A. Editable day budget (6 h ordinary / 8 h long) — small settings table, SHOW ALI FIRST
 - B. Machine blocked on dates (equipment restrictions really used; Generate skips it)
 - C. Certified skills — after Ali names the certificates
