@@ -975,7 +975,12 @@
     "running": "يعمل الآن",
     "swipe_hint": "اسحب يميناً أو يساراً لعرض يوم آخر.",
     "tap_for_details": "اضغط للتفاصيل",
-    "today": "اليوم"
+    "today": "اليوم",
+    "tomorrow_heading": "غداً",
+    "tomorrow_tap": "اضغط لرؤية عمل الغد",
+    "berth_east": "شرق",
+    "berth_west": "غرب",
+    "berth_both": "الاثنان"
   },
   "workload": {
     "analyzing": "جارٍ تحليل عبء العمل والتوفر...",

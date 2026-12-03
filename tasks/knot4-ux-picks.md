@@ -34,7 +34,7 @@ Guiding rule (Ali, 2026-12-04): every idea must make planning EASY, EFFECTIVE an
 - B. "Ready to plan" filter: hide parts-blocked + stopped machines, with "N hidden — show"
 - C. One card per machine in the pool (expand to orders); dragging one order must work exactly as today
 
-## 7. My plan (phone) -> work_plans_my_plan.py (1 route) — picked A, B, C (one OTA for all)
+## 7. My plan (phone) -> work_plans_my_plan.py (1 route) — ✅ MOVED + B CODE BUILT 2026-12-04 (OTA NOT SENT); A + C HELD
 - A. "Can't start" button with reason (machine not here / no parts / no crane / no permit / other) -> planner notified, job marked on board
 - B. From 18:00 the phone shows Tomorrow first (machine, berth, crew, lead)
 - C. Morning summary push at his shift start — roster-aware (night/standby/leave get none or the right time)

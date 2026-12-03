@@ -17,7 +17,7 @@ import { runOnJS } from 'react-native-reanimated';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { useNavigation } from '@react-navigation/native';
-import { workPlansApi, workPlanTrackingApi, AITimeEstimate } from '@inspection/shared';
+import { workPlansApi, workPlanTrackingApi, AITimeEstimate, tomorrowPreview } from '@inspection/shared';
 import type {
   MyWorkPlanDay,
   WorkPlanJob,
@@ -258,6 +258,9 @@ export default function MyWorkPlanScreen() {
   }, []);
 
   const isTodaySelected = selectedDate === todayLocal();
+  // My plan B (2026-12-04): from 18:00, a "Tomorrow" card. The screen still opens
+  // on TODAY — a night man needs tonight's work, not tomorrow's.
+  const tomorrow = useMemo(() => tomorrowPreview(myJobs as any, new Date()), [myJobs]);
   const selectedDayJobCount = selectedDay?.jobs?.length ?? 0;
 
   // Swipe left = next day, swipe right = previous day. runOnJS because the
@@ -786,6 +789,24 @@ export default function MyWorkPlanScreen() {
     <View testID="my-work-plan-screen" style={styles.container}>
       <Text style={styles.title}>{t('nav.my_work_plan', 'My Work Plan')}</Text>
 
+      {tomorrow && selectedDate !== tomorrow.date && (
+        <TouchableOpacity testID="my-plan-tomorrow-card" style={styles.tomorrowCard} activeOpacity={0.8}
+          onPress={() => { setSelectedDate(tomorrow.date); setAnchorDate(tomorrow.date); }}>
+          <Text style={styles.tomorrowHeading}>🌅 {t('work_plan.tomorrow_heading', 'Tomorrow')}</Text>
+          {tomorrow.jobs.slice(0, 3).map((j, i) => (
+            <Text key={i} style={styles.tomorrowLine} numberOfLines={1}>
+              {j.machine}{j.berth ? ` · ${t(`work_plan.berth_${j.berth}`, j.berth)}` : ''}
+              {j.crew.length ? ` · ${j.crew.join(', ')}` : ''}
+              {j.lead ? ` · ★ ${j.lead}` : ''}
+            </Text>
+          ))}
+          {tomorrow.jobs.length > 3 && (
+            <Text style={styles.tomorrowLine}>+{tomorrow.jobs.length - 3}</Text>
+          )}
+          <Text style={styles.tomorrowTap}>{t('work_plan.tomorrow_tap', 'Tap to see tomorrow')}</Text>
+        </TouchableOpacity>
+      )}
+
       {/* ── Day header: one day at a time, opens on today ── */}
       <View style={styles.dayNav}>
         <TouchableOpacity
@@ -1281,6 +1302,13 @@ const styles = StyleSheet.create({
   // Jobs he WATCHES. Purple throughout, matching the 👁 on the web board, and
   // visually apart from his own work — the whole point is that these are not his
   // to do.
+  tomorrowCard: {
+    marginHorizontal: 12, marginTop: 6, padding: 10, backgroundColor: '#FFF7E6',
+    borderRadius: 8, borderWidth: 1, borderColor: '#FFD591',
+  },
+  tomorrowHeading: { fontSize: 13, fontWeight: '700', color: '#AD4E00', marginBottom: 4 },
+  tomorrowLine: { fontSize: 12, color: '#262626', marginTop: 2 },
+  tomorrowTap: { fontSize: 10, color: '#D46B08', marginTop: 4 },
   supervisedBlock: {
     marginHorizontal: 12,
     marginTop: 8,

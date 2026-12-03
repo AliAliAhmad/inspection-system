@@ -948,7 +948,12 @@
     "running": "running now",
     "swipe_hint": "Swipe left or right to see another day.",
     "tap_for_details": "tap for details",
-    "today": "TODAY"
+    "today": "TODAY",
+    "tomorrow_heading": "Tomorrow",
+    "tomorrow_tap": "Tap to see tomorrow",
+    "berth_east": "East",
+    "berth_west": "West",
+    "berth_both": "Both"
   },
   "workload": {
     "analyzing": "Analyzing workload and availability...",

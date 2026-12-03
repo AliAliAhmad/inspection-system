@@ -1195,6 +1195,14 @@
 - Move only: `/my-plan`, route photo identical. A freeze-the-date test must now patch
   `app.api.work_plans_my_plan.get_planning_today`.
 
+### My plan B — Tomorrow card on the phone — 2026-12-04, CODE PUSHED, **OTA NOT SENT**
+- From 18:00 the phone shows a "🌅 Tomorrow" card (machine · berth · crew · ★ lead, tap to open
+  tomorrow). Changed from the plan on purpose: the screen still OPENS ON TODAY — at 19:00 a night man
+  needs tonight's work, and the phone cannot tell reliably which shift he is on tonight.
+  `tomorrowPreview()` in `packages/shared/src/utils/tomorrow-preview.ts`, 3 tests. Mobile tsc clean.
+- **Needs an OTA to reach phones** (held overnight by Ali's rule). Held too: My plan A (Can't start —
+  needs a DB field) and C (morning push — needs the shift start times).
+
 ### Still open
 - **SAP sync is at 97% of server memory (2026-11-27).** Render Starter = 512 MB (limit 537 MB).
   The 14:06 UTC in-process sync peaked at 519 MB. `flask rebuild-pool` in the shell starts a SECOND
