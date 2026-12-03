@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { matchesName, workingOn, dayChoices } from './team-pool-filter';
+import { matchesName, workingOn, dayChoices, matchesHomeBerth } from './team-pool-filter';
 
 describe('team pool filters', () => {
   const ali = { full_name: 'Ali Kadhim Abbas Ahmed', full_name_ar: 'علي كاظم عباس', username: 'ali.k.a', role_id: 'SP001' };
@@ -24,5 +24,21 @@ describe('team pool filters', () => {
     expect(c[1].disabled).toBe(false);
     expect(c[2].disabled).toBe(true);           // Sunday after the week: roster not loaded
     expect(c.slice(3).map((x) => x.value)).toEqual(days);
+  });
+});
+
+describe('team pool East / West by home berth (2026-12-03)', () => {
+  it('an East man shows under East only', () => {
+    expect(matchesHomeBerth({ home_berth: 'east' }, 'east')).toBe(true);
+    expect(matchesHomeBerth({ home_berth: 'east' }, 'west')).toBe(false);
+  });
+  it('both, or not set yet, shows under both buttons', () => {
+    for (const u of [{ home_berth: 'both' }, { home_berth: null }, {}]) {
+      expect(matchesHomeBerth(u, 'east')).toBe(true);
+      expect(matchesHomeBerth(u, 'west')).toBe(true);
+    }
+  });
+  it('All shows everyone', () => {
+    expect(matchesHomeBerth({ home_berth: 'west' }, 'all')).toBe(true);
   });
 });

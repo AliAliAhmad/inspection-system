@@ -1,5 +1,6 @@
 export type UserRole = 'admin' | 'inspector' | 'specialist' | 'engineer' | 'quality_engineer' | 'maintenance';
 export type Specialization = 'mechanical' | 'electrical' | null;
+export type HomeBerth = 'east' | 'west' | 'both';
 
 export interface User {
   id: number;
@@ -14,6 +15,8 @@ export interface User {
   minor_role_id: string | null;
   specialization: Specialization;
   shift: 'day' | 'night' | null;
+  /** Which berth he belongs to; null = both (2026-12-03). */
+  home_berth?: HomeBerth | null;
   language: 'en' | 'ar';
   is_active: boolean;
   is_on_leave: boolean;
@@ -35,6 +38,7 @@ export interface CreateUserPayload {
   minor_role?: UserRole;
   specialization?: Specialization;
   shift?: 'day' | 'night';
+  home_berth?: HomeBerth | '';
   language?: 'en' | 'ar';
 }
 
@@ -45,6 +49,8 @@ export interface UpdateUserPayload {
   minor_role?: UserRole;
   specialization?: Specialization;
   shift?: 'day' | 'night';
+  /** '' clears it (= both). */
+  home_berth?: HomeBerth | '';
   language?: 'en' | 'ar';
   is_active?: boolean;
   /** Set a NEW password (admin only). Omitted or empty = unchanged. */

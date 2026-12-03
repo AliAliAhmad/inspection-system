@@ -93,6 +93,15 @@ with app.app_context():
             db.session.rollback()
             print(f'roster_entries.{col_name} already exists')
 
+    # Home berth per man (2026-12-03) -- east / west / both / empty. NO DOUBLE QUOTES.
+    try:
+        db.session.execute(text('ALTER TABLE users ADD COLUMN home_berth VARCHAR(10)'))
+        db.session.commit()
+        print('Added users.home_berth')
+    except Exception:
+        db.session.rollback()
+        print('users.home_berth already exists')
+
     for col_name, col_type in (('system_status', 'VARCHAR(64)'),
                                ('app_work_state', 'VARCHAR(20)')):
         try:

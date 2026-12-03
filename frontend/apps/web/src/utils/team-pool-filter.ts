@@ -47,3 +47,14 @@ export function dayChoices(planDates: string[], today: string, tomorrow: string,
     ...planDates.map((d) => ({ value: d, label: fmt(d) })),
   ];
 }
+
+/**
+ * Team pool East / West (Ali, 2026-12-03): by the man's HOME berth only, set on the
+ * Users page. Empty (not set yet) or 'both' shows under both buttons, so nobody
+ * vanishes before an admin fills it in. Jobs he is placed on do NOT count.
+ */
+export function matchesHomeBerth(user: any, berth: 'all' | 'east' | 'west'): boolean {
+  if (berth === 'all') return true;
+  const home = String(user?.home_berth || '').toLowerCase();
+  return !home || home === 'both' || home === berth;
+}

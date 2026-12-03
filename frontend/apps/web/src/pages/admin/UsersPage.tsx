@@ -79,6 +79,7 @@ const { TabPane } = Tabs;
 
 const ROLES: UserRole[] = ['admin', 'inspector', 'specialist', 'engineer', 'quality_engineer', 'maintenance'];
 const SHIFTS = ['day', 'night'];
+const HOME_BERTHS = ['east', 'west', 'both'] as const;
 const SPECIALIZATIONS = ['mechanical', 'electrical', 'hvac'];
 
 const roleColorMap: Record<UserRole, string> = {
@@ -328,6 +329,7 @@ export default function UsersPage() {
       minor_role: user.minor_role,
       specialization: user.specialization,
       shift: user.shift,
+      home_berth: user.home_berth || undefined,
       language: user.language,
       is_active: user.is_active,
     });
@@ -420,6 +422,15 @@ export default function UsersPage() {
         ) : (
           '-'
         ),
+    },
+    {
+      title: t('users.homeBerth', 'Home berth'),
+      dataIndex: 'home_berth',
+      key: 'home_berth',
+      width: 90,
+      render: (val: string | null) =>
+        val ? <Tag>{t(`users.homeBerth_${val}`, val)}</Tag>
+            : <Text type="secondary" style={{ fontSize: 11 }}>{t('users.homeBerthEmpty', 'Not set (both)')}</Text>,
     },
     {
       title: t('users.points', 'Points'),
@@ -1007,6 +1018,15 @@ export default function UsersPage() {
               </Form.Item>
             </Col>
           </Row>
+          {/* Home berth (Ali, 2026-12-03) — the team pool's East / West buttons read it. Empty = both. */}
+          <Form.Item name="home_berth" label={t('users.homeBerth', 'Home berth')}
+            extra={t('users.homeBerthHelp', 'Empty = shows under both East and West in the team pool')}>
+            <Select allowClear placeholder={t('users.homeBerthEmpty', 'Not set (both)')}>
+              {HOME_BERTHS.map((b) => (
+                <Select.Option key={b} value={b}>{t(`users.homeBerth_${b}`, b)}</Select.Option>
+              ))}
+            </Select>
+          </Form.Item>
         </Form>
       </Modal>
 
@@ -1023,6 +1043,8 @@ export default function UsersPage() {
           if (!editingUser) return;
           // An empty New Password box means "leave it alone" — never send it.
           const { password, ...rest } = values;
+          // A cleared Home berth box comes back undefined; send '' so the server clears it.
+          rest.home_berth = values.home_berth ?? '';
           updateMutation.mutate({ id: editingUser.id, payload: password ? { ...rest, password } : rest });
         }}>
           <Form.Item name="email" label="Email" rules={[{ type: 'email' }]}>
@@ -1098,6 +1120,15 @@ export default function UsersPage() {
               </Form.Item>
             </Col>
           </Row>
+          {/* Home berth (Ali, 2026-12-03) — the team pool's East / West buttons read it. Empty = both. */}
+          <Form.Item name="home_berth" label={t('users.homeBerth', 'Home berth')}
+            extra={t('users.homeBerthHelp', 'Empty = shows under both East and West in the team pool')}>
+            <Select allowClear placeholder={t('users.homeBerthEmpty', 'Not set (both)')}>
+              {HOME_BERTHS.map((b) => (
+                <Select.Option key={b} value={b}>{t(`users.homeBerth_${b}`, b)}</Select.Option>
+              ))}
+            </Select>
+          </Form.Item>
           <Form.Item name="is_active" label="Active" valuePropName="checked">
             <Switch />
           </Form.Item>

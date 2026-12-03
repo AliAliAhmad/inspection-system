@@ -32,6 +32,19 @@ _ROLE_PREFIXES = {
 }
 
 
+HOME_BERTHS = ('east', 'west', 'both')
+
+
+def _home_berth(value):
+    """'east' / 'west' / 'both', or None for empty. Anything else is refused."""
+    value = (value or '').strip().lower()
+    if not value:
+        return None
+    if value not in HOME_BERTHS:
+        raise ValidationError("home_berth must be 'east', 'west', 'both' or empty")
+    return value
+
+
 def _generate_role_id(role):
     """Auto-generate the next employee ID for a given role, e.g. INS-001, SPC-002."""
     prefix = _ROLE_PREFIXES.get(role)
@@ -99,6 +112,7 @@ def get_users_for_assignment():
                 'role_id': u.role_id,
                 'specialization': u.specialization,
                 'shift': u.shift,
+                'home_berth': u.home_berth,
                 'is_active': u.is_active,
                 'is_on_leave': u.is_on_leave,
             }
@@ -448,6 +462,7 @@ def create_user():
         language=language,
         phone=data.get('phone'),
         shift=data.get('shift'),
+        home_berth=_home_berth(data.get('home_berth')),
         specialization=data.get('specialization'),
         minor_role=minor_role,
         minor_role_id=minor_role_id,
@@ -550,6 +565,8 @@ def update_user(user_id):
         user.specialization = data['specialization']
     if 'shift' in data:
         user.shift = data['shift']
+    if 'home_berth' in data:
+        user.home_berth = _home_berth(data['home_berth'])
     if 'is_active' in data:
         user.is_active = data['is_active']
     # A new password, set by an admin from the Edit User window (Ali, 2026-09-25:

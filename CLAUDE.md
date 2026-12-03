@@ -1066,6 +1066,19 @@
   it). Now it shows under both. `matchesTradeFilter()` in `JobsPool.tsx`, 2 tests in
   `JobsPool.filters.test.ts`. Web only. 119 web tests, tsc clean.
 
+### Home berth per man — team pool East / West — 2026-12-03, NOT PUSHED
+- Ali: East / West in the team pool showed nobody. It meant "already on a job at that berth"; a man
+  had no berth of his own. His choice: give each man a berth. `users.home_berth` = east / west / both
+  / NULL (migration `w3x4y5z6a7b8`, only if missing, + same column in start.sh).
+- Empty or both = shows under BOTH buttons (Ali: "1 both"). Only the home berth counts — a West man
+  on an East job does NOT show under East (Ali: "2 only home berth"). `matchesHomeBerth()` in
+  `utils/team-pool-filter.ts`.
+- Set it on the web Users page (Add/Edit + a column). Admin only, server refuses other values.
+  Phone Edit User NOT changed (Ali: "3 web").
+- 4 tests `tests/test_user_home_berth.py`, 3 web. 1598 backend, 122 web, 98 shared, tsc clean.
+- **Deploy needs:** push; Render restart adds the column. Check the log for `Added users.home_berth`.
+  Until berths are filled in, East and West both show everyone.
+
 ### Still open
 - **SAP sync is at 97% of server memory (2026-11-27).** Render Starter = 512 MB (limit 537 MB).
   The 14:06 UTC in-process sync peaked at 519 MB. `flask rebuild-pool` in the shell starts a SECOND

@@ -2052,6 +2052,12 @@
     "failed": "Could not send the request"
   },
   "users": {
+    "homeBerth": "Home berth",
+    "homeBerthHelp": "Empty = shows under both East and West in the team pool",
+    "homeBerthEmpty": "Not set (both)",
+    "homeBerth_east": "East",
+    "homeBerth_west": "West",
+    "homeBerth_both": "Both",
     "newPassword": "New Password",
     "newPasswordHint": "Leave empty to keep the current password.",
     "passwordMin": "At least 6 characters"
@@ -2121,6 +2127,6 @@
     "groups_open": "{{open}} of {{total}} groups open",
     "group_summary": "{{men}} men · {{nights}} on nights",
     "nobody": "Nobody matches these filters.",
-    "nobody_on_berth": "Nobody is on a job at this berth yet. East / West shows only people already placed on a job there."
+    "nobody_on_berth": "Nobody has this home berth. Set each man's home berth on the Users page."
   }
 }

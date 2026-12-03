@@ -61,6 +61,10 @@ class User(db.Model):
 
     # Work Details
     shift = db.Column(db.String(20))  # 'day', 'night'
+    # Home berth (Ali, 2026-12-03): 'east', 'west', 'both' or empty. The team pool's
+    # East / West buttons read it. Empty counts as both, so nobody vanishes before
+    # an admin fills it in.
+    home_berth = db.Column(db.String(10), nullable=True)
 
     # Points Tracking (per-role)
     total_points = db.Column(db.Integer, default=0)
@@ -158,6 +162,7 @@ class User(db.Model):
             'minor_role_id': self.minor_role_id,
             'specialization': self.specialization,
             'shift': self.shift,
+            'home_berth': self.home_berth,
             'total_points': self.total_points,
             'inspector_points': self.inspector_points,
             'specialist_points': self.specialist_points,

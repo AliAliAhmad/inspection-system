@@ -113,7 +113,7 @@ import { EqtAvailabilityButton, EqtAvailabilityTag } from '../../components/work
 import { LastPmLine } from '../../components/work-planning/LastPm';
 import { shortName } from '../../utils/short-name';
 import { hoursByUserAndDate } from '../../utils/crew-hours';
-import { dayChoices, matchesName, workingOn } from '../../utils/team-pool-filter';
+import { dayChoices, matchesHomeBerth, matchesName, workingOn } from '../../utils/team-pool-filter';
 import { isGroupOpen, loadOpenGroups, nightCount, saveOpenGroups, toggleGroup } from '../../utils/team-pool-folds';
 import { DayPills } from '../../components/work-planning/DayPills';
 import type { PillRoster } from '../../utils/day-pills';
@@ -2523,23 +2523,6 @@ export default function WorkPlanningPage() {
     .filter(col => isGroupOpen(col.key, teamOpenGroups, shownTeamGroups[0]?.key, false))
     .map(col => col.key);
 
-  // User IDs assigned to jobs on the selected berth (for team pool berth filter)
-  const teamBerthUserIds = useMemo(() => {
-    if (teamPoolBerth === 'all') return null;
-    const ids = new Set<number>();
-    (currentPlan?.days || []).forEach((day: any) => {
-      const allJobs = [...(day.jobs_east || []), ...(day.jobs_west || []), ...(day.jobs_both || [])];
-      allJobs.forEach((job: any) => {
-        const jb = (job.berth || '').toLowerCase();
-        if (jb === teamPoolBerth || jb === 'both') {
-          (job.assignments || []).forEach((a: any) => {
-            if (a.user_id) ids.add(a.user_id);
-          });
-        }
-      });
-    });
-    return ids;
-  }, [teamPoolBerth, currentPlan?.days]);
 
   // Pointer-first collision: if pointer is inside a droppable rect, prefer that over closest center.
   // This ensures dragging back to the Jobs Pool panel works even when calendar columns dominate.
@@ -3864,7 +3847,7 @@ export default function WorkPlanningPage() {
                             const wanted = (u: any) => matchesName(u, teamPoolSearch) && (!teamPoolDay
                               || workingOn(teamPoolDay, userLeaveDatesMap.get(u.id), userOffDatesMap.get(u.id)));
                             const availableUsers = col.users.filter((u: any) =>
-                              !leaveUserIds.has(u.id) && (teamBerthUserIds === null || teamBerthUserIds.has(u.id))
+                              !leaveUserIds.has(u.id) && matchesHomeBerth(u, teamPoolBerth)
                               && wanted(u)
                             );
                             // A day filter means "who works that day" — the all-week leave list is not that.
