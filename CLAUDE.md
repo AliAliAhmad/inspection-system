@@ -1136,6 +1136,14 @@
 - Move only: 15 routes, route photo identical. New guard `tests/test_moved_modules_resolve_every_name.py`
   reads every moved file for names it never imports. Next: Jobs A/B.
 
+### Jobs A/B — 2026-12-04 (overnight run)
+- **A**: Job Details (draft) has **Move to day** (a day picker) and **↩ Back to pool** (parks the job,
+  same as dragging it to the pool) — no drag needed on the iPad.
+- **B**: every move (single drag, bundle drag, Move to day) shows "Moved. Undo" for 6 s; Undo
+  bulk-moves each job back to the day it came from (`utils/move-undo.ts`, 2 tests). The bundle
+  drag's old "Moved N jobs" toast was dropped — the Undo message replaces it. Back to pool keeps a
+  confirm instead of Undo (putting a parked order back is a different action). Web only.
+
 ### Still open
 - **SAP sync is at 97% of server memory (2026-11-27).** Render Starter = 512 MB (limit 537 MB).
   The 14:06 UTC in-process sync peaked at 519 MB. `flask rebuild-pool` in the shell starts a SECOND

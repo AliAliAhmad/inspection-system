@@ -107,6 +107,7 @@ import {
 import InspectionSummaryBar, { InspectionCountBadge } from '../../components/work-planning/InspectionSummaryBar';
 import JobWhyHere from '../../components/work-planning/JobWhyHere';
 import CrewRequestBanner from '../../components/work-planning/CrewRequestBanner';
+import { originalDays } from '../../utils/move-undo';
 import VoiceTextArea from '../../components/VoiceTextArea';
 import { InputNumber } from 'antd';
 import { getOverdueInfo, isJobOverdue, computeOverdueMax, getOverdueHeat } from '../../utils/overdue';
@@ -981,6 +982,35 @@ export default function WorkPlanningPage() {
     },
   });
 
+  // Undo after a move (Jobs B, 2026-12-04): 6 seconds to put the jobs back on
+  // the days they came from. One bulk-move per original day.
+  const offerMoveUndo = (planId: number, from: Record<number, number[]>) => {
+    const groups = Object.entries(from);
+    if (groups.length === 0) return;
+    const key = `move-undo-${Date.now()}`;
+    message.open({
+      key, type: 'success', duration: 6,
+      content: (
+        <span>
+          {t('move_undo.moved')}{' '}
+          <a onClick={async () => {
+            message.destroy(key);
+            try {
+              for (const [dayId, jobIds] of groups) {
+                await workPlansApi.bulkMoveJobs(planId, { job_ids: jobIds, target_day_id: Number(dayId) });
+              }
+              message.success(t('move_undo.undone'));
+            } catch (err: any) {
+              message.error(err?.response?.data?.message || t('move_undo.failed'));
+            } finally {
+              queryClient.invalidateQueries({ queryKey: ['work-plans'] });
+            }
+          }}>{t('move_undo.undo')}</a>
+        </span>
+      ),
+    });
+  };
+
   // Move job mutation (for drag between days).
   // Optimistic: the card lands in the target day immediately, then the refetch
   // in onSettled reconciles. No success toast — the card moving IS the feedback.
@@ -991,10 +1021,14 @@ export default function WorkPlanningPage() {
       // Cancel in-flight refetches so a late response can't clobber our patch
       await queryClient.cancelQueries({ queryKey: planQueryKey });
       const previous = queryClient.getQueryData(planQueryKey);
+      const from = originalDays(previous, planId, [jobId]);
       queryClient.setQueryData(planQueryKey, (old: any) =>
         applyOptimisticJobMove(old, planId, [jobId], targetDayId)
       );
-      return { previous };
+      return { previous, from };
+    },
+    onSuccess: (_res, vars, context: any) => {
+      if (context?.from && !context.from[vars.targetDayId]) offerMoveUndo(vars.planId, context.from);
     },
     onError: (err: any, _vars, context: any) => {
       if (context?.previous) queryClient.setQueryData(planQueryKey, context.previous);
@@ -1012,10 +1046,18 @@ export default function WorkPlanningPage() {
     onMutate: async ({ planId, jobIds, targetDayId }) => {
       await queryClient.cancelQueries({ queryKey: planQueryKey });
       const previous = queryClient.getQueryData(planQueryKey);
+      const from = originalDays(previous, planId, jobIds);
       queryClient.setQueryData(planQueryKey, (old: any) =>
         applyOptimisticJobMove(old, planId, jobIds, targetDayId)
       );
-      return { previous };
+      return { previous, from };
+    },
+    onSuccess: (_res, vars, context: any) => {
+      if (context?.from) {
+        const from = { ...context.from };
+        delete from[vars.targetDayId];
+        offerMoveUndo(vars.planId, from);
+      }
     },
     onError: (err: any, _vars, context: any) => {
       if (context?.previous) queryClient.setQueryData(planQueryKey, context.previous);
@@ -2264,14 +2306,12 @@ export default function WorkPlanningPage() {
         // One bulk request for the whole bundle. Previously this fired one
         // mutation per job, each with its own invalidation and refetch, so a
         // 5-job bundle cost 5 round-trips before the cards settled.
+        // The success message (with Undo) comes from the mutation itself.
         bulkMoveJobsMutation.mutate({
           planId: currentPlan.id,
           jobIds: bundleJobs.map((j) => j.id),
           targetDayId: targetDay.id,
         });
-        message.success(
-          `Moved ${bundleJobs.length} job${bundleJobs.length !== 1 ? 's' : ''} to ${targetDay.day_name || 'new day'}`
-        );
       }
     }
 
@@ -4954,6 +4994,43 @@ export default function WorkPlanningPage() {
                 </Card>
               </Col>
             </Row>
+
+            {/* Jobs A (Ali, 2026-12-04): move without dragging — the iPad's long
+                drag across a narrow column often misses. Draft only, like the drag. */}
+            {isDraft && currentPlan && (
+              <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginTop: 12, flexWrap: 'wrap' }}>
+                <Text type="secondary">{t('move_undo.move_to')}</Text>
+                <Select
+                  size="small"
+                  style={{ minWidth: 170 }}
+                  value={selectedJob.work_plan_day_id}
+                  loading={moveMutation.isPending}
+                  onChange={(dayId: number) => {
+                    if (dayId === selectedJob.work_plan_day_id) return;
+                    moveMutation.mutate({ planId: currentPlan.id, jobId: selectedJob.id, targetDayId: dayId });
+                    setSelectedJob({ ...selectedJob, work_plan_day_id: dayId });
+                  }}
+                  options={[...(currentPlan.days || [])]
+                    .sort((a: any, b: any) => a.date.localeCompare(b.date))
+                    .map((d: any) => ({ value: d.id, label: dayjs(d.date).format('ddd D MMM') }))}
+                />
+                <Popconfirm
+                  title={t('move_undo.back_to_pool_q')}
+                  okText={t('move_undo.back_to_pool')}
+                  onConfirm={() => {
+                    removeJobMutation.mutate({ planId: currentPlan.id, jobId: selectedJob.id }, {
+                      onSuccess: () => {
+                        message.success(t('move_undo.back_to_pool_done'));
+                        setJobDetailsModalOpen(false);
+                        setSelectedJob(null);
+                      },
+                    });
+                  }}
+                >
+                  <Button size="small" loading={removeJobMutation.isPending}>↩ {t('move_undo.back_to_pool')}</Button>
+                </Popconfirm>
+              </div>
+            )}
 
 
             {/* Mark Complete */}

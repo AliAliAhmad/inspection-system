@@ -2191,5 +2191,15 @@
       "approved": "Approved — crew changed",
       "refused": "Refused",
       "failed": "Could not decide the request"
+  },
+  "move_undo": {
+      "moved": "Moved.",
+      "undo": "Undo",
+      "undone": "Moved back",
+      "failed": "Could not undo the move",
+      "move_to": "Move to day",
+      "back_to_pool": "Back to pool",
+      "back_to_pool_q": "Send this job back to the pool?",
+      "back_to_pool_done": "Sent back to the pool"
   }
 }

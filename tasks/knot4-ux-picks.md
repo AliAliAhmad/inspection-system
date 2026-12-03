@@ -9,7 +9,7 @@ Each topic: MOVE its routes out of app/api/work_plans.py first (own checked step
 
 Guiding rule (Ali, 2026-12-04): every idea must make planning EASY, EFFECTIVE and REALISTIC.
 
-## 2. Jobs on a day -> work_plans_jobs.py (15 routes) — picked A, B
+## 2. Jobs on a day -> work_plans_jobs.py (15 routes) — ✅ MOVED + BUILT 2026-12-04 (A, B)
 - A. "Move to…" (day + East/West) and "Back to pool" inside Job Details — no drag needed
 - B. Undo for 6 s after a move / back-to-pool
 - (C. day cost while dragging — later, measure drag speed first)
