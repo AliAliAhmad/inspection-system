@@ -1159,6 +1159,11 @@
   on a day counts; nothing is overfilled; a job that fits nowhere stays put and is NAMED. No team
   rules -> refuses (no budget to measure). Draft only. 4 tests `tests/test_bulk_spread.py`.
 
+### Knot 4 move 6: Pool → `work_plans_sap_import.py` — 2026-12-04
+- Move only: 5 routes, route photo identical. Next: Pool A (parts), B, C.
+- Checked: the 36 "stranded" orders in the 22:27 UTC sync came from Ali's own Clear jobs (3x, week
+  2026-11-29) — the sync healed them. Not a bug.
+
 ### Still open
 - **SAP sync is at 97% of server memory (2026-11-27).** Render Starter = 512 MB (limit 537 MB).
   The 14:06 UTC in-process sync peaked at 519 MB. `flask rebuild-pool` in the shell starts a SECOND

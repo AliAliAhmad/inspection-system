@@ -14,7 +14,7 @@ import pytest
 
 MODULES = ['app.api.work_plans_exports', 'app.api.work_plans_generation',
            'app.api.work_plans_crew', 'app.api.work_plans_jobs',
-           'app.api.work_plans_jobs_bulk']
+           'app.api.work_plans_jobs_bulk', 'app.api.work_plans_sap_import']
 
 
 def _global_names(table):
