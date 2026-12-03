@@ -614,6 +614,13 @@ export const workPlansApi = {
     );
   },
 
+  /** Inspections C (2026-12-04): defects inspections found since yesterday, still open. */
+  getNewInspectionDefects() {
+    return getApiClient().get<{ status: string; since: string; data: {
+      id: number; equipment_name: string | null; description: string; severity: string; created_at: string | null;
+    }[] }>('/api/work-plans/inspection-defects/new');
+  },
+
   /** Bulk A (2026-12-04): spread from a day, never past a day's real budget. */
   bulkSpreadJobs(planId: number, payload: { job_ids: number[]; from_day_id: number }) {
     return getApiClient().post<{ status: string;

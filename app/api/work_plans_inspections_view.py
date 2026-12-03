@@ -227,3 +227,36 @@ def get_day_inspection_equipment():
     ).distinct().all()
 
     return jsonify({'status': 'success', 'data': [eid for (eid,) in equipment_ids]}), 200
+
+
+# ==================== NEW DEFECTS FROM INSPECTIONS (Ali, 2026-12-04 — Inspections C) ====================
+
+@bp.route('/inspection-defects/new', methods=['GET'])
+@jwt_required()
+def new_inspection_defects():
+    """Defects that inspections found since yesterday (yard time) and that are
+    still open — so findings get planned fast. Planners only. Read-only."""
+    from datetime import datetime, time, timedelta
+    from app.models import Defect
+    from app.api.work_plans import engineer_or_admin_required
+    from app.utils.decorators import planning_today
+    engineer_or_admin_required()
+    # Yard midnight of yesterday, as UTC (Baghdad is UTC+3; created_at is UTC).
+    since_local = datetime.combine(planning_today() - timedelta(days=1), time.min)
+    since_utc = since_local - timedelta(hours=3)
+    rows = (Defect.query
+            .filter(Defect.inspection_id.isnot(None),
+                    Defect.created_at >= since_utc,
+                    Defect.status.in_(['open', 'in_progress']))
+            .order_by(Defect.created_at.desc()).all())
+    sev = {'critical': 0, 'high': 1, 'medium': 2, 'low': 3}
+    rows.sort(key=lambda d: sev.get(d.severity, 9))
+    data = [{
+        'id': d.id,
+        'equipment_name': (d.inspection.equipment.name
+                           if d.inspection and d.inspection.equipment else None),
+        'description': (d.description or '')[:160],
+        'severity': d.severity,
+        'created_at': d.created_at.isoformat() + 'Z' if d.created_at else None,
+    } for d in rows]
+    return jsonify({'status': 'success', 'since': since_local.date().isoformat(), 'data': data}), 200

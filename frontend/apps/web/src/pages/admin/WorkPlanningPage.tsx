@@ -104,7 +104,8 @@ import {
   GenerationActionBar,
   PdfFilterModal,
 } from '../../components/work-planning';
-import InspectionSummaryBar, { InspectionCountBadge } from '../../components/work-planning/InspectionSummaryBar';
+import InspectionSummaryBar, { InspectionCountBadge, useInspectedMachines } from '../../components/work-planning/InspectionSummaryBar';
+import InspectionDefectsButton from '../../components/work-planning/InspectionDefectsButton';
 import JobWhyHere from '../../components/work-planning/JobWhyHere';
 import CrewRequestBanner from '../../components/work-planning/CrewRequestBanner';
 import { originalDays } from '../../utils/move-undo';
@@ -855,6 +856,8 @@ export default function WorkPlanningPage() {
     currentPlan?.week_end ||
     currentPlan?.days?.[(currentPlan?.days?.length || 1) - 1]?.date ||
     weekStartStr;
+  // Inspections A (2026-12-04): which machines are inspected which day.
+  const isInspectedOn = useInspectedMachines(planRangeStart, planRangeEnd);
 
   // Worst overdue (per unit) across the whole plan — used to normalise the
   // overdue "heat" so the most-overdue jobs run hot and mild ones stay cool.
@@ -2293,6 +2296,10 @@ export default function WorkPlanningPage() {
         equipmentName: job.equipment?.name || (job as any).equipment_name,
         dayLabel: dayjs(targetDay.date).format('ddd D MMM'),
       };
+      // Inspections A (2026-12-04): the machine is being inspected that day too.
+      if (isInspectedOn(targetDay.date, askAbout.equipmentName)) {
+        message.info(t('insp_more.same_machine', { machine: askAbout.equipmentName, day: askAbout.dayLabel }), 6);
+      }
 
       if (isSAPOrder && job.id) {
         scheduleSAPMutation.mutate({
@@ -2430,7 +2437,7 @@ export default function WorkPlanningPage() {
       });
       setAssignModalOpen(true);
     }
-  }, [currentPlan, isDraft, addJobMutation, moveMutation, scheduleSAPMutation, removeJobMutation,
+  }, [currentPlan, isDraft, addJobMutation, moveMutation, scheduleSAPMutation, removeJobMutation, isInspectedOn,
       bulkMoveJobsMutation, bulkRemoveJobsMutation, userLeaveDatesMap]);
 
   /**
@@ -3114,6 +3121,7 @@ export default function WorkPlanningPage() {
               2026-11-29: "move them to the bar that has the east and west berth". */}
           <PrmOverdueButton />
           <EqtAvailabilityButton />
+          <InspectionDefectsButton />
 
           {/* Critical alert — always visible */}
           {currentPlan && weekStats && weekStats.unassigned > 0 && (

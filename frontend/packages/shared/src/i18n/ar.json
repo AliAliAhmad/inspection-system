@@ -2034,5 +2034,13 @@
   "pool_groups": {
       "toggle": "تجميع حسب الآلية",
       "summary": "{{count}} أوامر · {{hours}} ساعة"
+  },
+  "insp_more": {
+      "not_assigned": "{{count}} غير معيّنة",
+      "assign_link": "عيّن المفتشين",
+      "new_defects": "أعطال جديدة",
+      "new_defects_title": "{{count}} أعطال وجدها التفتيش منذ الأمس",
+      "new_defects_help": "موجودة في تبويب الأعطال في قائمة الأعمال — خطّطها من هناك.",
+      "same_machine": "{{machine}} عليها تفتيش أيضاً يوم {{day}} — نفّذ الاثنين في زيارة واحدة؟"
   }
 }

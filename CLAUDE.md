@@ -1219,6 +1219,16 @@
 ### Knot 4 move 10: Inspections view → `work_plans_inspections_view.py` — 2026-12-04
 - Move only: 3 routes, route photo identical.
 
+### Inspections A/B/C — 2026-12-04 (overnight run)
+- **B**: the day's inspection bar and count badge show "N not assigned" in red (no inspector named);
+  opened, a red "Assign inspectors →" goes to /admin/assignments. NOT built: picking who is free from
+  the bar itself — the assignments page already does that, leave-aware.
+- **A**: dropping a pool job on a day where that machine also has an inspection shows "RS109 also has an
+  inspection on Tue — do both in one visit?" (info only; uses the bars' own week queries).
+- **C**: `GET /api/work-plans/inspection-defects/new` (in `work_plans_inspections_view.py`, planners only):
+  defects inspections found since yesterday (yard time), still open, worst first. Berth bar button
+  "🔍 New defects (N)" lists them. 3 tests `tests/test_new_inspection_defects.py`. 1714 backend.
+
 ### Still open
 - **SAP sync is at 97% of server memory (2026-11-27).** Render Starter = 512 MB (limit 537 MB).
   The 14:06 UTC in-process sync peaked at 519 MB. `flask rebuild-pool` in the shell starts a SECOND

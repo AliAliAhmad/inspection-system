@@ -54,7 +54,7 @@ Guiding rule (Ali, 2026-12-04): every idea must make planning EASY, EFFECTIVE an
 
 ## 11. AI -> work_plans_ai.py (20 routes) — KEEP ALL, JUST MOVE (Ali)
 
-## 12. Inspections view -> work_plans_inspections_view.py (3 routes) — picked A, B, C (build B -> A -> C)
+## 12. Inspections view -> work_plans_inspections_view.py (3 routes) — ✅ MOVED + A, B, C BUILT 2026-12-04
 - B. Unassigned inspections in red on the day bar; tap -> who is free (leave-aware)
 - A. Same-machine warning when a job lands on a machine with an inspection that day
 - C. "N new defects from yesterday's inspections" -> opens them in the pool

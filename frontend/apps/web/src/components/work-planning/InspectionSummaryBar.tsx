@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { Badge, Tooltip, Typography } from 'antd';
 import { CaretDownOutlined, CaretRightOutlined, SearchOutlined } from '@ant-design/icons';
 import { useQuery } from '@tanstack/react-query';
@@ -48,6 +49,32 @@ function useWeekInspections(weekStart: string, weekEnd: string, berth: 'east' | 
   });
 }
 
+/** Inspections B (2026-12-04): nobody named on it yet. */
+export const isUnassigned = (a: DayInspectionSummary) =>
+  a.status === 'unassigned' || (!a.mechanical_inspector && !a.electrical_inspector);
+
+/** Inspections A (2026-12-04): which machines are inspected on which day, both
+ *  berths — the same two week queries the bars already make, so no extra request. */
+export function useInspectedMachines(weekStart: string, weekEnd: string) {
+  const east = useWeekInspections(weekStart, weekEnd, 'east');
+  const west = useWeekInspections(weekStart, weekEnd, 'west');
+  return useMemo(() => {
+    const map = new Map<string, Set<string>>();
+    for (const week of [east.data, west.data]) {
+      for (const [date, day] of Object.entries(week || {})) {
+        for (const b of ['east', 'west'] as const) {
+          for (const a of (day as any)?.[b]?.assignments || []) {
+            if (!map.has(date)) map.set(date, new Set());
+            map.get(date)!.add(String(a.equipment_name || '').toUpperCase());
+          }
+        }
+      }
+    }
+    return (date: string, machine?: string | null) =>
+      !!machine && !!map.get(date)?.has(machine.toUpperCase());
+  }, [east.data, west.data]);
+}
+
 export default function InspectionSummaryBar({ date, berth, weekStart, weekEnd }: InspectionSummaryBarProps) {
   const { t } = useTranslation();
   const [expanded, setExpanded] = useState(false);
@@ -58,6 +85,8 @@ export default function InspectionSummaryBar({ date, berth, weekStart, weekEnd }
   const berthData: DayInspectionsBerth | undefined = inspections?.[berth];
   const count = berthData?.count ?? 0;
   const assignments: DayInspectionSummary[] = berthData?.assignments ?? [];
+  const unassigned = assignments.filter(isUnassigned).length;
+  const navigate = useNavigate();
 
   if (isLoading || isError || count === 0) return null;
 
@@ -86,6 +115,11 @@ export default function InspectionSummaryBar({ date, berth, weekStart, weekEnd }
         <Text strong style={{ color: '#1677ff', fontSize: 11, whiteSpace: 'nowrap' }}>
           {count} {t('work_plan.inspections', 'Inspections')}
         </Text>
+        {unassigned > 0 && (
+          <Text style={{ color: '#cf1322', fontSize: 11, fontWeight: 700, whiteSpace: 'nowrap' }}>
+            · {t('insp_more.not_assigned', { count: unassigned })}
+          </Text>
+        )}
       </div>
 
       {/* Expanded grid */}
@@ -94,6 +128,11 @@ export default function InspectionSummaryBar({ date, berth, weekStart, weekEnd }
           {assignments.map((a, idx) => (
             <InspectionCard key={idx} assignment={a} />
           ))}
+          {unassigned > 0 && (
+            <a onClick={() => navigate('/admin/assignments')} style={{ fontSize: 11, color: '#cf1322' }}>
+              {t('insp_more.assign_link')} →
+            </a>
+          )}
         </div>
       )}
     </div>
@@ -117,10 +156,11 @@ export function InspectionCountBadge({
 }) {
   const { data } = useWeekInspections(weekStart, weekEnd, berth);
   const count = data?.[date]?.[berth]?.count ?? 0;
+  const open = (data?.[date]?.[berth]?.assignments || []).filter(isUnassigned).length;
   if (count === 0) return null;
   return (
-    <Tooltip title={`${count} inspection${count !== 1 ? 's' : ''} scheduled`}>
-      <span style={{ fontSize: 9, color: '#1677ff', fontWeight: 600, whiteSpace: 'nowrap', ...style }}>
+    <Tooltip title={`${count} inspection${count !== 1 ? 's' : ''} scheduled${open ? ` · ${open} not assigned` : ''}`}>
+      <span style={{ fontSize: 9, color: open ? '#cf1322' : '#1677ff', fontWeight: 600, whiteSpace: 'nowrap', ...style }}>
         <SearchOutlined style={{ fontSize: 8, marginRight: 2 }} />{count}
       </span>
     </Tooltip>

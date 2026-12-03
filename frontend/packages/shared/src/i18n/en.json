@@ -2232,5 +2232,13 @@
   "pool_groups": {
       "toggle": "Group by machine",
       "summary": "{{count}} orders · {{hours}} h"
+  },
+  "insp_more": {
+      "not_assigned": "{{count}} not assigned",
+      "assign_link": "Assign inspectors",
+      "new_defects": "New defects",
+      "new_defects_title": "{{count}} defects found by inspections since yesterday",
+      "new_defects_help": "They are in the pool's Defect tab — plan them from there.",
+      "same_machine": "{{machine}} also has an inspection on {{day}} — do both in one visit?"
   }
 }
