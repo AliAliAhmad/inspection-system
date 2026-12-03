@@ -1175,6 +1175,12 @@
   parts-plan step 4, still Ali's call).
 - 4 tests `tests/test_parts_status_api.py`, 2 web. 1675 backend, 133 web.
 
+### Pool C — group by machine — 2026-12-04 (overnight run)
+- "▦ Group by machine" switch in the pool, **OFF by default** (browser remembers it,
+  `wp.pool.groupByMachine`). On: a machine with 2+ orders is one row "RS109 · 4 orders · 26 h" that
+  opens to show the SAME draggable cards — dragging one order is unchanged. Not built: dragging the
+  whole machine at once (a new drop type on the board; needs Ali on a real iPad). `utils/pool-groups.ts`.
+
 ### Still open
 - **SAP sync is at 97% of server memory (2026-11-27).** Render Starter = 512 MB (limit 537 MB).
   The 14:06 UTC in-process sync peaked at 519 MB. `flask rebuild-pool` in the shell starts a SECOND

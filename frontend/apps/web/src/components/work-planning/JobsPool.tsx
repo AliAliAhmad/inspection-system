@@ -22,6 +22,7 @@ import { PrmOverdueTag } from './PrmOverdue';
 import { EqtAvailabilityTag, useEqtAvailability } from './EqtAvailability';
 import { PartsTag, usePartsStatus, partsState } from './PartsStatus';
 import { machineCode } from './PrmOverdue';
+import { groupByMachine } from '../../utils/pool-groups';
 import { useLanguage } from '../../providers/LanguageProvider';
 import { sapOrderNumber } from '../../utils/sap-order-number';
 import { poolSourceLine } from '../../utils/pool-freshness';
@@ -350,6 +351,16 @@ export const JobsPool: React.FC<JobsPoolProps> = ({
   // Pool B (2026-12-04): only work a crew can really do — parts here, machine available.
   const { t } = useTranslation();
   const [readyOnly, setReadyOnly] = useState(false);
+  // Pool C (2026-12-04): OFF until the planner turns it on; the browser remembers.
+  const [groupMachines, setGroupMachines] = useState<boolean>(() => {
+    try { return window.localStorage.getItem('wp.pool.groupByMachine') === '1'; } catch { return false; }
+  });
+  const [openMachines, setOpenMachines] = useState<Set<string>>(new Set());
+  const toggleGroupMachines = () => {
+    const next = !groupMachines;
+    setGroupMachines(next);
+    try { window.localStorage.setItem('wp.pool.groupByMachine', next ? '1' : '0'); } catch { /* private mode */ }
+  };
   const { data: partsData } = usePartsStatus();
   const { stopped: stoppedMachines, data: eqtData } = useEqtAvailability();
   /** Why a job is not ready now, or null. Old files never hide anything. */
@@ -790,6 +801,10 @@ export const JobsPool: React.FC<JobsPoolProps> = ({
                     ✅ {t('parts_tag.ready')}
                   </Button>
                 </Tooltip>
+                <Button size="small" type={groupMachines ? 'primary' : 'default'}
+                  onClick={toggleGroupMachines} style={{ fontSize: 10 }}>
+                  ▦ {t('pool_groups.toggle')}
+                </Button>
                 {readyOnly && (hiddenNotReady ?? 0) > 0 && (
                   <Button type="link" size="small" style={{ fontSize: 10, padding: 0 }}
                     onClick={() => setReadyOnly(false)}>
@@ -896,8 +911,9 @@ export const JobsPool: React.FC<JobsPoolProps> = ({
                 }
                 image={Empty.PRESENTED_IMAGE_SIMPLE}
               />
-            ) : (
-              currentJobs.map((job: any, index: number) => (
+            ) : (() => {
+              // The card itself is unchanged in both views: dragging one order works as before.
+              const card = (job: any, index: number) => (
                 <DraggableJobItem
                   key={`${currentJobType}-${job.id || index}`}
                   job={job}
@@ -907,8 +923,31 @@ export const JobsPool: React.FC<JobsPoolProps> = ({
                   onQuickSchedule={onQuickSchedule}
                   overdueMax={poolOverdueMax}
                 />
-              ))
-            )}
+              );
+              if (!groupMachines) return currentJobs.map(card);
+              return groupByMachine(currentJobs).map((g) => {
+                if (g.jobs.length === 1) return card(g.jobs[0], 0);
+                const open = openMachines.has(g.key);
+                return (
+                  <div key={g.key} style={{ marginBottom: 6 }}>
+                    <button type="button" aria-expanded={open}
+                      onClick={() => setOpenMachines((prev) => {
+                        const n = new Set(prev); if (n.has(g.key)) n.delete(g.key); else n.add(g.key); return n;
+                      })}
+                      style={{ display: 'flex', alignItems: 'center', gap: 6, width: '100%', padding: '6px 8px',
+                        border: '1px solid #d9d9d9', borderRadius: 6, background: open ? '#fafafa' : '#fff',
+                        cursor: 'pointer', textAlign: 'start', fontSize: 12 }}>
+                      <span style={{ width: 10, color: '#595959' }}>{open ? '▾' : (isRTL ? '◂' : '▸')}</span>
+                      <b>{g.name}</b>
+                      <span style={{ color: '#595959' }}>
+                        {t('pool_groups.summary', { count: g.jobs.length, hours: Math.round(g.hours * 10) / 10 })}
+                      </span>
+                    </button>
+                    {open && <div style={{ paddingInlineStart: 8, marginTop: 4 }}>{g.jobs.map(card)}</div>}
+                  </div>
+                );
+              });
+            })()}
           </div>
 
           {/* Footer hint */}

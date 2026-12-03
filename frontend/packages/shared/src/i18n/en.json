@@ -2227,5 +2227,9 @@
       "ready": "Ready to plan",
       "ready_tip": "Hide jobs waiting for parts and machines marked not available",
       "hidden": "{{count}} hidden — show"
+  },
+  "pool_groups": {
+      "toggle": "Group by machine",
+      "summary": "{{count}} orders · {{hours}} h"
   }
 }
