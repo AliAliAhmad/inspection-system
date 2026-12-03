@@ -19,7 +19,7 @@ Guiding rule (Ali, 2026-12-04): every idea must make planning EASY, EFFECTIVE an
 - C. Priority button in the multi-select bar (server bulk-priority exists, web never calls it)
 - A. "Spread from <day>": fill each day up to its real budget (6 h a man), then the next; name any job left unplaced
 
-## 4. Tasks -> work_plans_tasks.py (8 routes) — picked A, B, C (build B -> C -> A)
+## 4. Tasks -> work_plans_tasks.py (8 routes) — ✅ MOVED + C BUILT 2026-12-04; B + A HELD (shift end times? / DB field + OTA)
 - B. Running timer pauses itself at shift end (roster-aware: night/SD/SN); next morning "Still on line X?" Resume / It was done
 - C. Planned vs real hours per operation, red when >30% over
 - A. One-tap "why it stopped" reason (parts / crane / permit / machine busy / other) — phone needs OTA

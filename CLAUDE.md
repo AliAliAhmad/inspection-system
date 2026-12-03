@@ -1185,6 +1185,12 @@
 - Move only: 8 routes, route photo identical. Next: Tasks C. B (timer stops at shift end) and A
   (why it stopped) HELD for Ali: B needs the real shift end times, A needs a new DB field.
 
+### Tasks C — planned vs real hours — 2026-12-04 (overnight run)
+- Job Details: "took 4.5h" turns **red "(+50%)"** when a line ran more than 30% over its planned hours
+  (it was always green). Board rows show "3.0h → 4.5h", red when over. `utils/hours-verdict.ts`, 3 tests.
+  Web only. **Held for Ali:** Tasks B (timer stops at shift end — needs the real shift end times) and
+  Tasks A (why it stopped — needs a new DB field + phone OTA).
+
 ### Still open
 - **SAP sync is at 97% of server memory (2026-11-27).** Render Starter = 512 MB (limit 537 MB).
   The 14:06 UTC in-process sync peaked at 519 MB. `flask rebuild-pool` in the shell starts a SECOND

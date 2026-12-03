@@ -11,6 +11,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { jobSubTasksApi, filesApi, type JobSubTask } from '@inspection/shared';
 import { createRecorder, describeMicError, playableAudioUrl } from '../../utils/audio-recording';
 import { openCamera, openGallery } from '../../utils/file-picker';
+import { hoursVerdict } from '../../utils/hours-verdict';
 
 const { Text } = Typography;
 
@@ -332,11 +333,15 @@ export const JobOperations: React.FC<JobOperationsProps> = ({
                           {op.planned_hours.toFixed(1)}h
                         </Text>
                       )}
-                      {op.actual_hours != null && (
-                        <Text style={{ fontSize: 10, color: '#237804' }}>
-                          took {op.actual_hours.toFixed(1)}h
-                        </Text>
-                      )}
+                      {op.actual_hours != null && (() => {
+                        // Tasks C (2026-12-04): red when more than 30% over the plan.
+                        const v = hoursVerdict(op.planned_hours, op.actual_hours);
+                        return (
+                          <Text style={{ fontSize: 10, color: v?.over ? '#cf1322' : '#237804', fontWeight: v?.over ? 700 : 400 }}>
+                            took {op.actual_hours.toFixed(1)}h{v?.over ? ` (+${v.pct}%)` : ''}
+                          </Text>
+                        );
+                      })()}
                       {!!op.done_by_name && (
                         <Text type="secondary" style={{ fontSize: 10 }}>
                           · {op.done_by_name}

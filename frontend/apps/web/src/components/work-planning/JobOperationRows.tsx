@@ -21,6 +21,7 @@ import React from 'react';
 import { useDroppable } from '@dnd-kit/core';
 import { Tooltip, Typography } from 'antd';
 import type { JobSubTask, WorkPlanJob } from '@inspection/shared';
+import { hoursVerdict } from '../../utils/hours-verdict';
 
 const { Text } = Typography;
 
@@ -146,12 +147,16 @@ const OperationRow: React.FC<{
           {trade}
         </span>
       )}
-      {op.planned_hours != null && (
-        <Text style={{ fontSize: 9, color: '#8c8c8c', flexShrink: 0,
-                       whiteSpace: 'nowrap' }}>
-          {op.planned_hours.toFixed(1)}h
-        </Text>
-      )}
+      {op.planned_hours != null && (() => {
+        // Tasks C (2026-12-04): "3.0h → 4.5h" in red once a line ran over by more than 30%.
+        const v = hoursVerdict(op.planned_hours, op.actual_hours);
+        return (
+          <Text style={{ fontSize: 9, color: v?.over ? '#cf1322' : '#8c8c8c', flexShrink: 0,
+                         whiteSpace: 'nowrap', fontWeight: v?.over ? 700 : 400 }}>
+            {op.planned_hours.toFixed(1)}h{op.actual_hours != null ? ` → ${op.actual_hours.toFixed(1)}h` : ''}
+          </Text>
+        );
+      })()}
 
       {/* RULE A. A name means the line is his; no name means the TEAM — whoever
           is on the order. A blank used to say neither. */}
