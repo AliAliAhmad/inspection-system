@@ -234,6 +234,7 @@ def create_app(config_name='development'):
     # They must be imported BEFORE the blueprint is registered.
     from app.api import work_plans_exports  # noqa: F401
     from app.api import work_plans_generation  # noqa: F401
+    from app.api import work_plans_jobs  # noqa: F401
     from app.api import work_plans_crew  # noqa: F401
     app.register_blueprint(work_plans.bp, url_prefix='/api/work-plans')
     from app.api import sap_sync

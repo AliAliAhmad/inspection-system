@@ -1132,6 +1132,10 @@
   `CrewRequestBanner.tsx` with Approve / Refuse through the same approvals bulk-action.
 - 7 tests `tests/test_crew_lead_replace_pending.py`, 2 web. 1634 backend, 129 web.
 
+### Knot 4 move 4: Jobs on a day → `work_plans_jobs.py` — 2026-12-04
+- Move only: 15 routes, route photo identical. New guard `tests/test_moved_modules_resolve_every_name.py`
+  reads every moved file for names it never imports. Next: Jobs A/B.
+
 ### Still open
 - **SAP sync is at 97% of server memory (2026-11-27).** Render Starter = 512 MB (limit 537 MB).
   The 14:06 UTC in-process sync peaked at 519 MB. `flask rebuild-pool` in the shell starts a SECOND
