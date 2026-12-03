@@ -235,6 +235,7 @@ def create_app(config_name='development'):
     # They must be imported BEFORE the blueprint is registered.
     from app.api import work_plans_exports  # noqa: F401
     from app.api import work_plans_generation  # noqa: F401
+    from app.api import work_plans_admin_tools  # noqa: F401
     from app.api import work_plans_inspections_view  # noqa: F401
     from app.api import work_plans_settings  # noqa: F401
     from app.api import work_plans_my_plan  # noqa: F401

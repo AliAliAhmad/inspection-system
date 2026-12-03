@@ -1229,6 +1229,9 @@
   defects inspections found since yesterday (yard time), still open, worst first. Berth bar button
   "🔍 New defects (N)" lists them. 3 tests `tests/test_new_inspection_defects.py`. 1714 backend.
 
+### Knot 4 move 11: Admin tools → `work_plans_admin_tools.py` — 2026-12-04
+- Move only: 3 routes, route photo identical.
+
 ### Still open
 - **SAP sync is at 97% of server memory (2026-11-27).** Render Starter = 512 MB (limit 537 MB).
   The 14:06 UTC in-process sync peaked at 519 MB. `flask rebuild-pool` in the shell starts a SECOND
