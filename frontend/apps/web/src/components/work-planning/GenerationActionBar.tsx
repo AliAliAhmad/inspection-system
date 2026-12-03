@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Button, Space, Typography, Popconfirm, message } from 'antd';
+import GenerationGapsModal from './GenerationGapsModal';
 import {
   CheckOutlined,
   ReloadOutlined,
@@ -18,6 +19,8 @@ interface GenerationActionBarProps {
   onAccept: () => void;
   onReject: () => void;
   onRegenerate: () => void;
+  /** Open one generated job's details — the Fix button in the could-not-do list. */
+  onOpenJob?: (jobId: number) => void;
 }
 
 export const GenerationActionBar: React.FC<GenerationActionBarProps> = ({
@@ -27,8 +30,10 @@ export const GenerationActionBar: React.FC<GenerationActionBarProps> = ({
   onAccept,
   onReject,
   onRegenerate,
+  onOpenJob,
 }) => {
   const [rejecting, setRejecting] = useState(false);
+  const [gapsOpen, setGapsOpen] = useState(false);
   const [dismissed, setDismissed] = useState(false);
 
   if (!summary || dismissed) return null;
@@ -117,12 +122,15 @@ export const GenerationActionBar: React.FC<GenerationActionBarProps> = ({
                 </>
               )}
             </Text>
-            {summary.unscheduled > 0 && (
-              <Text style={{ fontSize: 11, color: '#8c8c8c' }}>
-                {summary.unscheduled} job{summary.unscheduled !== 1 ? 's' : ''} could not be scheduled
-                {' (capacity exceeded)'}
-              </Text>
+            {(summary.unscheduled > 0 || (summary.jobs_without_worker ?? 0) > 0) && (
+              <Button type="link" size="small" onClick={() => setGapsOpen(true)}
+                style={{ padding: 0, height: 'auto', fontSize: 11, color: '#d4380d', textAlign: 'start' }}>
+                <GenerationGapsModal.Headline summary={summary} />
+              </Button>
             )}
+            <GenerationGapsModal open={gapsOpen} summary={summary}
+              onClose={() => setGapsOpen(false)}
+              onOpenJob={onOpenJob ? (id) => { setGapsOpen(false); onOpenJob(id); } : undefined} />
           </div>
         </div>
 

@@ -304,6 +304,19 @@ class WorkPlanGeneratorService:
                 'recipe': recipe,
                 'workers_assigned': assignment_stats.get('workers_assigned', 0),
                 'jobs_without_worker': assignment_stats.get('jobs_without_worker', 0),
+                # The names behind the two counts (Ali, 2026-12-04).
+                'crewless_jobs': assignment_stats.get('crewless_jobs', []),
+                'unscheduled_items': [
+                    {
+                        'order_number': c.get('sap_order_number'),
+                        'equipment_name': c.get('equipment_name'),
+                        'description': (c.get('description') or '')[:120],
+                        'estimated_hours': c.get('estimated_hours', 0),
+                        'berth': c.get('berth'),
+                        'reason': 'week_full',
+                    }
+                    for c in unscheduled
+                ],
                 'message': _build_summary_message(
                     len(candidates), scheduled_count, unscheduled_count, len(bundles)
                 ),
@@ -2089,7 +2102,15 @@ def _step_assign(
     if not workers:
         total_jobs = sum(len(jobs) for jobs in day_map.values())
         logger.warning("assign | no available workers found — %d jobs unassigned", total_jobs)
-        return {'workers_assigned': 0, 'jobs_without_worker': total_jobs}
+        return {'workers_assigned': 0, 'jobs_without_worker': total_jobs,
+                'crewless_jobs': [
+                    {'job_id': j.id, 'date': d.date.isoformat() if d else None,
+                     'berth': j.berth,
+                     'equipment_name': j.equipment.name if j.equipment else None,
+                     'description': (j.description or '')[:120], 'reason': 'no_workers'}
+                    for day_id, jobs in day_map.items()
+                    for d in [next((x for x in plan.days if x.id == day_id), None)]
+                    for j in jobs]}
 
     # Who is away from DAY work on each date: roster off/leave/NIGHT, or an
     # approved leave. ONE rule, shared with the day budget and place_one —
@@ -2114,6 +2135,23 @@ def _step_assign(
 
     workers_assigned = 0
     jobs_without_worker = 0
+    # Which jobs ended with nobody, and why (Ali, 2026-12-04: Generate must say
+    # what it could NOT do). 'no_rule' = no Worker Assignment Rule for this
+    # berth/team and nobody fitted by score; 'nobody_free' = a rule exists but
+    # every man on it was off, on leave, busy, or from the other home berth.
+    crewless_jobs: List[Dict[str, Any]] = []
+    day_date_by_id = {d.id: d.date for d in plan.days}
+
+    def _note_crewless(job, day_id, reason):
+        day_date = day_date_by_id.get(day_id)
+        crewless_jobs.append({
+            'job_id': job.id,
+            'date': day_date.isoformat() if day_date else None,
+            'berth': job.berth,
+            'equipment_name': job.equipment.name if job.equipment else None,
+            'description': (job.description or '')[:120],
+            'reason': reason,
+        })
 
     # Track team rotation per (day_id, berth, team_type, cat) for multi-team load balancing
     team_rotation_counter: Dict[Tuple[int, str, str, str], int] = defaultdict(int)
@@ -2157,6 +2195,7 @@ def _step_assign(
                     workers_assigned += assigned_count
                 else:
                     jobs_without_worker += 1
+                    _note_crewless(job, day_id, 'nobody_free')
                 continue
 
             if rule_list:
@@ -2233,6 +2272,7 @@ def _step_assign(
                 workers_assigned += assigned_count
             else:
                 jobs_without_worker += 1
+                _note_crewless(job, day_id, 'nobody_free' if rule_list else 'no_rule')
 
     db.session.flush()
 
@@ -2244,6 +2284,7 @@ def _step_assign(
     return {
         'workers_assigned': workers_assigned,
         'jobs_without_worker': jobs_without_worker,
+        'crewless_jobs': crewless_jobs,
     }
 
 

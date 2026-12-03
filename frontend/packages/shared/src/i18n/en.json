@@ -2128,5 +2128,23 @@
     "group_summary": "{{men}} men · {{nights}} on nights",
     "nobody": "Nobody matches these filters.",
     "nobody_on_berth": "Nobody has this home berth. Set each man's home berth on the Users page."
+  },
+  "generation_gaps": {
+      "title": "What Generate could not do",
+      "see_list": "see list",
+      "headline_crewless": "{{count}} jobs with no crew",
+      "headline_unscheduled": "{{count}} jobs stayed in the pool",
+      "crewless_title": "{{count}} jobs placed with no crew",
+      "unscheduled_title": "{{count}} jobs found no day (still in the pool)",
+      "reason_no_rule": "No assignment rule for this berth and team",
+      "reason_nobody_free": "Everyone on the rule is off, on leave, busy or from the other berth",
+      "reason_no_workers": "No active workers",
+      "reason_week_full": "Week full",
+      "fix": "Fix",
+      "nothing": "Everything was placed and staffed.",
+      "not_on_board": "This job is no longer on the board.",
+      "berth_east": "East",
+      "berth_west": "West",
+      "berth_both": "Both"
   }
 }

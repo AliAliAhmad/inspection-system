@@ -1091,7 +1091,16 @@
 ### Knot 4 move 2: Generation → `work_plans_generation.py` — 2026-12-04, NOT PUSHED
 - Start of the approved UX plan (`tasks/knot4-ux-picks.md`, 13 topics). Move only, no behaviour
   change: 9 routes, same URLs and names. Routes photo identical (860). 1611 backend.
-- Next: Generation A — list what Generate could NOT do (`jobs_without_worker` was never shown).
+- ✅ DEPLOYED `c982539`.
+
+### Generation A: Generate says what it could NOT do — 2026-12-04, NOT PUSHED
+- The result bar showed only "N jobs could not be scheduled" — no names, and jobs left with NO
+  crew were never shown. Now a red "N jobs with no crew · N stayed in the pool — see list" opens
+  `GenerationGapsModal.tsx`: each crewless job (machine, day, berth, reason) with **Fix** → Job
+  Details; each unplaced job with its SAP number (copyable) and "Week full".
+- Server: `_step_assign` returns `crewless_jobs` (reason `no_rule` / `nobody_free` / `no_workers`);
+  `generate_plan` summary adds `crewless_jobs` + `unscheduled_items`. Nothing placed differently.
+- 4 tests `tests/test_generate_reports_what_it_could_not_do.py`, 2 web. 1615 backend, 124 web.
 
 ### Still open
 - **SAP sync is at 97% of server memory (2026-11-27).** Render Starter = 512 MB (limit 537 MB).

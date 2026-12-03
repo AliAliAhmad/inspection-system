@@ -1092,12 +1092,35 @@ export interface PlanScore {
   capacity_fit: number;
 }
 
+/** A job Generate placed but could not staff (2026-12-04). */
+export interface CrewlessJob {
+  job_id: number;
+  date: string | null;
+  berth: string | null;
+  equipment_name: string | null;
+  description: string;
+  reason: 'no_rule' | 'nobody_free' | 'no_workers';
+}
+
+/** Work Generate could not fit on any day — it stays in the pool. */
+export interface UnscheduledItem {
+  order_number: string | null;
+  equipment_name: string | null;
+  description: string;
+  estimated_hours: number;
+  berth: string | null;
+  reason: 'week_full';
+}
+
 export interface GenerationSummary {
   total_candidates: number;
   scheduled: number;
   bundles_created: number;
   unscheduled: number;
   recipe: PlanRecipe;
+  jobs_without_worker?: number;
+  crewless_jobs?: CrewlessJob[];
+  unscheduled_items?: UnscheduledItem[];
 }
 
 export interface GenerationResult {

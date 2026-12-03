@@ -25,7 +25,7 @@ Guiding rule (Ali, 2026-12-04): every idea must make planning EASY, EFFECTIVE an
 - A. One-tap "why it stopped" reason (parts / crane / permit / machine busy / other) — phone needs OTA
 
 ## 5. Generation -> work_plans_generation.py (9 routes) — picked A, B, C (build A -> B -> C)
-- A. After Generate: list what it could NOT do (no crew / left in pool) with the reason + Fix button (server already counts jobs_without_worker; web never shows it)
+- ✅ BUILT 2026-12-04 — A. After Generate: list what it could NOT do (no crew / left in pool) with the reason + Fix button (server already counts jobs_without_worker; web never shows it)
 - B. "Why here?" on each generated job (overdue reason, rule/team, lead)
 - C. Lock a job or a day so Generate/Regenerate never moves, re-crews or deletes it — needs a DB field: show Ali first
 

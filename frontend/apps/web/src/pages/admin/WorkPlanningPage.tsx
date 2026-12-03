@@ -5304,6 +5304,14 @@ export default function WorkPlanningPage() {
           setShowActionBar(false);
           // The user picks a new recipe from the button again
         }}
+        onOpenJob={(jobId) => {
+          // Fix button in Generate's could-not-do list: open that job's details.
+          const job = (currentPlan?.days || []).flatMap((d: any) =>
+            [...(d.jobs_east || []), ...(d.jobs_west || []), ...(d.jobs_both || [])])
+            .find((j: any) => j.id === jobId);
+          if (job) handleJobClick(job);
+          else message.info(t('generation_gaps.not_on_board'));
+        }}
       />
     )}
 
