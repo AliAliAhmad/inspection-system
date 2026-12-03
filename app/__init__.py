@@ -233,6 +233,7 @@ def create_app(config_name='development'):
     # Routes moved out of work_plans.py register themselves on the same bp.
     # They must be imported BEFORE the blueprint is registered.
     from app.api import work_plans_exports  # noqa: F401
+    from app.api import work_plans_generation  # noqa: F401
     app.register_blueprint(work_plans.bp, url_prefix='/api/work-plans')
     from app.api import sap_sync
     app.register_blueprint(sap_sync.bp, url_prefix='/api/sap-sync')

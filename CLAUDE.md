@@ -1088,6 +1088,11 @@
   pool / unassigned) — check the Worker Assignment Rules once berths are set.
 - 3 tests `tests/test_auto_plan_home_berth.py` (2 fail with the rule off, verified). 1601 backend.
 
+### Knot 4 move 2: Generation → `work_plans_generation.py` — 2026-12-04, NOT PUSHED
+- Start of the approved UX plan (`tasks/knot4-ux-picks.md`, 13 topics). Move only, no behaviour
+  change: 9 routes, same URLs and names. Routes photo identical (860). 1611 backend.
+- Next: Generation A — list what Generate could NOT do (`jobs_without_worker` was never shown).
+
 ### Still open
 - **SAP sync is at 97% of server memory (2026-11-27).** Render Starter = 512 MB (limit 537 MB).
   The 14:06 UTC in-process sync peaked at 519 MB. `flask rebuild-pool` in the shell starts a SECOND
