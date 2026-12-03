@@ -1216,6 +1216,9 @@
   ones fail with the rule off, verified). **Held:** Settings A (editable 6/8 h — needs a settings
   table) and C (certified skills — Ali names the certificates).
 
+### Knot 4 move 10: Inspections view → `work_plans_inspections_view.py` — 2026-12-04
+- Move only: 3 routes, route photo identical.
+
 ### Still open
 - **SAP sync is at 97% of server memory (2026-11-27).** Render Starter = 512 MB (limit 537 MB).
   The 14:06 UTC in-process sync peaked at 519 MB. `flask rebuild-pool` in the shell starts a SECOND
