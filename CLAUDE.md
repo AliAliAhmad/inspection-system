@@ -1144,6 +1144,9 @@
   drag's old "Moved N jobs" toast was dropped — the Undo message replaces it. Back to pool keeps a
   confirm instead of Undo (putting a parked order back is a different action). Web only.
 
+### Knot 4 move 5: Bulk → `work_plans_jobs_bulk.py` — 2026-12-04
+- Move only: 4 routes, route photo identical. Next: Bulk B, C, A.
+
 ### Still open
 - **SAP sync is at 97% of server memory (2026-11-27).** Render Starter = 512 MB (limit 537 MB).
   The 14:06 UTC in-process sync peaked at 519 MB. `flask rebuild-pool` in the shell starts a SECOND
