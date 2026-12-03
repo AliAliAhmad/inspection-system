@@ -1181,6 +1181,10 @@
   opens to show the SAME draggable cards — dragging one order is unchanged. Not built: dragging the
   whole machine at once (a new drop type on the board; needs Ali on a real iPad). `utils/pool-groups.ts`.
 
+### Knot 4 move 7: Tasks → `work_plans_tasks.py` — 2026-12-04
+- Move only: 8 routes, route photo identical. Next: Tasks C. B (timer stops at shift end) and A
+  (why it stopped) HELD for Ali: B needs the real shift end times, A needs a new DB field.
+
 ### Still open
 - **SAP sync is at 97% of server memory (2026-11-27).** Render Starter = 512 MB (limit 537 MB).
   The 14:06 UTC in-process sync peaked at 519 MB. `flask rebuild-pool` in the shell starts a SECOND
