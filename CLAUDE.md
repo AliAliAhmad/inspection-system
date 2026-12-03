@@ -1203,6 +1203,9 @@
 - **Needs an OTA to reach phones** (held overnight by Ali's rule). Held too: My plan A (Can't start —
   needs a DB field) and C (morning push — needs the shift start times).
 
+### Knot 4 move 9: Settings → `work_plans_settings.py` — 2026-12-04
+- Move only: 14 routes, route photo identical.
+
 ### Still open
 - **SAP sync is at 97% of server memory (2026-11-27).** Render Starter = 512 MB (limit 537 MB).
   The 14:06 UTC in-process sync peaked at 519 MB. `flask rebuild-pool` in the shell starts a SECOND
