@@ -1053,6 +1053,19 @@
   A search or day filter opens every group still shown, so a match never hides. Cards unchanged.
 - `utils/team-pool-folds.ts` (6 tests), EN/AR `team_pool_filter.*`. Web only. 117 web tests, tsc clean.
 
+### Team pool filters hid everyone — FIXED 2026-12-03, NOT PUSHED
+- Ali: "when i use east, west, mech elect ... all employee or users disappear". Caused by the fold
+  (845317d): Mech/Elec/East/West did not count as a filter, so the groups left on screen stayed
+  CLOSED. Now any filter opens every shown group and hides empty ones (as search/day already did).
+- East/West still means "already on a job at that berth" (since 7601750) — early in a week that
+  is almost nobody. The pool now SAYS so instead of going blank (`team_pool_filter.nobody_on_berth`).
+- Web only. tsc clean, 117 web tests. Not checked in a real browser.
+
+### Job pool Defects tab: a defect with no trade vanished — FIXED 2026-12-03, NOT PUSHED
+- Mech / Elec hid a defect with no work centre and no category under BOTH buttons (only All showed
+  it). Now it shows under both. `matchesTradeFilter()` in `JobsPool.tsx`, 2 tests in
+  `JobsPool.filters.test.ts`. Web only. 119 web tests, tsc clean.
+
 ### Still open
 - **SAP sync is at 97% of server memory (2026-11-27).** Render Starter = 512 MB (limit 537 MB).
   The 14:06 UTC in-process sync peaked at 519 MB. `flask rebuild-pool` in the shell starts a SECOND

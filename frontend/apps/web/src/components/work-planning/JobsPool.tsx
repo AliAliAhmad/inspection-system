@@ -56,6 +56,24 @@ export const matchesStartFilter = (job: any, filter: StartFilter): boolean => {
 
 // A defect carries a SEVERITY; the pool filters on PRIORITY. Same idea, two
 // vocabularies, and nothing was translating between them.
+/**
+ * Defects tab Mech / Elec buttons (Ali, 2026-12-03: "fix the defect gap").
+ * SAP work centre first (MECH / ELEC / ELME), then the defect's own category.
+ * A defect with NO trade at all shows under BOTH buttons: it used to vanish
+ * under both and appear only under All, so a planner looking at one trade
+ * never saw it.
+ */
+export type TradeFilter = 'all' | 'mechanical' | 'electrical';
+export const matchesTradeFilter = (d: any, filter: TradeFilter): boolean => {
+  if (filter === 'all') return true;
+  const wc = (d?.work_center || '').toUpperCase();
+  const cat = (d?.defect?.category || d?.category || '').toLowerCase();
+  const mech = wc === 'MECH' || wc === 'ELME' || cat === 'mechanical';
+  const elec = wc === 'ELEC' || wc === 'ELME' || cat === 'electrical';
+  if (!mech && !elec) return true;
+  return filter === 'mechanical' ? mech : elec;
+};
+
 export const SEVERITY_TO_PRIORITY: Record<string, string> = {
   critical: 'urgent',
   high: 'high',
@@ -324,7 +342,7 @@ export const JobsPool: React.FC<JobsPoolProps> = ({
   const [priorityFilter, setPriorityFilter] = useState<string>('all');
   const [startFilter, setStartFilter] = useState<StartFilter>('all');
   const { isRTL } = useLanguage();
-  const [tradeFilter, setTradeFilter] = useState<'all' | 'mechanical' | 'electrical'>('all');
+  const [tradeFilter, setTradeFilter] = useState<TradeFilter>('all');
 
   // Droppable zone — accepts calendar jobs dragged back to remove them from the plan
   const { setNodeRef: setPoolDropRef, isOver: isPoolOver } = useDroppable({
@@ -507,22 +525,8 @@ export const JobsPool: React.FC<JobsPoolProps> = ({
       })),
     ].filter(filterJob);
 
-    // Trade filter for defects
-    if (tradeFilter !== 'all') {
-      defect = defect.filter((d: any) => {
-        // SAP defect orders use work_center (ELEC/MECH/ELME)
-        const wc = (d.work_center || '').toUpperCase();
-        // Regular defects use defect.category (mechanical/electrical)
-        const cat = (d.defect?.category || d.category || '').toLowerCase();
-        if (tradeFilter === 'mechanical') {
-          return wc === 'MECH' || wc === 'ELME' || cat === 'mechanical';
-        }
-        if (tradeFilter === 'electrical') {
-          return wc === 'ELEC' || wc === 'ELME' || cat === 'electrical';
-        }
-        return true;
-      });
-    }
+    // Trade filter for defects (no trade = shown under both buttons)
+    defect = defect.filter((d: any) => matchesTradeFilter(d, tradeFilter));
 
     // Sort defects by priority (urgent first), then overdue
     defect = defect.sort((a: any, b: any) => {

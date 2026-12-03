@@ -2119,6 +2119,8 @@
     "open_all": "Open all",
     "close_all": "Close all",
     "groups_open": "{{open}} of {{total}} groups open",
-    "group_summary": "{{men}} men · {{nights}} on nights"
+    "group_summary": "{{men}} men · {{nights}} on nights",
+    "nobody": "Nobody matches these filters.",
+    "nobody_on_berth": "Nobody is on a job at this berth yet. East / West shows only people already placed on a job there."
   }
 }

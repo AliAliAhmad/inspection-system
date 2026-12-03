@@ -2515,7 +2515,10 @@ export default function WorkPlanningPage() {
       if (teamPoolDisc === 'mechanical') return ['specMech', 'inspMech'].includes(col.key);
       return ['specElec', 'inspElec'].includes(col.key);
     });
-  const teamPoolFiltering = !!(teamPoolSearch || teamPoolDay);
+  // Any filter (trade, berth, name, day) opens every group still shown, so a match never hides
+  // inside a closed group (Ali, 2026-12-03: "mech elect ... all users disappear").
+  const teamPoolFiltering = !!(teamPoolSearch || teamPoolDay)
+    || teamPoolDisc !== 'all' || teamPoolBerth !== 'all';
   const openTeamGroupKeys = shownTeamGroups
     .filter(col => isGroupOpen(col.key, teamOpenGroups, shownTeamGroups[0]?.key, false))
     .map(col => col.key);
@@ -3856,7 +3859,7 @@ export default function WorkPlanningPage() {
 
                       {/* Non-engineer team groups */}
                       <div style={{ flex: 1, overflowY: 'auto' }}>
-                        {shownTeamGroups
+                        {(() => { const rows = shownTeamGroups
                           .map(col => {
                             const wanted = (u: any) => matchesName(u, teamPoolSearch) && (!teamPoolDay
                               || workingOn(teamPoolDay, userLeaveDatesMap.get(u.id), userOffDatesMap.get(u.id)));
@@ -3868,7 +3871,7 @@ export default function WorkPlanningPage() {
                             const fullLeaveUsers = teamPoolDay ? [] : col.users.filter((u: any) =>
                               leaveUserIds.has(u.id) && matchesName(u, teamPoolSearch));
                             // While filtering, a group with nobody in it is noise.
-                            if ((teamPoolSearch || teamPoolDay) && availableUsers.length === 0
+                            if (teamPoolFiltering && availableUsers.length === 0
                                 && fullLeaveUsers.length === 0) return null;
                             const groupOpen = isGroupOpen(col.key, teamOpenGroups, shownTeamGroups[0]?.key, teamPoolFiltering);
                             return (
@@ -3935,7 +3938,13 @@ export default function WorkPlanningPage() {
                                 )}
                               </div>
                             );
-                          })}
+                          })
+                          .filter(Boolean);
+                        return rows.length > 0 ? rows : (
+                          <Text type="secondary" style={{ display: 'block', fontSize: 11, padding: 8 }}>
+                            {t(teamPoolBerth !== 'all' ? 'team_pool_filter.nobody_on_berth' : 'team_pool_filter.nobody')}
+                          </Text>
+                        ); })()}
                       </div>
                     </div>
                   ),

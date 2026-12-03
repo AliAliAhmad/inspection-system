@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { SEVERITY_TO_PRIORITY, isHandTypedOrder, matchesStartFilter } from './JobsPool';
+import { SEVERITY_TO_PRIORITY, isHandTypedOrder, matchesStartFilter, matchesTradeFilter } from './JobsPool';
 
 /**
  * Ali, 2026-09-09: the job-pool filters "feel unreliable, specially when I open
@@ -70,5 +70,20 @@ describe('the Started (SAP REL) filter', () => {
     expect(matchesStartFilter(started, 'not_started')).toBe(false);
     expect(matchesStartFilter(fresh, 'not_started')).toBe(true);
     expect(matchesStartFilter(appDefect, 'not_started')).toBe(true);
+  });
+});
+
+describe('defects tab trade buttons (2026-12-03)', () => {
+  it('a defect with no trade shows under Mech AND Elec, not only All', () => {
+    const none = { work_center: '', defect: { category: null } };
+    expect(matchesTradeFilter(none, 'mechanical')).toBe(true);
+    expect(matchesTradeFilter(none, 'electrical')).toBe(true);
+  });
+  it('a known trade still shows only under its own button; ELME under both', () => {
+    expect(matchesTradeFilter({ work_center: 'MECH' }, 'electrical')).toBe(false);
+    expect(matchesTradeFilter({ defect: { category: 'electrical' } }, 'mechanical')).toBe(false);
+    expect(matchesTradeFilter({ defect: { category: 'electrical' } }, 'electrical')).toBe(true);
+    expect(matchesTradeFilter({ work_center: 'ELME' }, 'mechanical')).toBe(true);
+    expect(matchesTradeFilter({ work_center: 'ELME' }, 'electrical')).toBe(true);
   });
 });
