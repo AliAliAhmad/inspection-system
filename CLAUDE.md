@@ -1079,6 +1079,15 @@
 - **Deploy needs:** push; Render restart adds the column. Check the log for `Added users.home_berth`.
   Until berths are filled in, East and West both show everyone.
 
+### Auto plan keeps men on their home berth — 2026-12-03, NOT PUSHED
+- Ali: "nothing assign normal, only the auto plan or the generate, will go through the home berth;
+  manual i can assign any one to any berth". Drag-and-drop is UNCHANGED.
+- `app/utils/home_berth.py` `home_berth_allows()`: man at both / not set -> anywhere; job at both /
+  no berth -> anyone; else must match. Used in `_assign_from_rule` (generator AND place_one) and
+  `_score_workers_for_job`. A rule naming a West lead for an East team now SKIPS him (successor /
+  pool / unassigned) — check the Worker Assignment Rules once berths are set.
+- 3 tests `tests/test_auto_plan_home_berth.py` (2 fail with the rule off, verified). 1601 backend.
+
 ### Still open
 - **SAP sync is at 97% of server memory (2026-11-27).** Render Starter = 512 MB (limit 537 MB).
   The 14:06 UTC in-process sync peaked at 519 MB. `flask rebuild-pool` in the shell starts a SECOND

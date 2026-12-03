@@ -21,6 +21,7 @@ from typing import Any, Dict, List, Optional, Tuple
 from sqlalchemy import and_, func, or_
 from sqlalchemy.orm import joinedload
 
+from app.utils.home_berth import home_berth_allows
 from app.extensions import db
 from app.models.defect import Defect
 from app.models.equipment import Equipment
@@ -2316,6 +2317,9 @@ def _assign_from_rule(
         if u.is_on_leave:
             skipped_reasons.append(f"uid={user_id} ({u.full_name}): globally on leave")
             return False
+        if not home_berth_allows(u, job.berth):
+            skipped_reasons.append(f"uid={user_id} ({u.full_name}): home berth {u.home_berth}")
+            return False
         return True
 
     # Pick MECH lead
@@ -2469,6 +2473,9 @@ def _score_workers_for_job(
     max_daily = max(day_loads_for_today.values()) if day_loads_for_today else 0
 
     for worker in workers:
+        # The automatic plan keeps a man on his own home berth (Ali, 2026-12-03).
+        if not home_berth_allows(worker, job.berth):
+            continue
         score = 0.0
 
         # 1. Last performer bonus (+30)
