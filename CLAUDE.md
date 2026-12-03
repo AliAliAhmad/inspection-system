@@ -1118,6 +1118,9 @@
 - 5 tests `tests/test_generation_stamp_reason_lock.py`, 3 web. 1620 backend, 127 web.
 - **Deploy:** push; Render restart adds the columns — check the log for `Added work_plan_jobs.locked`.
 
+### Knot 4 move 3: Crew → `work_plans_crew.py` — 2026-12-04
+- Move only: 6 routes, same URLs/names, route photo identical. Next: Crew A/B/C.
+
 ### Still open
 - **SAP sync is at 97% of server memory (2026-11-27).** Render Starter = 512 MB (limit 537 MB).
   The 14:06 UTC in-process sync peaked at 519 MB. `flask rebuild-pool` in the shell starts a SECOND
