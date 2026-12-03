@@ -140,7 +140,8 @@ class TestMyPlanUsesBaghdadNotUTC:
     def test_the_endpoint_asks_for_the_yard_date(
         self, client, engineer, specialist, mech_inspector, db_session, monkeypatch
     ):
-        import app.api.work_plans as work_plans
+        # /my-plan moved to its own file (knot 4, 2026-12-04): patch it where it lives.
+        import app.api.work_plans_my_plan as work_plans
 
         job = _bilingual_defect_job(db_session, engineer, mech_inspector, specialist)
         plan_start = job.day.date

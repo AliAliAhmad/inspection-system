@@ -1191,6 +1191,10 @@
   Web only. **Held for Ali:** Tasks B (timer stops at shift end — needs the real shift end times) and
   Tasks A (why it stopped — needs a new DB field + phone OTA).
 
+### Knot 4 move 8: My plan → `work_plans_my_plan.py` — 2026-12-04
+- Move only: `/my-plan`, route photo identical. A freeze-the-date test must now patch
+  `app.api.work_plans_my_plan.get_planning_today`.
+
 ### Still open
 - **SAP sync is at 97% of server memory (2026-11-27).** Render Starter = 512 MB (limit 537 MB).
   The 14:06 UTC in-process sync peaked at 519 MB. `flask rebuild-pool` in the shell starts a SECOND
