@@ -1232,6 +1232,19 @@
 ### Knot 4 move 11: Admin tools → `work_plans_admin_tools.py` — 2026-12-04
 - Move only: 3 routes, route photo identical.
 
+### Admin A/B — 2026-12-04 (overnight run)
+- **A safer Clear week**: `clear-jobs/<week>?preview=1` answers what WOULD happen (deletes nothing); the
+  confirm shows "Will clear N jobs … Kept: X with work recorded, Y locked". **🔒 locked jobs are never
+  cleared now** (the lock's promise). Context: Ali pressed Clear 3x on 2026-12-03 22:03-22:05 UTC.
+- **B 🩺 Check week**: `GET /<plan>/health` (in `work_plans_admin_tools.py`) — orders on 2+ jobs, unstarted
+  jobs on days already over, jobs with nobody on them; each row opens the job.
+- **Bug fixed on the way:** "cleanup duplicates" deleted PART 2 OF EVERY SPLIT PM (a split shares one
+  order number on purpose). Split parts are never duplicates now — in the cleanup and the check.
+- **Noticed, not fixed:** `clear_all_jobs` deletes children by hand (tracking, assignments, materials,
+  ratings) instead of `purge_job_rows`; a job with operation names or a crew-change request could hit a
+  foreign-key error on Postgres. Not seen in production yet.
+- 4 tests `tests/test_clear_week_preview_and_lock.py`.
+
 ### Still open
 - **SAP sync is at 97% of server memory (2026-11-27).** Render Starter = 512 MB (limit 537 MB).
   The 14:06 UTC in-process sync peaked at 519 MB. `flask rebuild-pool` in the shell starts a SECOND

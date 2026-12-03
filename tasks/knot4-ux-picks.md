@@ -59,7 +59,7 @@ Guiding rule (Ali, 2026-12-04): every idea must make planning EASY, EFFECTIVE an
 - A. Same-machine warning when a job lands on a machine with an inspection that day
 - C. "N new defects from yesterday's inspections" -> opens them in the pool
 
-## 13. Admin tools -> work_plans_admin_tools.py (3 routes) — picked A, B
+## 13. Admin tools -> work_plans_admin_tools.py (3 routes) — ✅ MOVED + A, B BUILT 2026-12-04
 - A. Safer "Clear week": preview what goes; started jobs kept unless ticked
 - B. "Check this week": duplicates, unstarted past-day jobs, crewless jobs, each with Fix
 

@@ -106,6 +106,7 @@ import {
 } from '../../components/work-planning';
 import InspectionSummaryBar, { InspectionCountBadge, useInspectedMachines } from '../../components/work-planning/InspectionSummaryBar';
 import InspectionDefectsButton from '../../components/work-planning/InspectionDefectsButton';
+import WeekHealthButton from '../../components/work-planning/WeekHealthButton';
 import JobWhyHere from '../../components/work-planning/JobWhyHere';
 import CrewRequestBanner from '../../components/work-planning/CrewRequestBanner';
 import { originalDays } from '../../utils/move-undo';
@@ -730,6 +731,8 @@ export default function WorkPlanningPage() {
   const [bundleTicked, setBundleTicked] = useState<number[]>([]);
   const [activeItem, setActiveItem] = useState<{ type: string; data: any } | null>(null);
   const [selectedJobIds, setSelectedJobIds] = useState<Set<number>>(new Set());
+  const [clearPreview, setClearPreview] = useState<{ would_delete: number; kept_worked: number;
+    kept_locked: number; sap_orders_back_to_pool: number } | null>(null);
   const [bulkMoveModalOpen, setBulkMoveModalOpen] = useState(false);
   const [copyWeekModalOpen, setCopyWeekModalOpen] = useState(false);
   const [aiDrawerOpen, setAiDrawerOpen] = useState(false);
@@ -2791,11 +2794,31 @@ export default function WorkPlanningPage() {
             )}
 
             {/* Clear All Jobs (admin + engineer) */}
-            {currentPlan && isDraft && (
+            {currentPlan && isDraft && (<>
+              <WeekHealthButton planId={currentPlan.id} onOpenJob={(jobId) => {
+                const job = (currentPlan?.days || []).flatMap((d: any) =>
+                  [...(d.jobs_east || []), ...(d.jobs_west || []), ...(d.jobs_both || [])])
+                  .find((j: any) => j.id === jobId);
+                if (job) handleJobClick(job);
+              }} />
               <Popconfirm
                 title="Clear ALL jobs from this plan?"
+                onOpenChange={async (opening) => {
+                  // Admin A (2026-12-04): real numbers BEFORE anything is deleted.
+                  if (!opening) { setClearPreview(null); return; }
+                  try {
+                    setClearPreview((await workPlansApi.previewClearAllJobs(currentPlan.week_start)).data);
+                  } catch { setClearPreview(null); }
+                }}
                 description={
                   <div style={{ maxWidth: 280 }}>
+                    {clearPreview ? (
+                      <p style={{ margin: 0, marginBottom: 4 }}>
+                        {t('week_health.clear_preview', {
+                          del: clearPreview.would_delete, worked: clearPreview.kept_worked,
+                          locked: clearPreview.kept_locked, back: clearPreview.sap_orders_back_to_pool })}
+                      </p>
+                    ) : null}
                     <p style={{ margin: 0, marginBottom: 4 }}>
                       This will <strong>delete every job</strong> from the current week.
                     </p>
@@ -2841,6 +2864,7 @@ export default function WorkPlanningPage() {
                   Clear All
                 </Button>
               </Popconfirm>
+              </>
             )}
 
             {/* Auto-Schedule */}

@@ -2240,5 +2240,15 @@
       "new_defects_title": "{{count}} defects found by inspections since yesterday",
       "new_defects_help": "They are in the pool's Defect tab — plan them from there.",
       "same_machine": "{{machine}} also has an inspection on {{day}} — do both in one visit?"
+  },
+  "week_health": {
+      "button": "Check week",
+      "title": "Check this week",
+      "all_good": "Nothing to look at — no duplicates, nothing left behind, everyone staffed.",
+      "duplicates": "{{count}} SAP orders on more than one job",
+      "past_unstarted": "{{count}} jobs on days already over, never started",
+      "crewless": "{{count}} jobs with nobody on them",
+      "open": "Open",
+      "clear_preview": "Will clear {{del}} jobs ({{back}} SAP orders back to the pool). Kept: {{worked}} with work recorded, {{locked}} locked."
   }
 }

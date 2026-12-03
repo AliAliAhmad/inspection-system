@@ -88,7 +88,9 @@ def cleanup_duplicate_jobs(week_start_str):
 
         for day in plan.days:
             for job in day.jobs:
-                if job.sap_order_number:
+                # A split PM (part 1/2 + 2/2) shares ONE order number on purpose —
+                # never a duplicate (2026-12-04: this deleted part 2 of every split).
+                if job.sap_order_number and not job.is_split:
                     if job.sap_order_number in seen_orders:
                         jobs_to_delete.append(job.id)
                     else:
@@ -145,7 +147,8 @@ def clear_all_jobs(week_start_str):
         kept = []
         for day in plan.days:
             for job in day.jobs:
-                state = job_work_state(job)
+                # 🔒 A locked job is never cleared (Ali, 2026-12-04 — the lock's promise).
+                state = 'locked' if getattr(job, 'locked', False) else job_work_state(job)
                 if state is not None:
                     kept.append({'job_id': job.id, 'state': state,
                                  'sap_order_number': job.sap_order_number})
@@ -153,6 +156,17 @@ def clear_all_jobs(week_start_str):
                 if job.sap_order_number:
                     scheduled_sap_numbers.add(job.sap_order_number)
                 job_ids.append(job.id)
+
+        # Admin A (2026-12-04): ?preview=1 answers what WOULD happen, deleting nothing,
+        # so the confirm can show real numbers before anything is gone.
+        from flask import request
+        if request.args.get('preview'):
+            return jsonify({
+                'status': 'preview', 'would_delete': len(job_ids),
+                'sap_orders_back_to_pool': len(scheduled_sap_numbers),
+                'kept_worked': sum(1 for k in kept if k['state'] != 'locked'),
+                'kept_locked': sum(1 for k in kept if k['state'] == 'locked'),
+            }), 200
 
         if not job_ids:
             return jsonify({
@@ -225,3 +239,38 @@ def clear_all_jobs(week_start_str):
             'status': 'error',
             'message': str(e)
         }), 500
+
+
+
+# ==================== CHECK THIS WEEK (Ali, 2026-12-04 — Admin B) ====================
+
+def week_health(plan, today):
+    """Three lists of things to look at, read-only:
+    duplicates (one order on 2+ jobs, split parts excepted), unstarted jobs on
+    days already over, and jobs with nobody on them (inspections excepted)."""
+    by_order, past, crewless = {}, [], []
+    for day in sorted(plan.days, key=lambda d: d.date):
+        for job in day.jobs:
+            row = {'job_id': job.id, 'date': day.date.isoformat(),
+                   'equipment_name': job.equipment.name if job.equipment else None,
+                   'description': (job.description or '')[:100]}
+            if job.sap_order_number and not job.is_split:
+                by_order.setdefault(job.sap_order_number, []).append(row)
+            if day.date < today and job_work_state(job) is None:
+                past.append(row)
+            if job.job_type != 'inspection' and not job.assignments:
+                crewless.append(row)
+    dups = [{'order_number': n, 'jobs': rows} for n, rows in by_order.items() if len(rows) > 1]
+    return {'duplicates': dups, 'past_unstarted': past, 'crewless': crewless}
+
+
+@bp.route('/<int:plan_id>/health', methods=['GET'])
+@jwt_required()
+def check_week(plan_id):
+    engineer_or_admin_required()
+    from app.exceptions.api_exceptions import NotFoundError
+    from app.utils.decorators import planning_today
+    plan = db.session.get(WorkPlan, plan_id)
+    if not plan:
+        raise NotFoundError("Work plan not found")
+    return jsonify({'status': 'success', 'data': week_health(plan, planning_today())}), 200

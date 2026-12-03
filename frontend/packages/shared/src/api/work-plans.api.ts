@@ -810,6 +810,20 @@ export const workPlansApi = {
     return getApiClient().get(`/api/work-plans/${planId}/generate/preview`);
   },
 
+  /** Admin A (2026-12-04): what Clear WOULD do — deletes nothing. */
+  previewClearAllJobs(weekStart: string) {
+    return getApiClient().post<{ status: string; would_delete: number; sap_orders_back_to_pool: number;
+      kept_worked: number; kept_locked: number }>(`/api/work-plans/clear-jobs/${weekStart}?preview=1`);
+  },
+
+  /** Admin B (2026-12-04): duplicates, unstarted past-day jobs, crewless jobs. */
+  getWeekHealth(planId: number) {
+    type Row = { job_id: number; date: string; equipment_name: string | null; description: string };
+    return getApiClient().get<{ status: string; data: {
+      duplicates: { order_number: string; jobs: Row[] }[]; past_unstarted: Row[]; crewless: Row[];
+    } }>(`/api/work-plans/${planId}/health`);
+  },
+
   clearAllJobs(weekStart: string) {
     // weekStart format: 'YYYY-MM-DD'
     return getApiClient().post<{ status: string; deleted: number; sap_orders_reset: number }>(
