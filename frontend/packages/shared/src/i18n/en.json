@@ -2130,6 +2130,7 @@
     "nobody_on_berth": "Nobody has this home berth. Set each man's home berth on the Users page."
   },
   "generation_gaps": {
+      "rejected": "{{count}} generated jobs removed (locked and hand-placed jobs kept)",
       "title": "What Generate could not do",
       "see_list": "see list",
       "headline_crewless": "{{count}} jobs with no crew",
@@ -2146,5 +2147,31 @@
       "berth_east": "East",
       "berth_west": "West",
       "berth_both": "Both"
+  },
+  "why_here": {
+      "title": "Why here? (placed by Generate)",
+      "title_hand": "Placed by hand",
+      "hand_placed": "A person put this job here. Generate leaves hand-placed jobs alone.",
+      "no_reason": "Placed by Generate before reasons were recorded.",
+      "overdue_hours": "{{n}} h overdue",
+      "overdue_days": "{{n}} days overdue",
+      "overdue_hours_planner": "{{n}} h overdue (planner's list)",
+      "overdue_days_planner": "{{n}} days overdue (planner's list)",
+      "included_in": "Included in the {{pkg}}HR service on this machine",
+      "priority": "Priority {{priority}} (score {{score}})",
+      "crew_rule": "Crew: {{berth}} {{team}} team {{n}} — {{men}}",
+      "crew_bundle": "Crew: same as the rest of this machine's visit — {{men}}",
+      "crew_score": "Crew: best fit by score — {{men}}",
+      "crew_none": "Crew: nobody could be found",
+      "lead": "Lead: {{lead}}",
+      "lock": "Lock",
+      "lock_help": "Locked: Generate, Re-generate and Reject will not move, re-crew or remove this job.",
+      "locked_done": "Job locked",
+      "unlocked_done": "Job unlocked",
+      "lock_failed": "Could not change the lock",
+      "lock_day": "Lock day",
+      "unlock_day": "Unlock day",
+      "day_locked_done": "Day locked ({{count}} jobs)",
+      "day_unlocked_done": "Day unlocked ({{count}} jobs)"
   }
 }

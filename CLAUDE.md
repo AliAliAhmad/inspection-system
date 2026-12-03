@@ -1102,6 +1102,22 @@
   `generate_plan` summary adds `crewless_jobs` + `unscheduled_items`. Nothing placed differently.
 - 4 tests `tests/test_generate_reports_what_it_could_not_do.py`, 2 web. 1615 backend, 124 web.
 
+### Generation B + C + the Reject fix — 2026-12-04, NOT PUSHED
+- **Bug fixed:** the generator knew its own jobs by `ai_confidence`, a column never created — so
+  **Reject removed 0 jobs** while saying it removed them, and every Re-generate piled up. Ali OK'd
+  three new columns on `work_plan_jobs` (migration `x4y5z6a7b8c9` + start.sh, only if missing):
+  `ai_confidence` (Generate's stamp), `plan_reason` (JSON codes), `locked` (bool).
+- **B "Why here?"**: Job Details card `JobWhyHere.tsx` — overdue (and whether the planner's list
+  set it), priority/score, the crew source (rule berth/team/number, same-visit crew, by score, or
+  nobody) with the men and lead. Worded in EN/AR by `utils/plan-reason.ts`.
+- **C 🔒 Lock**: switch in Job Details, 🔓/🔒 per day in the day header (drafts), 🔒 on the card.
+  `POST /<plan>/jobs/<job>/lock` + `/<plan>/days/<day>/lock` in `work_plans_generation.py`
+  (planners only). `_clear_generated_jobs` skips locked jobs — clear_existing included.
+- **Behaviour change Ali accepted:** Re-generate now REPLACES its own earlier jobs, edited or not —
+  lock what you edited. Jobs made before this deploy carry no stamp and are never removed.
+- 5 tests `tests/test_generation_stamp_reason_lock.py`, 3 web. 1620 backend, 127 web.
+- **Deploy:** push; Render restart adds the columns — check the log for `Added work_plan_jobs.locked`.
+
 ### Still open
 - **SAP sync is at 97% of server memory (2026-11-27).** Render Starter = 512 MB (limit 537 MB).
   The 14:06 UTC in-process sync peaked at 519 MB. `flask rebuild-pool` in the shell starts a SECOND

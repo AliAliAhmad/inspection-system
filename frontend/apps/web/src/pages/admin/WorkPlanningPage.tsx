@@ -105,6 +105,7 @@ import {
   PdfFilterModal,
 } from '../../components/work-planning';
 import InspectionSummaryBar, { InspectionCountBadge } from '../../components/work-planning/InspectionSummaryBar';
+import JobWhyHere from '../../components/work-planning/JobWhyHere';
 import VoiceTextArea from '../../components/VoiceTextArea';
 import { InputNumber } from 'antd';
 import { getOverdueInfo, isJobOverdue, computeOverdueMax, getOverdueHeat } from '../../utils/overdue';
@@ -3547,6 +3548,31 @@ export default function WorkPlanningPage() {
                                               </Button>
                                             </Tooltip>
                                           )}
+                                          {isDraft && currentPlan && (() => {
+                                            // 🔒 Lock / unlock the whole day against Generate (2026-12-04).
+                                            const dayJobs = [...(day.jobs_east || []), ...(day.jobs_west || []), ...(day.jobs_both || [])];
+                                            if (dayJobs.length === 0) return null;
+                                            const allLocked = dayJobs.every((j: any) => j.locked);
+                                            return (
+                                              <Tooltip title={t(allLocked ? 'why_here.unlock_day' : 'why_here.lock_day')}>
+                                                <Button type="link" size="small"
+                                                  aria-label={t(allLocked ? 'why_here.unlock_day' : 'why_here.lock_day')}
+                                                  style={{ padding: 0, height: 16, fontSize: 10, opacity: allLocked ? 1 : 0.55 }}
+                                                  onClick={async (e) => {
+                                                    e.stopPropagation();
+                                                    try {
+                                                      await workPlansApi.lockDay(currentPlan.id, day.id, !allLocked);
+                                                      message.success(t(allLocked ? 'why_here.day_unlocked_done' : 'why_here.day_locked_done', { count: dayJobs.length }));
+                                                      refetch();
+                                                    } catch (err: any) {
+                                                      message.error(err?.response?.data?.message || t('why_here.lock_failed'));
+                                                    }
+                                                  }}>
+                                                  {allLocked ? '🔒' : '🔓'}
+                                                </Button>
+                                              </Tooltip>
+                                            );
+                                          })()}
                                         </div>
                                       </div>
                                       {/* Stats shown without judgment colors */}
@@ -4479,6 +4505,10 @@ export default function WorkPlanningPage() {
                 </Text>
               </Card>
             )}
+
+            {/* Why here? + 🔒 lock (Ali, 2026-12-04 — Generation B + C). */}
+            <JobWhyHere job={selectedJob} planId={currentPlan?.id}
+              onLockedChange={(locked) => { setSelectedJob({ ...selectedJob, locked }); refetch(); }} />
 
             {/* Supervisor & Difficulty — MOVED UP beside the team, 2026-09-24.
                 It was the LAST thing in this window, under the whole operations

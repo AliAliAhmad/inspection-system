@@ -12,7 +12,7 @@ from datetime import datetime
 from flask import request, jsonify
 from flask_jwt_extended import jwt_required
 from app.extensions import db
-from app.models import (WorkPlan, WorkPlanJob, WorkPlanMaterial, SAPWorkOrder,
+from app.models import (WorkPlan, WorkPlanDay, WorkPlanJob, WorkPlanMaterial, SAPWorkOrder,
                         PMTemplate, SchedulingConflict, Equipment)
 from app.exceptions.api_exceptions import ValidationError, NotFoundError, ForbiddenError
 from app.utils.decorators import get_current_user, planning_today as get_planning_today
@@ -479,3 +479,44 @@ def validate_plan(plan_id):
             'warnings': len(warnings)
         }
     }), 200
+
+
+# ==================== 🔒 LOCK (Ali, 2026-12-04 — Generation C) ====================
+# A locked job is never moved, re-crewed or removed by Generate, Re-generate or
+# Reject (`_clear_generated_jobs` skips it). Hand edits stay free: the lock only
+# fences off the automatic plan.
+
+def _set_locked(jobs, locked):
+    for job in jobs:
+        job.locked = locked
+    db.session.commit()
+    return len(jobs)
+
+
+@bp.route('/<int:plan_id>/jobs/<int:job_id>/lock', methods=['POST'])
+@jwt_required()
+def lock_job(plan_id, job_id):
+    engineer_or_admin_required()
+    data = request.get_json(silent=True) or {}
+    if not isinstance(data.get('locked'), bool):
+        raise ValidationError("locked must be true or false")
+    job = db.session.get(WorkPlanJob, job_id)
+    if not job or job.day.work_plan_id != plan_id:
+        raise NotFoundError("Job not found in this plan")
+    _set_locked([job], data['locked'])
+    return jsonify({'status': 'success', 'job_id': job.id, 'locked': job.locked}), 200
+
+
+@bp.route('/<int:plan_id>/days/<int:day_id>/lock', methods=['POST'])
+@jwt_required()
+def lock_day(plan_id, day_id):
+    engineer_or_admin_required()
+    data = request.get_json(silent=True) or {}
+    if not isinstance(data.get('locked'), bool):
+        raise ValidationError("locked must be true or false")
+    day = db.session.get(WorkPlanDay, day_id)
+    if not day or day.work_plan_id != plan_id:
+        raise NotFoundError("Day not found in this plan")
+    count = _set_locked(list(day.jobs), data['locked'])
+    return jsonify({'status': 'success', 'day_id': day.id, 'locked': data['locked'],
+                    'jobs': count}), 200

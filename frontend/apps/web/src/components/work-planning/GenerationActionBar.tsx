@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Button, Space, Typography, Popconfirm, message } from 'antd';
 import GenerationGapsModal from './GenerationGapsModal';
+import { useTranslation } from 'react-i18next';
 import {
   CheckOutlined,
   ReloadOutlined,
@@ -32,6 +33,7 @@ export const GenerationActionBar: React.FC<GenerationActionBarProps> = ({
   onRegenerate,
   onOpenJob,
 }) => {
+  const { t } = useTranslation();
   const [rejecting, setRejecting] = useState(false);
   const [gapsOpen, setGapsOpen] = useState(false);
   const [dismissed, setDismissed] = useState(false);
@@ -41,8 +43,9 @@ export const GenerationActionBar: React.FC<GenerationActionBarProps> = ({
   const handleReject = async () => {
     setRejecting(true);
     try {
-      await workPlansApi.rejectGeneration(planId);
-      message.success('AI-generated jobs removed');
+      const res: any = await workPlansApi.rejectGeneration(planId);
+      // Now true: Generate stamps its jobs, so Reject really removes them (2026-12-04).
+      message.success(t('generation_gaps.rejected', { count: res?.data?.removed ?? 0 }));
       onReject();
     } catch (err: any) {
       const errorMsg = err?.response?.data?.message || err?.message || 'Reject failed';

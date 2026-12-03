@@ -26,8 +26,8 @@ Guiding rule (Ali, 2026-12-04): every idea must make planning EASY, EFFECTIVE an
 
 ## 5. Generation -> work_plans_generation.py (9 routes) — picked A, B, C (build A -> B -> C)
 - ✅ BUILT 2026-12-04 — A. After Generate: list what it could NOT do (no crew / left in pool) with the reason + Fix button (server already counts jobs_without_worker; web never shows it)
-- B. "Why here?" on each generated job (overdue reason, rule/team, lead)
-- C. Lock a job or a day so Generate/Regenerate never moves, re-crews or deletes it — needs a DB field: show Ali first
+- ✅ BUILT 2026-12-04 — B. "Why here?" on each generated job (overdue reason, rule/team, lead)
+- ✅ BUILT 2026-12-04 (+ Reject fix) — C. Lock a job or a day so Generate/Regenerate never moves, re-crews or deletes it — needs a DB field: show Ali first
 
 ## 6. SAP import / pool -> work_plans_sap_import.py (5 routes) — picked A, B, C (build A -> B -> C)
 - A. 📦 "Parts not here" (PR/PO) on pool cards from parts_status.json; grey "parts: unknown", never a silent block. FIRST read last night's parts numbers; if unknown is too common, tell Ali before building
@@ -65,3 +65,10 @@ Guiding rule (Ali, 2026-12-04): every idea must make planning EASY, EFFECTIVE an
 
 ## Build order (approved plan): Generation, Crew, Jobs, Bulk, Pool, Tasks, My plan, Settings, Inspections, Admin, AI, then Checklist/Templates after the count.
 Full plan: ~/.claude/plans/zippy-mixing-sutherland-of-fe2e6497-9d1f-4a31-93f0-b8e2bb0d8a83.md
+
+## Overnight run (Ali, 2026-12-04 ~01:30): "commit and push, continue all the other one by one also do the commit and push after each one without asking i will be sleeping"
+- Commit + push after EACH step (move, then build) without asking. Verify /health after each push.
+- HOLD for Ali (do not build/ship while he sleeps): new DB tables/columns beyond those he approved
+  (Settings A day-budget table), and the mobile OTA (`eas update`) — build phone code, do not publish.
+- Skip items that need his answer: Checklist/Templates (TablePlus count), Settings C (which certificates),
+  Pool A only if last night's parts numbers can't be read.

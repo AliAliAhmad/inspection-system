@@ -93,6 +93,19 @@ with app.app_context():
             db.session.rollback()
             print(f'roster_entries.{col_name} already exists')
 
+    # Generate's own stamp, its reason, and the lock (2026-12-04). NO DOUBLE QUOTES.
+    for col_name, col_type in (('ai_confidence', 'DOUBLE PRECISION'),
+                               ('plan_reason', 'TEXT'),
+                               ('locked', 'BOOLEAN NOT NULL DEFAULT FALSE')):
+        try:
+            db.session.execute(text(
+                f'ALTER TABLE work_plan_jobs ADD COLUMN {col_name} {col_type}'))
+            db.session.commit()
+            print(f'Added work_plan_jobs.{col_name}')
+        except Exception:
+            db.session.rollback()
+            print(f'work_plan_jobs.{col_name} already exists')
+
     # Home berth per man (2026-12-03) -- east / west / both / empty. NO DOUBLE QUOTES.
     try:
         db.session.execute(text('ALTER TABLE users ADD COLUMN home_berth VARCHAR(10)'))

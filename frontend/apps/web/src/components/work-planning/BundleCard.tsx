@@ -532,6 +532,11 @@ const BundleCardInner: React.FC<BundleCardProps> = ({
           >
             <PrmOverdueTag equipmentName={equipmentName} />
             <EqtAvailabilityTag equipmentName={equipmentName} />
+            {jobs.some((j) => j.locked) && (
+              // 🔒 Generate / Re-generate / Reject leave it alone (2026-12-04).
+              <Tag style={{ fontSize: 9, lineHeight: '14px', padding: '0 4px', margin: 0 }}
+                title="Locked">🔒</Tag>
+            )}
             {pmCount > 0 && (
               <Tag
                 color="cyan"

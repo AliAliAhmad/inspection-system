@@ -756,6 +756,16 @@ export const workPlansApi = {
     );
   },
 
+  /** 🔒 Lock / unlock one job against Generate, Re-generate and Reject. */
+  lockJob(planId: number, jobId: number, locked: boolean) {
+    return getApiClient().post(`/api/work-plans/${planId}/jobs/${jobId}/lock`, { locked });
+  },
+
+  /** 🔒 Lock / unlock every job on one day. */
+  lockDay(planId: number, dayId: number, locked: boolean) {
+    return getApiClient().post(`/api/work-plans/${planId}/days/${dayId}/lock`, { locked });
+  },
+
   rejectGeneration(planId: number) {
     return getApiClient().post(`/api/work-plans/${planId}/generate/reject`);
   },

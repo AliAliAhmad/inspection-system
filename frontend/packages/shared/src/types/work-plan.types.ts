@@ -167,6 +167,12 @@ export interface WorkPlanJob {
   sap_order_number: string | null;
   /** Typed in by a planner (incl. `MAN-` placeholders). Decided by the server. */
   is_manual?: boolean;
+  /** Placed by Generate (2026-12-04). */
+  is_generated?: boolean;
+  /** Why Generate put it here — JSON codes, worded on screen (EN/AR). */
+  plan_reason?: string | null;
+  /** 🔒 Generate / Re-generate / Reject never touch it. */
+  locked?: boolean;
   description: string | null;
   cycle_id: number | null;
   cycle: MaintenanceCycle | null;

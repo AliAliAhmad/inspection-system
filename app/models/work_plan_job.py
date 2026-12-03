@@ -105,6 +105,16 @@ class WorkPlanJob(db.Model):
     # Notes
     notes = db.Column(db.Text)
 
+    # Made by Generate (Ali, 2026-12-04). ai_confidence was always read by the
+    # generator's Reject / Re-generate but never created, so Reject removed
+    # nothing. Set = a Generate job; NULL = placed by hand (or before this day).
+    ai_confidence = db.Column(db.Float, nullable=True)
+    # Why Generate put it here, as JSON codes (the screen words them, EN/AR):
+    # urgency (score, priority, overdue, planner's list) + crew (rule/team/lead).
+    plan_reason = db.Column(db.Text, nullable=True)
+    # 🔒 Generate, Re-generate and Reject never move, re-crew or delete it.
+    locked = db.Column(db.Boolean, nullable=False, default=False, server_default='false')
+
     # Work center: ELEC (electrical), MECH (mechanical), ELME (both)
     # Used by the bundle card view to split jobs into mech/elec sub-teams
     work_center = db.Column(db.String(10))
@@ -203,6 +213,9 @@ class WorkPlanJob(db.Model):
                 'work_plan_day_id': self.work_plan_day_id,
                 'job_type': self.job_type,
                 'berth': self.berth,
+                'is_generated': self.ai_confidence is not None,
+                'plan_reason': self.plan_reason,
+                'locked': bool(self.locked),
                 'equipment_id': self.equipment_id,
                 'equipment_name': _eq_name,
                 'equipment_serial': _eq_serial,
@@ -251,6 +264,9 @@ class WorkPlanJob(db.Model):
             'work_plan_day_id': self.work_plan_day_id,
             'job_type': self.job_type,
             'berth': self.berth,
+            'is_generated': self.ai_confidence is not None,
+            'plan_reason': self.plan_reason,
+            'locked': bool(self.locked),
             'equipment_id': self.equipment_id,
             'equipment': self.equipment.to_dict() if self.equipment else None,
             'defect_id': self.defect_id,

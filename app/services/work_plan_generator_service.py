@@ -12,6 +12,7 @@ Usage:
     WorkPlanGeneratorService.reject_generation(plan_id)
 """
 
+import json
 import logging
 from collections import defaultdict
 from datetime import date, datetime, timedelta
@@ -515,6 +516,9 @@ def _clear_generated_jobs(plan: WorkPlan, clear_all: bool = False) -> int:
 
     for day in plan.days:
         for job in day.jobs:
+            # 🔒 A locked job is never removed by Generate, Re-generate or Reject.
+            if getattr(job, 'locked', False):
+                continue
             should_remove = clear_all
             if not should_remove:
                 if has_ai_col:
@@ -628,8 +632,10 @@ def _step_populate(plan: WorkPlan) -> List[Dict[str, Any]]:
         )
         # The planner's mail may say this hourly PM is later than we think
         # (TT058: app 56h, planner 91h). The more late one wins — choice A.
+        from_planner = False
         if (_is_performance_pm(sap.job_type, sap.maintenance_base)
                 and ov_unit == 'hours' and sap.order_number in planner_late):
+            from_planner = planner_late[sap.order_number] > (ov_value or 0)
             ov_value = max(ov_value or 0, planner_late[sap.order_number])
         candidates.append({
             'source': 'sap',
@@ -643,6 +649,7 @@ def _step_populate(plan: WorkPlan) -> List[Dict[str, Any]]:
             'priority': sap.priority or 'normal',
             'overdue_value': ov_value,
             'overdue_unit': ov_unit,
+            'overdue_from_planner': from_planner,
             'maintenance_base': sap.maintenance_base,
             'planned_date': sap.planned_date,
             'sap_order_id': sap.id,
@@ -1960,7 +1967,7 @@ def _create_jobs_for_bundle(
     ).scalar() or 0
 
     has_ai_col = _has_column(WorkPlanJob, 'ai_confidence')
-    has_reason_col = _has_column(WorkPlanJob, 'ai_placement_reason')
+    has_reason_col = _has_column(WorkPlanJob, 'plan_reason')
     created: List[WorkPlanJob] = []
 
     for member in bundle['members']:
@@ -2031,10 +2038,16 @@ def _create_jobs_for_bundle(
         if has_ai_col:
             job.ai_confidence = round(score / 100.0, 2)
         if has_reason_col:
-            job.ai_placement_reason = (
-                f"Auto-generated ({member['source']}). "
-                f"Score: {score}. Recipe: day assignment."
-            )
+            # Why it is here, as codes the screen words in EN/AR (Ali, 2026-12-04).
+            # The crew half is added by _step_assign once the crew is known.
+            job.plan_reason = json.dumps({
+                'score': score,
+                'priority': _score_to_priority(score),
+                'overdue_value': member.get('overdue_value'),
+                'overdue_unit': member.get('overdue_unit'),
+                'overdue_from_planner': bool(member.get('overdue_from_planner')),
+                'included_in': member.get('included_in_package'),
+            })
 
         db.session.add(job)
         created.append(job)
@@ -2142,6 +2155,28 @@ def _step_assign(
     crewless_jobs: List[Dict[str, Any]] = []
     day_date_by_id = {d.id: d.date for d in plan.days}
 
+    def _note_crew(job, how, rule=None):
+        """Add the crew half of 'Why here?' to a generated job."""
+        if not _has_column(WorkPlanJob, 'plan_reason'):
+            return
+        try:
+            reason = json.loads(job.plan_reason) if job.plan_reason else {}
+        except (TypeError, ValueError):
+            reason = {}
+        rows = WorkPlanAssignment.query.filter_by(work_plan_job_id=job.id).all()
+        lead_id = next((r.user_id for r in rows if r.is_lead), None)
+        lead = workers_by_id.get(lead_id) if lead_id else None
+        men = [workers_by_id[r.user_id].full_name for r in rows if r.user_id in workers_by_id]
+        reason['crew'] = {
+            'how': how,
+            'berth': getattr(rule, 'berth', None),
+            'team_type': getattr(rule, 'team_type', None),
+            'team_number': getattr(rule, 'team_number', None) if rule else None,
+            'lead': lead.full_name if lead else None,
+            'men': men,
+        }
+        job.plan_reason = json.dumps(reason)
+
     def _note_crewless(job, day_id, reason):
         day_date = day_date_by_id.get(day_id)
         crewless_jobs.append({
@@ -2196,6 +2231,8 @@ def _step_assign(
                 else:
                     jobs_without_worker += 1
                     _note_crewless(job, day_id, 'nobody_free')
+                db.session.flush()
+                _note_crew(job, 'bundle' if assigned_count else 'none')
                 continue
 
             if rule_list:
@@ -2273,6 +2310,9 @@ def _step_assign(
             else:
                 jobs_without_worker += 1
                 _note_crewless(job, day_id, 'nobody_free' if rule_list else 'no_rule')
+            db.session.flush()
+            _note_crew(job, ('rule' if rule is not None else 'score') if assigned_count else 'none',
+                       rule if assigned_count and rule is not None else None)
 
     db.session.flush()
 
