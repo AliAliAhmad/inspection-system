@@ -14,7 +14,7 @@ Guiding rule (Ali, 2026-12-04): every idea must make planning EASY, EFFECTIVE an
 - B. Undo for 6 s after a move / back-to-pool
 - (C. day cost while dragging — later, measure drag speed first)
 
-## 3. Bulk actions -> work_plans_jobs_bulk.py (4 routes) — picked A, B, C (build B -> C -> A)
+## 3. Bulk actions -> work_plans_jobs_bulk.py (4 routes) — ✅ MOVED + BUILT 2026-12-04 (B, C, A)
 - B. Select all jobs of a machine (tap its name) or of a day+berth (tap the header)
 - C. Priority button in the multi-select bar (server bulk-priority exists, web never calls it)
 - A. "Spread from <day>": fill each day up to its real budget (6 h a man), then the next; name any job left unplaced

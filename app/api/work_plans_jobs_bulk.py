@@ -263,3 +263,109 @@ def bulk_assign_users(plan_id):
         'message': f'Assigned {len(users)} user(s) to {len(jobs)} job(s)',
         'assigned': assigned
     }), 200
+
+
+# ==================== SPREAD FROM A DAY (Ali, 2026-12-04 — Bulk A) ====================
+
+def spread_jobs(plan, jobs, start_day):
+    """Place `jobs` from `start_day` onwards, each on the first day whose real
+    budget still has room: the same 6-hours-a-man ceiling ordinary placement
+    uses (Wallet.hours_plannable), counted per (berth, team) exactly as the day
+    budget and the generator count it. Never overfills a day. A job that fits
+    on no day is NOT moved and is named with its reason.
+
+    Returns (placed [(job, day)], unplaced [(job, reason)]). Does not commit.
+    Raises ValidationError when no team rules exist — there is no honest
+    budget to spread against, and silently piling everything on one day would
+    be the opposite of what was asked.
+    """
+    from app.services.day_budget import build_week_wallets
+    from app.services.day_ripple import _berth_key, _job_wallet_key, job_cost_man_hours
+
+    days = sorted((d for d in plan.days if d.date >= start_day.date), key=lambda d: d.date)
+    wallets = build_week_wallets(plan, list(plan.days))
+    if not wallets:
+        raise ValidationError("No team rules exist, so a day's budget cannot be measured "
+                              "— use Move to day instead.")
+    moving = {j.id for j in jobs}
+
+    def pots_for(day, berth):
+        return wallets.get(day.id, {}).get(_berth_key(berth))
+
+    # Hours already on each (day, berth, key) from jobs that are NOT moving.
+    spent = {}
+    for day in days:
+        for job in day.jobs:
+            if job.id in moving:
+                continue
+            key = _job_wallet_key(job)
+            if key is None:
+                continue
+            spent[(day.id, _berth_key(job.berth or 'both'), key)] = (
+                spent.get((day.id, _berth_key(job.berth or 'both'), key), 0.0)
+                + job_cost_man_hours(job))
+
+    def room(day, berth, key):
+        pots = pots_for(day, berth)
+        if not pots or key not in pots:
+            return None
+        b = _berth_key(berth)
+        used = spent.get((day.id, b, key), 0.0)
+        if pots['pm'] is pots['spec']:      # one-team berth: one shared wallet
+            other = 'spec' if key == 'pm' else 'pm'
+            used += spent.get((day.id, b, other), 0.0)
+        return pots[key].hours_plannable - used
+
+    placed, unplaced = [], []
+    for job in sorted(jobs, key=lambda j: (j.day.date, j.position or 0, j.id)):
+        key = _job_wallet_key(job)
+        if key is None:                      # AC service / inspection: no wallet
+            placed.append((job, days[0]))
+            continue
+        cost = job_cost_man_hours(job)
+        target = next((d for d in days
+                       if (r := room(d, job.berth, key)) is not None and cost <= r), None)
+        if target is None:
+            unplaced.append((job, 'no_day_with_room'))
+            continue
+        b = _berth_key(job.berth or 'both')
+        spent[(target.id, b, key)] = spent.get((target.id, b, key), 0.0) + cost
+        placed.append((job, target))
+    return placed, unplaced
+
+
+@bp.route('/<int:plan_id>/jobs/bulk-spread', methods=['POST'])
+@jwt_required()
+def bulk_spread_jobs(plan_id):
+    """Spread the chosen jobs from one day onwards, never past a day's real budget.
+
+    Request body: {"job_ids": [1, 2, 3], "from_day_id": 42}
+    """
+    engineer_or_admin_required()
+    plan = db.session.get(WorkPlan, plan_id)
+    if not plan:
+        raise NotFoundError("Work plan not found")
+    if plan.status == 'published':
+        raise ForbiddenError("Cannot move jobs in a published work plan")
+    data = request.get_json() or {}
+    job_ids = data.get('job_ids')
+    if not job_ids or not isinstance(job_ids, list):
+        raise ValidationError("job_ids (non-empty list) is required")
+    start = db.session.get(WorkPlanDay, data.get('from_day_id'))
+    if not start or start.work_plan_id != plan_id:
+        raise NotFoundError("Start day not found in this plan")
+    jobs = WorkPlanJob.query.filter(WorkPlanJob.id.in_(job_ids)).all()
+    if len(jobs) != len(set(job_ids)) or any(j.day.work_plan_id != plan_id for j in jobs):
+        raise NotFoundError("Some jobs are not in this plan")
+
+    placed, unplaced = spread_jobs(plan, jobs, start)
+    for job, day in placed:
+        job.work_plan_day_id = day.id
+    db.session.commit()
+    return jsonify({
+        'status': 'success',
+        'placed': [{'job_id': j.id, 'day_id': d.id, 'date': d.date.isoformat()} for j, d in placed],
+        'unplaced': [{'job_id': j.id, 'reason': r,
+                      'equipment_name': j.equipment.name if j.equipment else None,
+                      'description': (j.description or '')[:120]} for j, r in unplaced],
+    }), 200

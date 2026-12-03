@@ -1147,6 +1147,18 @@
 ### Knot 4 move 5: Bulk → `work_plans_jobs_bulk.py` — 2026-12-04
 - Move only: 4 routes, route photo identical. Next: Bulk B, C, A.
 
+### Bulk B/C/A — 2026-12-04 (overnight run)
+- **Found: the bulk bar could not be reached.** `toggleJobSelection` was never wired to any card, and
+  Select All sat INSIDE the bar that only shows once something is selected — so "Move to Day" and
+  bulk delete were invisible. **B** opens it: ☑ on each day header (that day's column) and
+  "☑ Select all jobs of this machine this week" in Job Details.
+- **C**: Priority… in the bar → the existing `bulk-priority` route (never called before).
+- **A**: "Spread from <day>" in the Move window → new `POST /<plan>/jobs/bulk-spread`
+  (`spread_jobs` in `work_plans_jobs_bulk.py`): each job goes on the first day whose (berth, team)
+  wallet still has room under men x 6 h (`hours_plannable`, the generator's own ceiling); work already
+  on a day counts; nothing is overfilled; a job that fits nowhere stays put and is NAMED. No team
+  rules -> refuses (no budget to measure). Draft only. 4 tests `tests/test_bulk_spread.py`.
+
 ### Still open
 - **SAP sync is at 97% of server memory (2026-11-27).** Render Starter = 512 MB (limit 537 MB).
   The 14:06 UTC in-process sync peaked at 519 MB. `flask rebuild-pool` in the shell starts a SECOND

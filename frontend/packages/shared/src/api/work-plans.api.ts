@@ -614,6 +614,14 @@ export const workPlansApi = {
     );
   },
 
+  /** Bulk A (2026-12-04): spread from a day, never past a day's real budget. */
+  bulkSpreadJobs(planId: number, payload: { job_ids: number[]; from_day_id: number }) {
+    return getApiClient().post<{ status: string;
+      placed: { job_id: number; day_id: number; date: string }[];
+      unplaced: { job_id: number; reason: string; equipment_name: string | null; description: string }[];
+    }>(`/api/work-plans/${planId}/jobs/bulk-spread`, payload);
+  },
+
   bulkMoveJobs(planId: number, payload: { job_ids: number[]; target_day_id: number }) {
     return getApiClient().post<ApiResponse<{ moved: number }>>(`/api/work-plans/${planId}/jobs/bulk-move`, payload);
   },

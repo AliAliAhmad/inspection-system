@@ -2201,5 +2201,21 @@
       "back_to_pool": "Back to pool",
       "back_to_pool_q": "Send this job back to the pool?",
       "back_to_pool_done": "Sent back to the pool"
+  },
+  "bulk_more": {
+      "priority": "Priority…",
+      "p_urgent": "Urgent",
+      "p_high": "High",
+      "p_normal": "Normal",
+      "p_low": "Low",
+      "priority_done": "{{count}} jobs set to {{priority}}",
+      "failed": "Could not do that",
+      "spread_title": "Or spread them out",
+      "spread_help": "Fills each day only up to what its crew can really do (6 h a man), then the next day.",
+      "from": "From",
+      "spread_done": "{{count}} jobs spread",
+      "spread_partial": "{{placed}} jobs spread — {{left}} did not fit on any day",
+      "select_day": "Select this day's jobs",
+      "select_machine": "Select all jobs of this machine this week"
   }
 }

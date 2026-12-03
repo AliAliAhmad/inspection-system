@@ -2126,6 +2126,56 @@ export default function WorkPlanningPage() {
     setSelectedJobIds(jobIds);
   }, [currentPlan, berth]);
 
+  // Bulk B (2026-12-04): the bar could not be reached — nothing ever selected a
+  // job. Select a whole machine's week, or one day's column, to open it.
+  const selectMachineJobs = useCallback((equipmentId: number | null | undefined) => {
+    if (!equipmentId) return;
+    const ids = new Set<number>();
+    currentPlan?.days?.forEach((day: any) =>
+      [...(day.jobs_east || []), ...(day.jobs_west || []), ...(day.jobs_both || [])]
+        .forEach((j: any) => { if (j.equipment_id === equipmentId) ids.add(j.id); }));
+    setSelectedJobIds(ids);
+  }, [currentPlan]);
+  const selectJobs = useCallback((jobIds: number[]) => {
+    setSelectedJobIds(new Set(jobIds));
+  }, []);
+
+  // Bulk C: one priority for every selected job (the server route existed, unused).
+  const bulkPriorityMutation = useMutation({
+    mutationFn: (priority: string) =>
+      workPlansApi.bulkUpdatePriority(currentPlan!.id, { job_ids: Array.from(selectedJobIds), priority }),
+    onSuccess: (_r, priority) => {
+      message.success(t('bulk_more.priority_done', { count: selectedJobIds.size, priority }));
+      queryClient.invalidateQueries({ queryKey: ['work-plans'] });
+    },
+    onError: (err: any) => message.error(err.response?.data?.message || t('bulk_more.failed')),
+  });
+
+  // Bulk A: spread from a day, never past a day's real budget.
+  const bulkSpreadMutation = useMutation({
+    mutationFn: (fromDayId: number) =>
+      workPlansApi.bulkSpreadJobs(currentPlan!.id, { job_ids: Array.from(selectedJobIds), from_day_id: fromDayId }),
+    onSuccess: (res) => {
+      const { placed, unplaced } = res.data;
+      if (unplaced.length === 0) {
+        message.success(t('bulk_more.spread_done', { count: placed.length }));
+      } else {
+        Modal.warning({
+          title: t('bulk_more.spread_partial', { placed: placed.length, left: unplaced.length }),
+          content: (
+            <ul style={{ paddingInlineStart: 18, margin: 0 }}>
+              {unplaced.map((u) => <li key={u.job_id}>{u.equipment_name || '—'} · {u.description}</li>)}
+            </ul>
+          ),
+        });
+      }
+      setSelectedJobIds(new Set());
+      setBulkMoveModalOpen(false);
+      queryClient.invalidateQueries({ queryKey: ['work-plans'] });
+    },
+    onError: (err: any) => message.error(err.response?.data?.message || t('bulk_more.failed')),
+  });
+
   // Clear selection
   const clearSelection = useCallback(() => {
     setSelectedJobIds(new Set());
@@ -3356,6 +3406,14 @@ export default function WorkPlanningPage() {
               </Col>
               <Col>
                 <Space>
+                  <Select
+                    placeholder={t('bulk_more.priority')}
+                    style={{ width: 130 }}
+                    value={null as any}
+                    loading={bulkPriorityMutation.isPending}
+                    onSelect={(p: string) => bulkPriorityMutation.mutate(p)}
+                    options={['urgent', 'high', 'normal', 'low'].map((p) => ({ value: p, label: t(`bulk_more.p_${p}`) }))}
+                  />
                   <Button
                     icon={<SwapOutlined />}
                     onClick={() => setBulkMoveModalOpen(true)}
@@ -3618,6 +3676,16 @@ export default function WorkPlanningPage() {
                                                 }}
                                               >
                                                 Add
+                                              </Button>
+                                            </Tooltip>
+                                          )}
+                                          {isDraft && jobs.length > 0 && (
+                                            // Bulk B: select this day's column to open the bulk bar.
+                                            <Tooltip title={t('bulk_more.select_day')}>
+                                              <Button type="link" size="small" aria-label={t('bulk_more.select_day')}
+                                                style={{ padding: 0, height: 16, fontSize: 10 }}
+                                                onClick={(e) => { e.stopPropagation(); selectJobs(jobs.map((j: any) => j.id)); }}>
+                                                ☑
                                               </Button>
                                             </Tooltip>
                                           )}
@@ -4320,6 +4388,19 @@ export default function WorkPlanningPage() {
               <span style={{ fontSize: 11, color: '#8c8c8c' }}>
                 {dayjs(day.date).format('MMM D')}
               </span>
+            </Button>
+          ))}
+        </div>
+        {/* Bulk A (2026-12-04): realistic — fill each day only to its crew's 6 h a man. */}
+        <div style={{ marginTop: 16, marginBottom: 8 }}>
+          <Text strong>{t('bulk_more.spread_title')}</Text>
+          <div><Text type="secondary" style={{ fontSize: 12 }}>{t('bulk_more.spread_help')}</Text></div>
+        </div>
+        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+          {[...(currentPlan?.days || [])].sort((a: any, b: any) => a.date.localeCompare(b.date)).map((day: any) => (
+            <Button key={day.id} size="small" loading={bulkSpreadMutation.isPending}
+              onClick={() => bulkSpreadMutation.mutate(day.id)}>
+              {t('bulk_more.from')} {dayjs(day.date).format('ddd D')}
             </Button>
           ))}
         </div>
@@ -5029,6 +5110,12 @@ export default function WorkPlanningPage() {
                 >
                   <Button size="small" loading={removeJobMutation.isPending}>↩ {t('move_undo.back_to_pool')}</Button>
                 </Popconfirm>
+                {selectedJob.equipment_id && (
+                  <Button size="small" onClick={() => {
+                    selectMachineJobs(selectedJob.equipment_id);
+                    setJobDetailsModalOpen(false);
+                  }}>☑ {t('bulk_more.select_machine')}</Button>
+                )}
               </div>
             )}
 
