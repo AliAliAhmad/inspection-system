@@ -82,3 +82,9 @@ Starting point 2026-11-25: `work_plans.py` = **8,036 lines, 122 routes**, 0 of 1
 | 2026-12-04 | Inspections view: day, week, day equipment → `work_plans_inspections_view.py` | 10 | 74 | 3,298 | routes photo identical; 0 added, all 176 removed lines in the new file; 1711 backend |
 | 2026-12-04 | Admin tools: debug, cleanup duplicates, clear jobs → `work_plans_admin_tools.py` | 11 | 77 | 3,087 | routes photo identical; 0 added, all 178 removed lines in the new file; 1717 backend |
 | 2026-12-04 | AI ×20 → `work_plans_ai.py` (move only, Ali: keep them all) | 12 | 97 | 2,367 | routes photo identical; 0 added, all 575 removed lines in the new file; 1723 backend |
+| 2026-12-04 | Job templates ×11 (+ materials, checklist items, clone) → `work_plans_job_templates.py`. Production: 0 templates | 13 | 108 | 1,894 | routes photo identical (869); 0 added, all 389 removed lines in the new file; `tests/test_work_plans_job_templates_moved.py` + code-reading guard; 1768 backend |
+| 2026-12-04 | Job checklists ×3 → `work_plans_checklist.py`. Production: 0 answers, no screen calls them | 14 | 111 | 1,725 | routes photo identical (869); 0 added, all 137 removed lines in the new file; `tests/test_work_plans_checklist_moved.py` + code-reading guard; 1773 backend |
+
+**DONE 2026-12-04: 14 of 14 topics, 111 of 111 routes.** `work_plans.py` keeps only the week plan
+itself (list/get/create/update/delete, publish, revise, versions ×3, copy week = 11 routes) and the
+shared helpers — 1,725 lines, down from 8,036.

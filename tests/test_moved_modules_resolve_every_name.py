@@ -18,7 +18,7 @@ MODULES = ['app.api.work_plans_exports', 'app.api.work_plans_generation',
            'app.api.work_plans_tasks', 'app.api.work_plans_my_plan',
            'app.api.work_plans_settings', 'app.api.work_plans_inspections_view',
            'app.api.work_plans_admin_tools', 'app.api.work_plans_ai',
-           'app.api.work_plans_job_templates']
+           'app.api.work_plans_job_templates', 'app.api.work_plans_checklist']
 
 
 def _global_names(table):
