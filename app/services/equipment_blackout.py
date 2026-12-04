@@ -7,6 +7,7 @@ work planned on it. Generate now leaves those days out for that machine.
 A blackout covers a day when it is active and either permanent or its dates
 include the day (an open start or end counts as open-ended).
 """
+from app.extensions import db
 from app.models import EquipmentRestriction
 
 
@@ -15,7 +16,13 @@ def blocked_days(equipment_ids, dates):
     equipment_ids = {e for e in equipment_ids if e}
     if not equipment_ids or not dates:
         return set()
-    rows = EquipmentRestriction.query.filter(
+    # Only the columns this rule reads. The production table was built by an
+    # older migration and lacks some model columns (`value`, …); loading the
+    # whole model crashed Generate with a 500 (2026-12-04 06:40 UTC).
+    R = EquipmentRestriction
+    rows = db.session.query(
+        R.equipment_id, R.start_date, R.end_date, R.is_permanent,
+    ).filter(
         EquipmentRestriction.equipment_id.in_(equipment_ids),
         EquipmentRestriction.restriction_type == 'blackout',
         EquipmentRestriction.is_active.is_(True),

@@ -1245,6 +1245,15 @@
   foreign-key error on Postgres. Not seen in production yet.
 - 4 tests `tests/test_clear_week_preview_and_lock.py`.
 
+### Generate crashed (500) — FIXED 2026-12-04, NOT PUSHED
+- Caused by Settings B last night: `blocked_days` loaded the whole `EquipmentRestriction` model, and
+  production's `equipment_restrictions` was built by the 2026-02-10 migration — it has NO `value`
+  column and its check allows only time_window/skill_requirement/capacity_limit/certification_required/
+  safety/operational/other. Now it selects only equipment_id/start/end/is_permanent. Test drops `value`
+  and fails on the old code (verified). 1724 backend pass.
+- **Still true:** a blackout CANNOT be saved in production (no `blackout` in the DB check, model/table
+  differ). Fixing it needs a migration — Ali's call. Until then the blackout rule blocks nothing.
+
 ### Knot 4 move 12: AI → `work_plans_ai.py` — 2026-12-04
 - Move only: 20 `/ai/` routes (Ali: keep them all, just move). Route photo identical.
 - Left: Checklist (3) + Job templates (11) — waiting on Ali's TablePlus count; week plan stays.

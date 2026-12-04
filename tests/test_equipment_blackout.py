@@ -52,3 +52,11 @@ def test_blocked_all_week_stays_in_the_pool_with_its_reason(db_session, admin_us
     summary = WorkPlanGeneratorService.generate_plan(plan_id=plan.id)['summary']
     assert _all_jobs(plan) == []
     assert summary['unscheduled_items'][0]['reason'] == 'machine_blocked'
+
+
+def test_works_when_the_table_lacks_model_columns(db_session):
+    """Production's table has no `value` column; Generate must not crash on it."""
+    eq = _machine(db_session, 'TT064', 'truck')
+    _blackout(eq, permanent=True)
+    db.session.execute(db.text('ALTER TABLE equipment_restrictions DROP COLUMN value'))
+    assert blocked_days({eq.id}, [MONDAY]) == {(eq.id, MONDAY)}
