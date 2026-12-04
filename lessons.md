@@ -982,3 +982,5 @@ LESSON (2026-11-25): Hourly overdue was stored positive by the sync but read as 
 
 LESSON (2026-11-25): `git stash push -- <file>` on a file with NO changes stashes nothing, and the following `git stash pop` popped an OLD unrelated stash (backup-before-pdf-redesign) into the tree → never use stash as a scratch backup; copy the file to the scratchpad and check `test -s` before reverting it.
 LESSON: A scheduled task crashed nightly for 8 months unseen — `run_with_context` only LOGS failures, and the first wrong column name hid four more behind it → after fixing one error in a scheduled task, read every model name in the whole function against the model files, and test it by capturing the task from a fake scheduler and asserting no "failed" line is logged.
+
+LESSON (2026-12-04): I chained "run tests; commit; push" in one step and pushed while the run said "1 error" (a one-off flake, clean on 2 reruns) → run the full suite on its own, READ the result, and only then commit and push. Never in the same command.

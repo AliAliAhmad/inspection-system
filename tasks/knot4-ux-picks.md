@@ -72,3 +72,25 @@ Full plan: ~/.claude/plans/zippy-mixing-sutherland-of-fe2e6497-9d1f-4a31-93f0-b8
   (Settings A day-budget table), and the mobile OTA (`eas update`) — build phone code, do not publish.
 - Skip items that need his answer: Checklist/Templates (TablePlus count), Settings C (which certificates),
   Pool A only if last night's parts numbers can't be read.
+
+## Morning report (overnight run ended 2026-12-04 ~03:15 Baghdad)
+Built + pushed (each verified: route photo identical for moves, full backend suite, web tsc/vitest):
+- Moves: generation, crew, jobs, bulk, pool, tasks, my-plan, settings, inspections, admin, AI.
+  Knot 4 now 12 of 14 topics · 97 of 111 routes · work_plans.py 2,368 lines (was 7,617).
+- Generation A/B/C (+ Reject fix), Crew A/B/C, Jobs A/B, Bulk B/C/A, Pool A/B/C, Tasks C,
+  My plan B (phone code only), Settings B, Inspections A/B/C, Admin A/B.
+Changed from the plan (on purpose, explained in CLAUDE.md):
+- Crew A/B in Job Details, not on the 16 px circle (a click there already removes a man).
+- My plan B: a Tomorrow CARD; the phone still opens on today (night men).
+- Pool C: an opt-in switch, OFF by default; whole-machine drag not built.
+- Inspections B: red count + link to the assignments page (who-is-free picker not built).
+Bugs found and fixed on the way: Reject removed nothing; bulk bar unreachable; restriction types the
+DB refused; cleanup deleted part 2 of every split PM.
+WAITING FOR ALI:
+- Checklist + Job templates: run the TablePlus count, then decide (A+B safety gate, or retire).
+- Tasks B + My plan C: the real shift START and END times (day / night).
+- Tasks A + My plan A + Settings A: need new DB fields/table — OK to add?
+- Settings C: which certificates matter (HV, crane, welding…)?
+- Phone OTA for My plan B (eas update) — not sent.
+- Courier: ME5K / ME5A / ME2L not refreshed since 2026-11-27 (parts tag is grey until they are).
+- Noticed: clear_all_jobs deletes children by hand, not with purge_job_rows (possible FK error on Postgres).
