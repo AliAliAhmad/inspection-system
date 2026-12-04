@@ -1245,6 +1245,13 @@
   foreign-key error on Postgres. Not seen in production yet.
 - 4 tests `tests/test_clear_week_preview_and_lock.py`.
 
+### ⭐ Must-do, step 2 of 4 (Generate uses the stars) — 2026-12-04, NOT PUSHED
+- `_stamp_must_do` tags candidates from `work_plan_must_do` (Generate AND preview). `_apply_recipe_
+  ordering`: ⭐ bundles before everything. `_check_capacity`: ⭐ = `long_job` (8 h a man); filler 6 h.
+  Placed ⭐ job: `locked=True` (Re-generate AND Reject leave it) + `plan_reason.must_do`. Unplaced ⭐:
+  reason `must_do_no_room`, listed first. 5 tests `tests/test_must_do_generate.py` (4 fail on b341041).
+- Note: the app prices a PM by its measured package (250HR = 4.5 h), not the order's own hours.
+
 ### ⭐ Must-do, step 1 of 4 (marks only) — 2026-12-04, NOT PUSHED
 - Ali: "i choose what i will do this week so you add". Plan (grilled): `.claude/plans/zippy-mixing-…md`.
   ⭐ marks go FIRST in Generate (step 2), weekly supervisors (step 3), auto crew on drop (step 4).

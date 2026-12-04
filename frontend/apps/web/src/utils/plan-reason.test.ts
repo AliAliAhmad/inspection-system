@@ -20,3 +20,10 @@ describe('why here (Generation B)', () => {
     expect(planReasonLines('{oops')).toEqual([]);
   });
 });
+
+describe('⭐ must-do reason (2026-12-04)', () => {
+  it('comes first when Ali marked the job', () => {
+    const lines = planReasonLines(JSON.stringify({ must_do: true, priority: 'normal', score: 10 }));
+    expect(lines[0]).toEqual({ key: 'why_here.must_do' });
+  });
+});

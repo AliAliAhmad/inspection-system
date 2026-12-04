@@ -11,6 +11,8 @@ export function planReasonLines(raw: string | null | undefined): PlanReasonLine[
   try { r = JSON.parse(raw); } catch { return []; }
   if (!r || typeof r !== 'object') return [];
   const lines: PlanReasonLine[] = [];
+  // ⭐ Ali marked it must-do: the first reason, because it is the real one.
+  if (r.must_do) lines.push({ key: 'why_here.must_do' });
   const over = Number(r.overdue_value);
   if (over > 0 && (r.overdue_unit === 'hours' || r.overdue_unit === 'days')) {
     lines.push({

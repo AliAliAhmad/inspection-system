@@ -261,6 +261,7 @@ class WorkPlanGeneratorService:
 
         # -- Pipeline ---------------------------------------------------------
         candidates = _step_populate(plan)
+        _stamp_must_do(candidates, plan)
 
         # Combined recipe filters candidates per step.
         if recipe == 'combined':
@@ -316,7 +317,8 @@ class WorkPlanGeneratorService:
                         'berth': c.get('berth'),
                         'reason': c.get('_unscheduled_reason', 'week_full'),
                     }
-                    for c in unscheduled
+                    # ⭐ must-do that did not fit is listed FIRST (Ali, 2026-12-04).
+                    for c in sorted(unscheduled, key=lambda c: not c.get('must_do'))
                 ],
                 'message': _build_summary_message(
                     len(candidates), scheduled_count, unscheduled_count, len(bundles)
@@ -405,6 +407,7 @@ class WorkPlanGeneratorService:
             raise NotFoundError('Work Plan')
 
         candidates = _step_populate(plan)
+        _stamp_must_do(candidates, plan)
         scored = _step_score(candidates, plan)
         bundles = _step_bundle(scored)
 
@@ -1088,6 +1091,33 @@ def _hours_late(member: Dict[str, Any]) -> float:
     return 0
 
 
+def _stamp_must_do(candidates: List[Dict[str, Any]], plan: WorkPlan) -> None:
+    """⭐ Ali's must-do marks for this week (2026-12-04): tag the candidates.
+
+    A SAP order is marked by its order number, an app defect by its id — the
+    same two keys `work_plan_must_do` stores. No marks (or no table yet on an old
+    database) tags nothing, and Generate behaves exactly as before.
+    """
+    from app.models import WorkPlanMustDo
+    try:
+        marks = WorkPlanMustDo.query.filter_by(work_plan_id=plan.id).all()
+    except Exception:  # table not built yet on this database
+        db.session.rollback()
+        return
+    orders = {m.sap_order_number for m in marks if m.sap_order_number}
+    defects = {m.defect_id for m in marks if m.defect_id}
+    if not orders and not defects:
+        return
+    for c in candidates:
+        if (c.get('sap_order_number') in orders) or (c.get('defect_id') in defects):
+            c['must_do'] = True
+
+
+def _bundle_must_do(bundle: Dict[str, Any]) -> bool:
+    """A bundle with ANY ⭐ member is must-do: the machine's visit is wanted."""
+    return any(m.get('must_do') for m in bundle.get('members', []))
+
+
 def _urgency_key(bundle: Dict[str, Any]):
     """Sort key, biggest first: score, then the tie-break (Ali, 2026-11-26).
 
@@ -1554,6 +1584,9 @@ def _step_distribute(
             if not open_days:
                 for m in bundle['members']:
                     m['_unscheduled_reason'] = 'machine_blocked'
+            elif _bundle_must_do(bundle):
+                for m in bundle['members']:
+                    m['_unscheduled_reason'] = 'must_do_no_room'
             unscheduled.extend(bundle['members'])
             capacity_full_count += 1
             continue
@@ -1714,6 +1747,10 @@ def _apply_recipe_ordering(
 
     Within each pass, recipe-specific ordering applies (priority, travel, etc).
     """
+    # ⭐ Ali's must-do bundles (2026-12-04) go before EVERYTHING, PM or defect:
+    # he chose them; the score only orders the filler that follows.
+    must_do = [b for b in bundles if _bundle_must_do(b)]
+    bundles = [b for b in bundles if not _bundle_must_do(b)]
     pm_bundles = [b for b in bundles if any(m.get('job_type') == 'pm' for m in b['members'])]
     defect_bundles = [b for b in bundles if not any(m.get('job_type') == 'pm' for m in b['members'])]
 
@@ -1723,7 +1760,8 @@ def _apply_recipe_ordering(
         # priority_first, team_balanced, copy_last_week, pm_compliance: by score desc
         return sorted(bundle_list, key=_urgency_key, reverse=True)
 
-    return order_within_pass(pm_bundles) + order_within_pass(defect_bundles)
+    return (sorted(must_do, key=_urgency_key, reverse=True)
+            + order_within_pass(pm_bundles) + order_within_pass(defect_bundles))
 
 
 def _check_capacity(
@@ -1766,8 +1804,9 @@ def _check_capacity(
         if cost is None:
             cost = bundle_man_hours(bundle)
         wallet_key = _bundle_wallet_key(bundle)
+        # ⭐ must-do may fill a day to the full 8 h shift (Ali); filler keeps 6 h.
         if wallet_key and not _wallet_fits(wallets, day, berth, wallet_key, cost,
-                                           long_job=long_job):
+                                           long_job=long_job or _bundle_must_do(bundle)):
             return False
 
     return True
@@ -2057,7 +2096,12 @@ def _create_jobs_for_bundle(
                 'overdue_unit': member.get('overdue_unit'),
                 'overdue_from_planner': bool(member.get('overdue_from_planner')),
                 'included_in': member.get('included_in_package'),
+                'must_do': bool(member.get('must_do')),
             })
+        # ⭐ A placed must-do job stays where it is: Re-generate re-plans only the
+        # filler (Ali, 2026-12-04). The lock is what _clear_generated_jobs obeys.
+        if member.get('must_do') and _has_column(WorkPlanJob, 'locked'):
+            job.locked = True
 
         db.session.add(job)
         created.append(job)
