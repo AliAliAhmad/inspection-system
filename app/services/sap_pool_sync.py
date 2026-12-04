@@ -49,9 +49,10 @@ from app.services.sap_order_parser import (
     pm_interval_hours,
     PM_SERVICE_INTERVAL_HOURS,
 )
-from app.services import last_pm, parts_feed
+from app.services import breakdown_counts, last_pm, parts_feed
 from app.services.sap_removal_rules import _Reporter, reconcile_scheduled_orders
 from app.utils.decorators import planning_today
+from app.utils.manual_jobs import is_manual_order
 
 logger = logging.getLogger(__name__)
 
@@ -290,6 +291,9 @@ def sync_pool_from_delivered_files(today=None, dry_run=False):
     if not dry_run:
         last_pm.save(last_pm_by_machine)
     breakdowns = build_breakdown_index(iw39_frame, today=today)
+    # Shown on the Pick-by-machine cards (Ali, 2026-12-04: "30 days, okay").
+    if not dry_run:
+        breakdown_counts.save(breakdowns)
     memory.mark('iw39 history indexes')
     # No duration index any more. It learned medians from SAP's PLANNED hours in
     # IW49 — which exist for 5,539 of 5,548 FINISHED orders and for NONE of the
@@ -529,7 +533,12 @@ def sync_pool_from_delivered_files(today=None, dry_run=False):
     # Orders that have left SAP's open list are done or cancelled: out of the
     # box. Only untouched box entries are removed — a scheduled order is
     # somebody's planned work and is governed by the removal rules instead.
-    stale = [number for number in existing if number not in seen]
+    # A hand-typed order (MAN-…) is never in SAP's export, so "not seen" says
+    # nothing about it. Without this a hand job carried back from an ended week
+    # was deleted the same night. Ali, 2026-12-04: "everything not done should
+    # be kept".
+    stale = [number for number in existing
+             if number not in seen and not is_manual_order(number, existing[number].order_type)]
     if not dry_run and stale:
         SAPWorkOrder.query.filter(
             SAPWorkOrder.work_plan_id.is_(None),

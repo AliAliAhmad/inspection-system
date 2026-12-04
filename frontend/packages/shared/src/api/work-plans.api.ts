@@ -97,6 +97,33 @@ export interface WeekSupervisorsResponse {
   supervisors: Record<'east' | 'west' | 'night', { id: number; name: string } | null>;
 }
 
+/** Pick by machine (Ali, 2026-12-04): every machine, incl. ones with no open order. */
+export interface PickerMachine {
+  id: number;
+  name: string;
+  code: string | null;          // 'RS109'
+  type: string;                 // Equipment.equipment_type
+  type_label: string;           // equipment_type_2, else type
+  type_label_ar: string | null;
+  berth: string | null;
+  status: string | null;        // Equipment.status
+  breakdowns: number | null;    // BDM orders, last 30 days; null = not known yet
+}
+
+export interface MachinePickerResponse {
+  status: string;
+  machines: PickerMachine[];
+  breakdowns: { available: boolean; written_at: string | null; window_days: number };
+}
+
+export interface ManualMustDoInput {
+  equipment_id: number;
+  description: string;
+  job_type: 'pm' | 'corrective';
+  estimated_hours: number;
+  work_center?: 'MECH' | 'ELEC' | 'ELME';
+}
+
 export interface MustDoResponse {
   status: string;
   must_do: { id: number; sap_order_number: string | null; defect_id: number | null;
@@ -822,6 +849,22 @@ export const workPlansApi = {
   /** ⭐ Un-star one pool item. */
   removeMustDo(planId: number, target: MustDoTarget) {
     return getApiClient().delete<MustDoResponse>(`/api/work-plans/${planId}/must-do`, { data: target });
+  },
+
+  /** Pick by machine: every machine with type, berth and 30-day breakdowns. */
+  getMachinePicker(planId: number) {
+    return getApiClient().get<MachinePickerResponse>(`/api/work-plans/${planId}/machine-picker`);
+  },
+
+  /** Pick by machine › Apply: only the stars the planner changed. One commit. */
+  bulkMustDo(planId: number, body: { add: MustDoTarget[]; remove: MustDoTarget[] }) {
+    return getApiClient().post<MustDoResponse>(`/api/work-plans/${planId}/must-do/bulk`, body);
+  },
+
+  /** Pick by machine › + Add a job by hand: a pool job (no SAP order yet), starred. */
+  addManualMustDo(planId: number, body: ManualMustDoInput) {
+    return getApiClient().post<MustDoResponse & { order_number: string }>(
+      `/api/work-plans/${planId}/must-do/manual`, body);
   },
 
   /** This week's supervisors: East day, West day, Night (Ali, 2026-12-04). */

@@ -109,6 +109,7 @@ import InspectionSummaryBar, { InspectionCountBadge, useInspectedMachines } from
 import InspectionDefectsButton from '../../components/work-planning/InspectionDefectsButton';
 import WeekHealthButton from '../../components/work-planning/WeekHealthButton';
 import WeekSupervisorsButton from '../../components/work-planning/WeekSupervisorsButton';
+import MachinePicker from '../../components/work-planning/MachinePicker';
 import JobWhyHere from '../../components/work-planning/JobWhyHere';
 import CrewRequestBanner from '../../components/work-planning/CrewRequestBanner';
 import { originalDays } from '../../utils/move-undo';
@@ -3234,6 +3235,7 @@ export default function WorkPlanningPage() {
           <InspectionDefectsButton />
           {/* 👁 This week's supervisors — East / West day, Night (Ali, 2026-12-04). */}
           {currentPlan && <WeekSupervisorsButton planId={currentPlan.id} people={engineersList} />}
+          {currentPlan && <MachinePicker planId={currentPlan.id} />}
 
           {/* Critical alert — always visible */}
           {currentPlan && weekStats && weekStats.unassigned > 0 && (

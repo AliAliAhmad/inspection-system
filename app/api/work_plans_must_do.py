@@ -229,3 +229,160 @@ def crew_check(plan_id, job_id):
     return jsonify({'status': 'success', 'day': day.date.isoformat(), 'crew': crew,
                     'off': off}), 200
 
+
+
+# ==================== PICK BY MACHINE ====================
+# Ali, 2026-12-04: a button on the board opens machine types -> machine cards ->
+# that machine's open orders; he ticks orders and presses Apply, and they become
+# ⭐ must-do. Plan: tasks/pick-by-machine.md. The orders themselves come from the
+# SAME pool endpoint the board uses (/available-jobs), so the picker can never
+# offer something the pool would not.
+
+MAX_BULK = 500
+MANUAL_JOB_TYPES = ('pm', 'corrective')   # the two a parked hand job keeps
+TRADES = ('MECH', 'ELEC', 'ELME')
+
+
+@bp.route('/<int:plan_id>/machine-picker', methods=['GET'])
+@jwt_required()
+def machine_picker_machines(plan_id):
+    """Every machine (not scrapped) with its type, berth and 30-day breakdowns —
+    including machines with NO open order, so a job can be added by hand."""
+    from app.models import Equipment
+    from app.services import breakdown_counts
+    from app.services.last_pm import machine_code
+
+    engineer_or_admin_required()
+    _plan_or_404(plan_id)
+    counts = breakdown_counts.load()
+    machines = []
+    for eq in (Equipment.query.filter(Equipment.is_scrapped.is_(False))
+               .order_by(Equipment.name).all()):
+        code = machine_code(eq.name) or machine_code(eq.serial_number)
+        machines.append({
+            'id': eq.id,
+            'name': eq.name,
+            'code': code,
+            'type': eq.equipment_type,
+            'type_label': eq.equipment_type_2 or eq.equipment_type,
+            'type_label_ar': eq.equipment_type_ar,
+            'berth': eq.berth,
+            'status': eq.status,
+            # None = not known yet (board shows "–"), never a made-up 0.
+            'breakdowns': (counts['by_machine'].get(code, 0)
+                           if counts['available'] and code else None),
+        })
+    return jsonify({'status': 'success', 'machines': machines,
+                    'breakdowns': {'available': counts['available'],
+                                   'written_at': counts['written_at'],
+                                   'window_days': counts['window_days']}}), 200
+
+
+def _targets(items, field):
+    if items is None:
+        return []
+    if not isinstance(items, list):
+        raise ValidationError(f'{field} must be a list')
+    if len(items) > MAX_BULK:
+        raise ValidationError(f'At most {MAX_BULK} items in {field}')
+    out = []
+    for item in items:
+        if not isinstance(item, dict):
+            raise ValidationError(f'Each item in {field} must be an object')
+        out.append(_target(item))
+    return out
+
+
+@bp.route('/<int:plan_id>/must-do/bulk', methods=['POST'])
+@jwt_required()
+def bulk_must_do(plan_id):
+    """Apply from the picker: {add: [...], remove: [...]}, each item
+    {sap_order_number} or {defect_id}. Only what the planner CHANGED is sent, so
+    a star the picker never showed (a job already on a day) is never touched.
+    All or nothing: one commit."""
+    user = engineer_or_admin_required()
+    _plan_or_404(plan_id)
+    data = request.get_json(silent=True) or {}
+    add = _targets(data.get('add'), 'add')
+    remove = _targets(data.get('remove'), 'remove')
+    if set(add) & set(remove):
+        raise ValidationError('The same job cannot be added and removed at once')
+
+    for order, defect_id in remove:
+        WorkPlanMustDo.query.filter_by(
+            work_plan_id=plan_id, sap_order_number=order, defect_id=defect_id
+        ).delete()
+    for order, defect_id in dict.fromkeys(add):
+        exists = WorkPlanMustDo.query.filter_by(
+            work_plan_id=plan_id, sap_order_number=order, defect_id=defect_id
+        ).first()
+        if not exists:
+            db.session.add(WorkPlanMustDo(work_plan_id=plan_id, sap_order_number=order,
+                                          defect_id=defect_id, created_by_id=user.id))
+    try:
+        db.session.commit()
+    except IntegrityError:
+        db.session.rollback()
+        raise ValidationError('Another planner changed these stars at the same moment. Try again.')
+    return jsonify({'status': 'success', **_payload(plan_id)}), 200
+
+
+@bp.route('/<int:plan_id>/must-do/manual', methods=['POST'])
+@jwt_required()
+def add_manual_must_do(plan_id):
+    """"+ Add a job by hand" on a machine: a pool job with no SAP order yet,
+    starred ⭐ at once. Kept until done (the sync never deletes a MAN- order);
+    a real SAP order can be linked to it later (link-sap-order)."""
+    import unicodedata
+    from uuid import uuid4
+
+    from app.models import Equipment, SAPWorkOrder
+    from app.utils.manual_jobs import MANUAL_ORDER_PREFIX
+
+    user = engineer_or_admin_required()
+    plan = _plan_or_404(plan_id)
+    data = request.get_json(silent=True) or {}
+
+    description = unicodedata.normalize('NFC', str(data.get('description') or '')).strip()
+    if not description:
+        raise ValidationError('Write what the job is')
+    if len(description) > 500:
+        raise ValidationError('The job text is too long (500 characters at most)')
+    job_type = data.get('job_type')
+    if job_type not in MANUAL_JOB_TYPES:
+        raise ValidationError('job_type must be pm or corrective')
+    try:
+        hours = float(data.get('estimated_hours'))
+    except (TypeError, ValueError):
+        raise ValidationError('Hours must be a number')
+    if not 0.25 <= hours <= 24:
+        raise ValidationError('Hours must be between 0.25 and 24')
+    trade = data.get('work_center') or 'ELME'
+    if trade not in TRADES:
+        raise ValidationError('work_center must be MECH, ELEC or ELME')
+    try:
+        equipment = db.session.get(Equipment, int(data.get('equipment_id')))
+    except (TypeError, ValueError):
+        equipment = None
+    if not equipment or equipment.is_scrapped:
+        raise NotFoundError('Machine not found')
+
+    order_number = f'{MANUAL_ORDER_PREFIX}{plan.id}-H{uuid4().hex[:8]}'
+    db.session.add(SAPWorkOrder(
+        work_plan_id=plan.id,          # tied to the week: the nightly sync only
+        order_number=order_number,     # sweeps box rows, and never MAN- ones
+        order_type='MANUAL',
+        job_type=job_type,
+        equipment_id=equipment.id,
+        description=description,
+        estimated_hours=round(hours, 2),
+        priority='normal',
+        berth=equipment.berth,
+        work_center=trade,
+        status='pending',
+    ))
+    db.session.add(WorkPlanMustDo(work_plan_id=plan.id, sap_order_number=order_number,
+                                  created_by_id=user.id))
+    db.session.commit()
+    return jsonify({'status': 'success', 'order_number': order_number,
+                    **_payload(plan.id)}), 201

@@ -193,6 +193,9 @@ export type {
   MustDoTarget,
   MustDoResponse,
   WeekSupervisorsResponse,
+  PickerMachine,
+  MachinePickerResponse,
+  ManualMustDoInput,
 } from './work-plans.api';
 export { materialsApi } from './materials.api';
 export type {

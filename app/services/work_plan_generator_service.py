@@ -1217,6 +1217,11 @@ def _price_bundle(bundle: Dict[str, Any]) -> None:
         if member.get('source') == 'carry_over':
             member.setdefault('crew', MIN_CREW)
             continue
+        # A hand-typed job (Pick by machine, or one parked from a day): the
+        # planner TYPED its hours. No table knows a job SAP never sent.
+        if member.get('sap_order_type') == 'MANUAL':
+            member.setdefault('crew', MIN_CREW)
+            continue
         family = _get_category(member.get('equipment_type') or '')
         member['estimated_hours'] = hours_for(
             member.get('job_type'),

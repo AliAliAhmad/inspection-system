@@ -1363,6 +1363,30 @@
 - Left: Checklist (3) + Job templates (11) — waiting on Ali's TablePlus count; week plan stays.
 - One-off flake in a full run before the Admin commit (1 error, not reproduced in 2 reruns).
 
+### Pick by machine — 2026-12-04, NOT PUSHED
+- Ali: a button on the board -> machine types -> machine cards -> one machine's open orders, tick,
+  Apply = ⭐ must-do; "+ add a job" when SAP has no order. Mockup BPn4dpMbPoSoRPteJJrfkx approved.
+  Plan `tasks/pick-by-machine.md`. Berth bar "Pick by machine" (`MachinePicker.tsx`,
+  `utils/machine-picker.ts`, 7 tests). Orders = the SAME `/available-jobs` pool, both berths.
+- Cards: orders · hours · breakdowns (BDM, 30 days — Ali OK) · days since last PM; status from the
+  EQT mail. A missing/old list shows grey "Status unknown" / "–", never green or 0.
+- Apply sends ONLY changed rows (`POST /<plan>/must-do/bulk`, one commit) — a star on a job already
+  on a day is never touched. `POST /<plan>/must-do/manual`: a `MAN-<plan>-H…` pool job, starred.
+  `GET /<plan>/machine-picker`: every machine (0-order ones too) + breakdowns.
+- Sync now saves `breakdowns.json` (`app/services/breakdown_counts.py`); fills on the NEXT sync.
+- **FIXED (Ali: "everything not done should be kept"):** the nightly stale sweep deleted hand-typed
+  `MAN-` pool jobs once their week ended (carry-over put them in the box, not in SAP -> deleted).
+  Now skipped. Generate also keeps a hand job's TYPED hours (was re-priced by the table).
+- 16 tests `tests/test_pick_by_machine.py` (sync fix, hours, breakdown save each fail when undone).
+  1817 backend + 1 teardown error (`test_rebuild_returns_immediately`, passes alone), 152 web,
+  web+shared tsc clean. No OTA. **Not checked in a real browser yet.**
+- Types grouped by the app's type CODE (`equipment_type`); the typed name is only the label.
+  A machine missing from a fresh EQT mail shows "Status unknown", never green.
+- Differs from the mockup: hand job type PM/Corrective only (a parked "defect" would be lost), a
+  trade box added, "Already on Tue" dropped (the pool hides placed jobs). Hand job saves on Add.
+- A hand job typed by mistake: no pool delete button — drag it to a day, then delete "typed by
+  mistake". Stars are per week: a kept hand job is unstarred next week.
+
 ### Still open
 - **SAP sync is at 97% of server memory (2026-11-27).** Render Starter = 512 MB (limit 537 MB).
   The 14:06 UTC in-process sync peaked at 519 MB. `flask rebuild-pool` in the shell starts a SECOND
