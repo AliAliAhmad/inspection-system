@@ -1245,6 +1245,12 @@
   foreign-key error on Postgres. Not seen in production yet.
 - 4 tests `tests/test_clear_week_preview_and_lock.py`.
 
+### Knot 4 moves 13 + 14: Job templates + Checklists — 2026-12-04, NOT PUSHED. KNOT 4 DONE.
+- Read-only shell count: 0 job templates, 0 template checklists, 0 checklist answers, 0 jobs from a
+  template. Moved ONLY (no behaviour change): `work_plans_job_templates.py` (11), `work_plans_checklist.py`
+  (3). Routes photo identical (869). **14 of 14 topics · 111 of 111 routes · 1,725 lines** (from 8,036).
+- Switching them off (option C, retire) is a separate step and Ali's call.
+
 ### 43 columns production never had — BUILT 2026-12-04, NOT PUSHED (Ali: "yes, add the missing columns")
 - Found by a read-only check in the Render shell (model columns vs information_schema): 43 columns in
   15 tables built by the Feb migration in an older shape. Only `equipment_restrictions.value` had
