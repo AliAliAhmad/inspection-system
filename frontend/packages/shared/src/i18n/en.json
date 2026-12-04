@@ -2221,6 +2221,18 @@
       "select_day": "Select this day's jobs",
       "select_machine": "Select all jobs of this machine this week"
   },
+  "auto_crew": {
+    "no_crew": "{{what}} has no crew",
+    "this_job": "This job",
+    "auto_crew": "Auto crew",
+    "leave_empty": "Leave empty",
+    "men_off": "{{off}} of {{total}} men on {{what}} are off that day",
+    "keep_crew": "Keep crew",
+    "pick_new": "Pick new crew",
+    "done": "Crew added ({{count}})",
+    "nobody": "Nobody free by the rules for that day — job left without crew",
+    "failed": "Could not add the crew"
+  },
   "week_supervisors": {
     "title": "Supervisors this week",
     "east": "East berth — day",

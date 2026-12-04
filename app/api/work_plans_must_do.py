@@ -156,3 +156,76 @@ def set_week_supervisors(plan_id):
         setattr(plan, slot, user_id)
     db.session.commit()
     return jsonify({'status': 'success', 'supervisors': _supervisors_payload(plan)}), 200
+
+
+# ==================== AUTO CREW ON DROP ====================
+# Ali, 2026-12-04: after a drop (pool -> day, day -> day) the board asks
+# [Auto crew] [Leave empty]; a moved crew with men off that day gets
+# [Keep crew] [Pick new crew]. Same rule as Generate (staff_one_job), so the
+# button can never pick someone Generate would refuse (home berth, off, leave,
+# nights).
+
+def _job_in_plan(plan, job_id):
+    from app.models import WorkPlanDay, WorkPlanJob
+    job = db.session.get(WorkPlanJob, job_id)
+    day = db.session.get(WorkPlanDay, job.work_plan_day_id) if job else None
+    if not job or not day or day.work_plan_id != plan.id:
+        raise NotFoundError('Job not found in this plan')
+    return job, day
+
+
+def _crew_payload(job):
+    return [{'id': a.user_id, 'name': a.user.full_name if a.user else None, 'is_lead': bool(a.is_lead)}
+            for a in job.assignments]
+
+
+@bp.route('/<int:plan_id>/jobs/<int:job_id>/auto-crew', methods=['POST'])
+@jwt_required()
+def auto_crew(plan_id, job_id):
+    """Fill the job's crew + lead by the Worker Assignment Rules, and its
+    supervisor by berth if it has none. `replace: true` takes the current crew
+    off first (their operation-line names go too, as with any removal)."""
+    from app.api.work_plans import _clear_operation_assignments
+    from app.services.crew_change import assert_crew_editable
+    from app.services.place_one import staff_one_job
+    from app.services.week_supervisors import ensure_week_supervisors, fill_missing_supervisors
+
+    engineer_or_admin_required()
+    plan = _plan_or_404(plan_id)
+    job, day = _job_in_plan(plan, job_id)
+    assert_crew_editable(plan, job)
+    replace = bool((request.get_json(silent=True) or {}).get('replace'))
+
+    if job.assignments and not replace:
+        raise ValidationError('This job already has a crew')
+    if replace:
+        for a in list(job.assignments):
+            _clear_operation_assignments(job.id, a.user_id)
+            db.session.delete(a)
+        db.session.flush()
+        db.session.refresh(job)
+
+    picked = staff_one_job(job, day)
+    ensure_week_supervisors(plan)
+    fill_missing_supervisors(plan, [job])
+    db.session.commit()
+    db.session.refresh(job)
+    return jsonify({'status': 'success', 'picked': len(picked), 'crew': _crew_payload(job),
+                    'supervisor_id': job.engineer_id}), 200
+
+
+@bp.route('/<int:plan_id>/jobs/<int:job_id>/crew-check', methods=['GET'])
+@jwt_required()
+def crew_check(plan_id, job_id):
+    """Who of the job's current crew is off, on leave or on nights on its day."""
+    from app.services.day_budget import unavailable_by_date
+
+    engineer_or_admin_required()
+    plan = _plan_or_404(plan_id)
+    job, day = _job_in_plan(plan, job_id)
+    away = set(unavailable_by_date(plan.week_start, plan.week_end).get(day.date, set()))
+    crew = _crew_payload(job)
+    off = [c for c in crew if c['id'] in away]
+    return jsonify({'status': 'success', 'day': day.date.isoformat(), 'crew': crew,
+                    'off': off}), 200
+

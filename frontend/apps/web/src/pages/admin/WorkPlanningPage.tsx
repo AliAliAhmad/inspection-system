@@ -28,6 +28,7 @@ import {
   Switch,
   Tag,
   Popover,
+  notification,
 } from 'antd';
 import {
   PlusOutlined,
@@ -1018,6 +1019,62 @@ export default function WorkPlanningPage() {
     });
   };
 
+  // 👥 Auto crew on drop (Ali, 2026-12-04). The notice STAYS until answered
+  // ("bigger / stays longer"): [Auto crew] [Leave empty] x. Same rule as Generate.
+  const runAutoCrew = async (planId: number, jobId: number, replace: boolean, key: string) => {
+    notification.destroy(key);
+    try {
+      const r = await workPlansApi.autoCrew(planId, jobId, replace);
+      if (r.data.picked > 0) message.success(t('auto_crew.done', { count: r.data.picked }));
+      else message.warning(t('auto_crew.nobody'));
+    } catch (err: any) {
+      message.error(err?.response?.data?.message || t('auto_crew.failed'));
+    } finally {
+      queryClient.invalidateQueries({ queryKey: ['work-plans'] });
+    }
+  };
+
+  const offerAutoCrew = (planId: number, jobId: number | undefined, what?: string) => {
+    if (!jobId || jobId < 0) return;
+    const key = `auto-crew-${jobId}`;
+    notification.open({
+      key, duration: 0, placement: 'bottomRight',
+      message: t('auto_crew.no_crew', { what: what || t('auto_crew.this_job') }),
+      btn: (
+        <Space>
+          <Button size="small" onClick={() => notification.destroy(key)}>{t('auto_crew.leave_empty')}</Button>
+          <Button size="small" type="primary" onClick={() => runAutoCrew(planId, jobId, false, key)}>
+            👥 {t('auto_crew.auto_crew')}
+          </Button>
+        </Space>
+      ),
+    });
+  };
+
+  // After a day -> day move: an empty job is offered Auto crew; a crew with men
+  // off / on leave / on nights that day is offered [Keep crew] [Pick new crew].
+  const checkMovedCrew = async (planId: number, jobId: number, what?: string) => {
+    try {
+      const r = await workPlansApi.crewCheck(planId, jobId);
+      if (r.data.crew.length === 0) { offerAutoCrew(planId, jobId, what); return; }
+      if (r.data.off.length === 0) return;
+      const key = `crew-check-${jobId}`;
+      notification.open({
+        key, duration: 0, placement: 'bottomRight',
+        message: t('auto_crew.men_off', { off: r.data.off.length, total: r.data.crew.length, what: what || t('auto_crew.this_job') }),
+        description: r.data.off.map((m) => m.name).filter(Boolean).join(', '),
+        btn: (
+          <Space>
+            <Button size="small" onClick={() => notification.destroy(key)}>{t('auto_crew.keep_crew')}</Button>
+            <Button size="small" type="primary" onClick={() => runAutoCrew(planId, jobId, true, key)}>
+              👥 {t('auto_crew.pick_new')}
+            </Button>
+          </Space>
+        ),
+      });
+    } catch { /* the check is a courtesy; the move itself already succeeded */ }
+  };
+
   // Move job mutation (for drag between days).
   // Optimistic: the card lands in the target day immediately, then the refetch
   // in onSettled reconciles. No success toast — the card moving IS the feedback.
@@ -1035,7 +1092,10 @@ export default function WorkPlanningPage() {
       return { previous, from };
     },
     onSuccess: (_res, vars, context: any) => {
-      if (context?.from && !context.from[vars.targetDayId]) offerMoveUndo(vars.planId, context.from);
+      if (context?.from && !context.from[vars.targetDayId]) {
+        offerMoveUndo(vars.planId, context.from);
+        checkMovedCrew(vars.planId, vars.jobId);
+      }
     },
     onError: (err: any, _vars, context: any) => {
       if (context?.previous) queryClient.setQueryData(planQueryKey, context.previous);
@@ -1167,6 +1227,7 @@ export default function WorkPlanningPage() {
       return { previous };
     },
     onSuccess: (data: any, vars: any) => {
+      offerAutoCrew(vars.planId, data?.data?.job?.id, data?.data?.job?.equipment_name || vars?.askAbout?.equipmentName);
       const autoAdded = data?.data?.auto_added_defects || 0;
       if (autoAdded > 0) {
         message.success(`+${autoAdded} related defect${autoAdded > 1 ? 's' : ''} auto-added`);
@@ -1230,6 +1291,7 @@ export default function WorkPlanningPage() {
       return { previous };
     },
     onSuccess: (data: any, vars: any) => {
+      offerAutoCrew(vars.planId, data?.data?.job?.id, data?.data?.job?.equipment_name || vars?.askAbout?.equipmentName);
       const autoAdded = data?.data?.auto_added_defects || 0;
       if (autoAdded > 0) {
         message.success(`+${autoAdded} related defect${autoAdded > 1 ? 's' : ''} auto-added`);

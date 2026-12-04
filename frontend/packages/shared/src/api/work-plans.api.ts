@@ -834,6 +834,22 @@ export const workPlansApi = {
     return getApiClient().put<WeekSupervisorsResponse>(`/api/work-plans/${planId}/supervisors`, body);
   },
 
+  /** 👥 Auto crew (Ali, 2026-12-04): fill crew + lead by the Worker Assignment Rules
+   *  (same rule as Generate) and the berth supervisor if none. replace=true swaps the crew. */
+  autoCrew(planId: number, jobId: number, replace = false) {
+    return getApiClient().post<{ status: string; picked: number; supervisor_id: number | null;
+      crew: { id: number; name: string | null; is_lead: boolean }[] }>(
+      `/api/work-plans/${planId}/jobs/${jobId}/auto-crew`, { replace });
+  },
+
+  /** Who of the job's crew is off / on leave / on nights on its (new) day. */
+  crewCheck(planId: number, jobId: number) {
+    return getApiClient().get<{ status: string; day: string;
+      crew: { id: number; name: string | null; is_lead: boolean }[];
+      off: { id: number; name: string | null; is_lead: boolean }[] }>(
+      `/api/work-plans/${planId}/jobs/${jobId}/crew-check`);
+  },
+
   /** 🔒 Lock / unlock every job on one day. */
   lockDay(planId: number, dayId: number, locked: boolean) {
     return getApiClient().post(`/api/work-plans/${planId}/days/${dayId}/lock`, { locked });

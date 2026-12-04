@@ -1245,6 +1245,17 @@
   foreign-key error on Postgres. Not seen in production yet.
 - 4 tests `tests/test_clear_week_preview_and_lock.py`.
 
+### ⭐ Must-do, step 4 of 4 (auto crew on drop) — 2026-12-04, NOT PUSHED. FEATURE DONE.
+- `POST /<plan>/jobs/<job>/auto-crew` (`replace` swaps the crew; line names cleared like any removal)
+  uses `place_one.staff_one_job` = Generate's rule (named lead, home berth, off/leave/nights) + berth
+  supervisor if none; obeys `assert_crew_editable`. `GET .../crew-check` = crew away on the job's day.
+- Board: after a pool drop or SAP schedule a notice that STAYS: [Auto crew] [Leave empty]; after a
+  single day->day move: empty -> same notice, men away -> "2 of 3 off" [Keep crew] [Pick new crew].
+  Bulk/bundle moves do not ask (one notice per job would flood). EN/AR.
+- 6 tests `tests/test_auto_crew.py`. 1796 backend, 142 web, web + mobile tsc clean.
+- **Lead:** only the rule's NAMED lead (or successor) becomes lead, exactly as Generate — a rule with no
+  named lead gives a crew with no lead.
+
 ### ⭐ Must-do, step 3 of 4 (supervisors this week) — 2026-12-04, NOT PUSHED
 - `app/services/week_supervisors.py`: East/West day + Night slots on the week (engineers/admins only),
   a new week copies last week's on first GET; `fill_missing_supervisors` gives a job WITHOUT one its
