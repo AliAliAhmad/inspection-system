@@ -33,6 +33,14 @@ class WorkPlan(db.Model):
     # Generated PDF
     pdf_file_id = db.Column(db.Integer, db.ForeignKey('files.id'))
 
+    # This week's supervisors (Ali, 2026-12-04): one per berth for day work, one
+    # for both berths at night. Engineers. Any job without a supervisor gets the
+    # one for its berth (a both-berth job gets East). Night is stored only: jobs
+    # carry no day/night mark yet. Copied from last week on first read.
+    supervisor_east_id = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=True)
+    supervisor_west_id = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=True)
+    supervisor_night_id = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=True)
+
     # Notes
     notes = db.Column(db.Text)
 
@@ -44,6 +52,7 @@ class WorkPlan(db.Model):
     created_by = db.relationship('User', foreign_keys=[created_by_id])
     published_by = db.relationship('User', foreign_keys=[published_by_id])
     pdf_file = db.relationship('File')
+    must_do = db.relationship('WorkPlanMustDo', cascade='all, delete-orphan', lazy='select')
     days = db.relationship('WorkPlanDay', back_populates='work_plan', cascade='all, delete-orphan', order_by='WorkPlanDay.date')
 
     # Constraints

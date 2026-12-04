@@ -15,7 +15,7 @@ import {
 } from '@ant-design/icons';
 import { useDraggable, useDroppable } from '@dnd-kit/core';
 import { CSS } from '@dnd-kit/utilities';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { workPlansApi, poolFreshnessApi, type AvailablePMJob, type AvailableDefectJob, type SAPWorkOrder } from '@inspection/shared';
 import { getOverdueInfo, isJobOverdue, getOverdueHeat, computeOverdueMax, type OverdueMax } from '../../utils/overdue';
 import { PrmOverdueTag } from './PrmOverdue';
@@ -26,6 +26,7 @@ import { groupByMachine } from '../../utils/pool-groups';
 import { useLanguage } from '../../providers/LanguageProvider';
 import { sapOrderNumber } from '../../utils/sap-order-number';
 import { poolSourceLine } from '../../utils/pool-freshness';
+import { MustDoContext, useMustDo, isMustDo, mustDoTarget } from '../../utils/must-do';
 
 // Priority order for sorting
 const PRIORITY_ORDER: Record<string, number> = {
@@ -124,6 +125,8 @@ function isNewlyArrived(job: any): boolean {
 
 const DraggableJobItemInner: React.FC<DraggableJobItemProps> = ({ job, jobType, onClick, days = [], onQuickSchedule, overdueMax }) => {
   const { isRTL } = useLanguage();
+  const { t } = useTranslation();
+  const mustDo = useMustDo();
   const id = `pool-${jobType}-${job.id || job.equipment?.id || job.defect?.id || job.assignment?.id}`;
 
   const { attributes, listeners, setNodeRef, transform, isDragging } = useDraggable({
@@ -199,6 +202,27 @@ const DraggableJobItemInner: React.FC<DraggableJobItemProps> = ({ job, jobType, 
     >
       {/* Row 1: Equipment name + NEW badge + overdue badge */}
       <div style={{ display: 'flex', alignItems: 'center', gap: 4, marginBottom: 2 }}>
+        {mustDo && mustDoTarget(job) && (
+          // ⭐ must-do (Ali, 2026-12-04). The pointer/mouse/touch stops keep a tap
+          // from starting a drag — the board listens to Mouse + Touch sensors.
+          <Tooltip title={t(mustDo.isMustDo(job) ? 'must_do.unstar' : 'must_do.star')}>
+            <span
+              role="button"
+              aria-pressed={mustDo.isMustDo(job)}
+              aria-label={t(mustDo.isMustDo(job) ? 'must_do.unstar' : 'must_do.star')}
+              onPointerDown={(e) => e.stopPropagation()}
+              onMouseDown={(e) => e.stopPropagation()}
+              onTouchStart={(e) => e.stopPropagation()}
+              onClick={(e) => { e.stopPropagation(); mustDo.toggle(job); }}
+              style={{
+                cursor: 'pointer', fontSize: 15, lineHeight: 1, flexShrink: 0,
+                color: mustDo.isMustDo(job) ? '#faad14' : '#bfbfbf',
+              }}
+            >
+              {mustDo.isMustDo(job) ? '★' : '☆'}
+            </span>
+          </Tooltip>
+        )}
         <div style={{
           fontWeight: 700, fontSize: 15, flex: 1,
           overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: '#262626',
@@ -351,6 +375,30 @@ export const JobsPool: React.FC<JobsPoolProps> = ({
   // Pool B (2026-12-04): only work a crew can really do — parts here, machine available.
   const { t } = useTranslation();
   const [readyOnly, setReadyOnly] = useState(false);
+  // ⭐ must-do (Ali, 2026-12-04): saved on the week, Generate places them first.
+  const [mustDoOnly, setMustDoOnly] = useState(false);
+  const queryClient = useQueryClient();
+  const mustDoKey = ['work-plan-must-do', planId];
+  const { data: mustDoData } = useQuery({
+    queryKey: mustDoKey,
+    queryFn: () => workPlansApi.getMustDo(planId!).then(r => r.data),
+    enabled: !!planId,
+  });
+  const mustDoMutation = useMutation({
+    mutationFn: ({ job, on }: { job: any; on: boolean }) => {
+      const target = mustDoTarget(job)!;
+      return (on ? workPlansApi.addMustDo(planId!, target) : workPlansApi.removeMustDo(planId!, target))
+        .then(r => r.data);
+    },
+    onSuccess: (data) => queryClient.setQueryData(mustDoKey, data),
+  });
+  const mustDoApi = useMemo(() => ({
+    isMustDo: (job: any) => isMustDo(job, mustDoData),
+    toggle: (job: any) => {
+      if (!planId || !mustDoTarget(job)) return;
+      mustDoMutation.mutate({ job, on: !isMustDo(job, mustDoData) });
+    },
+  }), [mustDoData, planId, mustDoMutation]);
   // Pool C (2026-12-04): OFF until the planner turns it on; the browser remembers.
   const [groupMachines, setGroupMachines] = useState<boolean>(() => {
     try { return window.localStorage.getItem('wp.pool.groupByMachine') === '1'; } catch { return false; }
@@ -450,6 +498,7 @@ export const JobsPool: React.FC<JobsPoolProps> = ({
         hiddenNotReady += 1;
         return false;
       }
+      if (mustDoOnly && !isMustDo(job, mustDoData)) return false;
       // Text search filter
       if (searchText) {
         const search = searchText.toLowerCase();
@@ -581,7 +630,7 @@ export const JobsPool: React.FC<JobsPoolProps> = ({
              calendarCount: prmCalendar.length,
              hiddenNotReady };
   }, [availableJobs, searchText, equipmentFilter, equipmentTypeFilter, priorityFilter, startFilter, prmSubTab, tradeFilter,
-      readyOnly, partsData, stoppedMachines, eqtData]);
+      readyOnly, partsData, stoppedMachines, eqtData, mustDoOnly, mustDoData]);
 
   // Worst overdue (per unit) across the pool — normalises the overdue heat so the
   // most-overdue pool items run hot, consistent with the day-column heat scale.
@@ -597,11 +646,20 @@ export const JobsPool: React.FC<JobsPoolProps> = ({
   // headline badge shows, so it stops moving when the sub-tab changes.
   const totalCount = prmAllCount + defectCount;
 
+  // ⭐ how many and how heavy, across the WHOLE pool (not just this tab/filter).
+  const mustDoSummary = useMemo(() => {
+    const all = [...(availableJobs?.sap_orders || []), ...(availableJobs?.defect_jobs || [])] as any[];
+    const starred = all.filter((j) => isMustDo(j, mustDoData));
+    const hours = starred.reduce((sum, j) => sum + (Number(j.estimated_hours) || 0), 0);
+    return { count: starred.length, hours: Math.round(hours * 10) / 10 };
+  }, [availableJobs, mustDoData]);
+
   // Get current jobs based on active tab
   const currentJobs = activeTab === 'prm' ? prmJobs : defectJobs;
   const currentJobType = activeTab === 'prm' ? 'sap' : 'defect';
 
   return (
+    <MustDoContext.Provider value={planId ? mustDoApi : null}>
     <div
       ref={setPoolDropRef}
       style={embedded ? {
@@ -801,6 +859,14 @@ export const JobsPool: React.FC<JobsPoolProps> = ({
                     ✅ {t('parts_tag.ready')}
                   </Button>
                 </Tooltip>
+                {planId && (
+                  <Tooltip title={t('must_do.only_tip')}>
+                    <Button size="small" type={mustDoOnly ? 'primary' : 'default'}
+                      onClick={() => setMustDoOnly(!mustDoOnly)} style={{ fontSize: 10 }}>
+                      ⭐ {t('must_do.count', { count: mustDoSummary.count, hours: mustDoSummary.hours })}
+                    </Button>
+                  </Tooltip>
+                )}
                 <Button size="small" type={groupMachines ? 'primary' : 'default'}
                   onClick={toggleGroupMachines} style={{ fontSize: 10 }}>
                   ▦ {t('pool_groups.toggle')}
@@ -965,6 +1031,7 @@ export const JobsPool: React.FC<JobsPoolProps> = ({
         </>
       )}
     </div>
+    </MustDoContext.Provider>
   );
 };
 

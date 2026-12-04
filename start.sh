@@ -209,6 +209,39 @@ with app.app_context():
             print(f'{tbl}.{col} not relaxed: {e}')
     print('old-name columns copied and relaxed')
 
+    # Must-do marks per week + the week's supervisors (2026-12-04). Same as
+    # migration z6a7b8c9d0e1. NO DOUBLE QUOTES.
+    try:
+        db.session.execute(text('''
+            CREATE TABLE IF NOT EXISTS work_plan_must_do (
+                id SERIAL PRIMARY KEY,
+                work_plan_id INTEGER NOT NULL REFERENCES work_plans(id),
+                sap_order_number VARCHAR(50),
+                defect_id INTEGER REFERENCES defects(id),
+                created_by_id INTEGER NOT NULL REFERENCES users(id),
+                created_at TIMESTAMP DEFAULT NOW() NOT NULL,
+                CONSTRAINT uq_must_do_order UNIQUE (work_plan_id, sap_order_number),
+                CONSTRAINT uq_must_do_defect UNIQUE (work_plan_id, defect_id),
+                CONSTRAINT check_must_do_one_target CHECK (
+                    (sap_order_number IS NOT NULL AND defect_id IS NULL) OR
+                    (sap_order_number IS NULL AND defect_id IS NOT NULL))
+            )
+        '''))
+        db.session.execute(text('CREATE INDEX IF NOT EXISTS ix_work_plan_must_do_work_plan_id ON work_plan_must_do (work_plan_id)'))
+        db.session.commit()
+        print('work_plan_must_do table ensured')
+    except Exception as e:
+        db.session.rollback()
+        print(f'work_plan_must_do not created: {e}')
+    for col in ('supervisor_east_id', 'supervisor_west_id', 'supervisor_night_id'):
+        try:
+            db.session.execute(text(f'ALTER TABLE work_plans ADD COLUMN IF NOT EXISTS {col} INTEGER REFERENCES users(id)'))
+            db.session.commit()
+        except Exception as e:
+            db.session.rollback()
+            print(f'work_plans.{col} not added: {e}')
+    print('week supervisors ensured')
+
     # Machine blocks: allow blackout (the Feb table allowed only its own types).
     try:
         types = ('blackout', 'crew_size', 'skill_required', 'shift_only', 'time_window',

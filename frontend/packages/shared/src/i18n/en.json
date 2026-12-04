@@ -2219,6 +2219,12 @@
       "select_day": "Select this day's jobs",
       "select_machine": "Select all jobs of this machine this week"
   },
+  "must_do": {
+    "star": "Mark must-do this week (Generate places it first)",
+    "unstar": "Remove must-do",
+    "count": "{{count}} must-do · {{hours}} h",
+    "only_tip": "Show only must-do jobs. Generate places them first, then fills the week."
+  },
   "parts_tag": {
       "waiting": "Parts",
       "check": "Parts?",

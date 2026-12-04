@@ -236,6 +236,7 @@ def create_app(config_name='development'):
     from app.api import work_plans_exports  # noqa: F401
     from app.api import work_plans_generation  # noqa: F401
     from app.api import work_plans_checklist  # noqa: F401
+    from app.api import work_plans_must_do  # noqa: F401
     from app.api import work_plans_job_templates  # noqa: F401
     from app.api import work_plans_ai  # noqa: F401
     from app.api import work_plans_admin_tools  # noqa: F401

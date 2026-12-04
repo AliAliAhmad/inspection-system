@@ -89,6 +89,17 @@ export interface SAPImportResponse {
   errors: string[];
 }
 
+/** ⭐ must-do: exactly one of these. */
+export type MustDoTarget = { sap_order_number: string } | { defect_id: number };
+
+export interface MustDoResponse {
+  status: string;
+  must_do: { id: number; sap_order_number: string | null; defect_id: number | null;
+             created_by_name: string | null; created_at: string | null }[];
+  order_numbers: string[];
+  defect_ids: number[];
+}
+
 export const workPlansApi = {
   // Work Plans
   list(params?: WorkPlanListParams) {
@@ -791,6 +802,21 @@ export const workPlansApi = {
   /** 🔒 Lock / unlock one job against Generate, Re-generate and Reject. */
   lockJob(planId: number, jobId: number, locked: boolean) {
     return getApiClient().post(`/api/work-plans/${planId}/jobs/${jobId}/lock`, { locked });
+  },
+
+  /** ⭐ The week's must-do marks (Ali, 2026-12-04): Generate places them first. */
+  getMustDo(planId: number) {
+    return getApiClient().get<MustDoResponse>(`/api/work-plans/${planId}/must-do`);
+  },
+
+  /** ⭐ Star one pool item: a SAP order by its number, or an app defect by its id. */
+  addMustDo(planId: number, target: MustDoTarget) {
+    return getApiClient().post<MustDoResponse>(`/api/work-plans/${planId}/must-do`, target);
+  },
+
+  /** ⭐ Un-star one pool item. */
+  removeMustDo(planId: number, target: MustDoTarget) {
+    return getApiClient().delete<MustDoResponse>(`/api/work-plans/${planId}/must-do`, { data: target });
   },
 
   /** 🔒 Lock / unlock every job on one day. */

@@ -190,6 +190,8 @@ export type {
   PlanJobSubTasks,
   OperationAction,
   OperationsProgress,
+  MustDoTarget,
+  MustDoResponse,
 } from './work-plans.api';
 export { materialsApi } from './materials.api';
 export type {

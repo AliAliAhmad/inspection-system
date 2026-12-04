@@ -1245,6 +1245,19 @@
   foreign-key error on Postgres. Not seen in production yet.
 - 4 tests `tests/test_clear_week_preview_and_lock.py`.
 
+### ⭐ Must-do, step 1 of 4 (marks only) — 2026-12-04, NOT PUSHED
+- Ali: "i choose what i will do this week so you add". Plan (grilled): `.claude/plans/zippy-mixing-…md`.
+  ⭐ marks go FIRST in Generate (step 2), weekly supervisors (step 3), auto crew on drop (step 4).
+- Step 1: table `work_plan_must_do` (order number OR defect id, per week) + `work_plans.supervisor_
+  east/west/night_id`; migration `z6a7b8c9d0e1` + start.sh. Routes in own file `work_plans_must_do.py`
+  (GET/POST/DELETE `/<plan>/must-do`, planners only, draft or published). Pool card ☆/★ (tap never
+  drags), "⭐ N must-do · H h" filter button. `utils/must-do.ts` (3 tests). Nothing READS the marks yet.
+- 6 + 2 backend tests. 1780 backend, 141 web, web + shared tsc clean.
+
+### Phone update sent — 2026-12-04 (Tomorrow card, My plan B)
+- OTA group `894aed1f-a7ff-4d03-811b-79cc9d336f03` on `preview` (runtime 1.0.0, both platforms), from
+  commit `d1d13fc`. Mobile tsc clean. Carries all shared-package changes since `dda791c`.
+
 ### Knot 4 moves 13 + 14: Job templates + Checklists — 2026-12-04, NOT PUSHED. KNOT 4 DONE.
 - Read-only shell count: 0 job templates, 0 template checklists, 0 checklist answers, 0 jobs from a
   template. Moved ONLY (no behaviour change): `work_plans_job_templates.py` (11), `work_plans_checklist.py`
