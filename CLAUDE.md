@@ -1245,6 +1245,11 @@
   foreign-key error on Postgres. Not seen in production yet.
 - 4 tests `tests/test_clear_week_preview_and_lock.py`.
 
+### Knot 4 move 12: AI → `work_plans_ai.py` — 2026-12-04
+- Move only: 20 `/ai/` routes (Ali: keep them all, just move). Route photo identical.
+- Left: Checklist (3) + Job templates (11) — waiting on Ali's TablePlus count; week plan stays.
+- One-off flake in a full run before the Admin commit (1 error, not reproduced in 2 reruns).
+
 ### Still open
 - **SAP sync is at 97% of server memory (2026-11-27).** Render Starter = 512 MB (limit 537 MB).
   The 14:06 UTC in-process sync peaked at 519 MB. `flask rebuild-pool` in the shell starts a SECOND

@@ -81,3 +81,4 @@ Starting point 2026-11-25: `work_plans.py` = **8,036 lines, 122 routes**, 0 of 1
 | 2026-12-04 | Settings: capacity ×4, skills ×6, restrictions ×4 → `work_plans_settings.py` | 9 | 71 | 3,513 | routes photo identical; 0 added, all 373 removed lines in the new file |
 | 2026-12-04 | Inspections view: day, week, day equipment → `work_plans_inspections_view.py` | 10 | 74 | 3,298 | routes photo identical; 0 added, all 176 removed lines in the new file; 1711 backend |
 | 2026-12-04 | Admin tools: debug, cleanup duplicates, clear jobs → `work_plans_admin_tools.py` | 11 | 77 | 3,087 | routes photo identical; 0 added, all 178 removed lines in the new file; 1717 backend |
+| 2026-12-04 | AI ×20 → `work_plans_ai.py` (move only, Ali: keep them all) | 12 | 97 | 2,367 | routes photo identical; 0 added, all 575 removed lines in the new file; 1723 backend |
