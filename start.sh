@@ -115,6 +115,115 @@ with app.app_context():
         db.session.rollback()
         print('users.home_berth already exists')
 
+    # The 43 model columns production never got (2026-12-04). Same list as
+    # migration y5z6a7b8c9d0. NULL-able, model default as server default.
+    # NO DOUBLE QUOTES (this whole block is inside python -c double quotes).
+    q = chr(39)
+    for tbl, col, typ in (
+        ('capacity_configs', 'break_after_hours', 'DOUBLE PRECISION DEFAULT 4'),
+        ('capacity_configs', 'break_duration_minutes', 'INTEGER DEFAULT 60'),
+        ('capacity_configs', 'concurrent_jobs_allowed', 'INTEGER DEFAULT 1'),
+        ('capacity_configs', 'shift', 'VARCHAR(20)'),
+        ('compensatory_leaves', 'comp_days_earned', 'DOUBLE PRECISION'),
+        ('compensatory_leaves', 'expires_at', 'DATE'),
+        ('compensatory_leaves', 'hours_worked', 'DOUBLE PRECISION'),
+        ('compensatory_leaves', 'used_in_leave_id', 'INTEGER'),
+        ('compensatory_leaves', 'work_date', 'DATE'),
+        ('equipment_restrictions', 'value', 'JSON'),
+        ('job_template_checklists', 'question', 'TEXT'),
+        ('leave_approval_levels', 'decision_at', 'TIMESTAMP'),
+        ('leave_approval_levels', 'notes', 'TEXT'),
+        ('leave_balance_history', 'adjusted_by_id', 'INTEGER'),
+        ('leave_balance_history', 'amount', 'DOUBLE PRECISION'),
+        ('leave_balance_history', 'leave_id', 'INTEGER'),
+        ('leave_blackouts', 'date_from', 'DATE'),
+        ('leave_blackouts', 'date_to', 'DATE'),
+        ('leave_blackouts', 'exception_user_ids', 'JSON'),
+        ('leave_calendar', 'is_working_day', 'BOOLEAN DEFAULT FALSE'),
+        ('leave_encashments', 'amount_per_day', 'DOUBLE PRECISION'),
+        ('leave_encashments', 'days_encashed', 'DOUBLE PRECISION'),
+        ('leave_encashments', 'notes', 'TEXT'),
+        ('leave_encashments', 'paid_at', 'TIMESTAMP'),
+        ('leave_encashments', 'requested_at', 'TIMESTAMP'),
+        ('leave_policies', 'accrual_rate', 'DOUBLE PRECISION'),
+        ('leave_policies', 'accrual_type', 'VARCHAR(20) DEFAULT ' + q + 'yearly' + q),
+        ('leave_policies', 'annual_allowance', 'INTEGER'),
+        ('leave_policies', 'carry_over_enabled', 'BOOLEAN DEFAULT FALSE'),
+        ('leave_policies', 'carry_over_expiry_months', 'INTEGER DEFAULT 3'),
+        ('leave_policies', 'carry_over_max_days', 'INTEGER DEFAULT 5'),
+        ('leave_policies', 'emergency_allowance', 'INTEGER DEFAULT 5'),
+        ('leave_policies', 'min_tenure_months', 'INTEGER DEFAULT 0'),
+        ('leave_policies', 'negative_balance_allowed', 'BOOLEAN DEFAULT FALSE'),
+        ('leave_policies', 'negative_balance_max', 'INTEGER DEFAULT 0'),
+        ('leave_policies', 'probation_allowance', 'INTEGER DEFAULT 0'),
+        ('leave_policies', 'probation_months', 'INTEGER DEFAULT 3'),
+        ('leave_policies', 'sick_allowance', 'INTEGER DEFAULT 15'),
+        ('leave_types', 'advance_notice_days', 'INTEGER DEFAULT 0'),
+        ('leave_types', 'max_per_year', 'INTEGER'),
+        ('work_plan_versions', 'change_type', 'VARCHAR(30)'),
+        ('worker_skills', 'document_file_id', 'INTEGER'),
+        ('worker_skills', 'is_verified', 'BOOLEAN DEFAULT FALSE'),
+    ):
+        try:
+            db.session.execute(text(f'ALTER TABLE {tbl} ADD COLUMN IF NOT EXISTS {col} {typ}'))
+            db.session.commit()
+        except Exception as e:
+            db.session.rollback()
+            print(f'{tbl}.{col} not added: {e}')
+    print('43-column patch applied')
+
+    # Old names hold the same facts: copy old -> new only where new is empty
+    # (never overwrites, never undoes an app edit), then let the old ones be
+    # empty so a save from the app is not refused. Same lists as y5z6a7b8c9d0.
+    for tbl, old, new in (
+        ('compensatory_leaves', 'earned_date', 'work_date'),
+        ('compensatory_leaves', 'earned_days', 'comp_days_earned'),
+        ('compensatory_leaves', 'earned_hours', 'hours_worked'),
+        ('job_template_checklists', 'question_text', 'question'),
+        ('leave_balance_history', 'change_amount', 'amount'),
+        ('leave_blackouts', 'start_date', 'date_from'),
+        ('leave_blackouts', 'end_date', 'date_to'),
+        ('leave_encashments', 'requested_days', 'days_encashed'),
+        ('leave_policies', 'annual_entitlement', 'annual_allowance'),
+    ):
+        try:
+            db.session.execute(text(f'UPDATE {tbl} SET {new} = {old} WHERE {new} IS NULL AND {old} IS NOT NULL'))
+            db.session.commit()
+        except Exception as e:
+            db.session.rollback()
+            print(f'{tbl}.{new} not copied from {old}: {e}')
+    for tbl, col in (
+        ('compensatory_leaves', 'earned_date'), ('compensatory_leaves', 'earned_days'),
+        ('compensatory_leaves', 'earned_hours'), ('compensatory_leaves', 'remaining_days'),
+        ('job_template_checklists', 'question_text'),
+        ('leave_balance_history', 'change_amount'), ('leave_balance_history', 'year'),
+        ('leave_blackouts', 'start_date'), ('leave_blackouts', 'end_date'),
+        ('leave_encashments', 'requested_days'), ('leave_encashments', 'year'),
+        ('leave_policies', 'annual_entitlement'), ('leave_policies', 'leave_type_id'),
+    ):
+        try:
+            db.session.execute(text(f'ALTER TABLE {tbl} ALTER COLUMN {col} DROP NOT NULL'))
+            db.session.commit()
+        except Exception as e:
+            db.session.rollback()
+            print(f'{tbl}.{col} not relaxed: {e}')
+    print('old-name columns copied and relaxed')
+
+    # Machine blocks: allow blackout (the Feb table allowed only its own types).
+    try:
+        types = ('blackout', 'crew_size', 'skill_required', 'shift_only', 'time_window',
+                 'skill_requirement', 'capacity_limit', 'certification_required',
+                 'safety', 'operational', 'other')
+        allowed = ', '.join(q + t + q for t in types)
+        db.session.execute(text('ALTER TABLE equipment_restrictions DROP CONSTRAINT IF EXISTS check_equipment_restriction_type'))
+        db.session.execute(text('ALTER TABLE equipment_restrictions DROP CONSTRAINT IF EXISTS check_restriction_type'))
+        db.session.execute(text(f'ALTER TABLE equipment_restrictions ADD CONSTRAINT check_restriction_type CHECK (restriction_type IN ({allowed}))'))
+        db.session.commit()
+        print('equipment_restrictions type check allows blackout')
+    except Exception as e:
+        db.session.rollback()
+        print(f'equipment_restrictions type check not changed: {e}')
+
     for col_name, col_type in (('system_status', 'VARCHAR(64)'),
                                ('app_work_state', 'VARCHAR(20)')):
         try:

@@ -1245,6 +1245,22 @@
   foreign-key error on Postgres. Not seen in production yet.
 - 4 tests `tests/test_clear_week_preview_and_lock.py`.
 
+### 43 columns production never had — BUILT 2026-12-04, NOT PUSHED (Ali: "yes, add the missing columns")
+- Found by a read-only check in the Render shell (model columns vs information_schema): 43 columns in
+  15 tables built by the Feb migration in an older shape. Only `equipment_restrictions.value` had
+  actually crashed (Generate). Would crash on first use: Split job + restore version
+  (`work_plan_versions.change_type`), leave settings screens, capacity rules, worker skills, template
+  checklist `question`, machine blocks.
+- Migration `y5z6a7b8c9d0` + the same list in start.sh (`ADD COLUMN IF NOT EXISTS`): NULL-able, model
+  default as server default, no DB foreign keys. equipment_restrictions type check now allows the old
+  AND the model's types (incl. `blackout`). 7 tests `tests/test_migration_43_columns.py`. 1751 pass.
+- A 2nd read-only check found 13 OLD-named NOT NULL columns holding the same facts (question_text,
+  start_date/end_date, earned_*, change_amount, requested_days, annual_entitlement, year,
+  remaining_days, leave_type_id). Copied old -> new ONLY where new is empty (never overwrites an app
+  edit), then made NULL-able so saves work. `annual_allowance` gets no default so the real
+  entitlement is copied in. 10 tests. 1754 pass. After deploy: check the log for
+  `43-column patch applied` and `old-name columns copied and relaxed` with no `not added/relaxed`.
+
 ### Engineer stars + EPI — FIXED 2026-12-04, NOT PUSHED
 - The nightly 11 PM star job failed for EVERY engineer (`no property "plan_date"`), caught per user
   and logged as a warning — so engineers have had NO daily stars, and the leaderboard EPI for an
@@ -1277,8 +1293,7 @@
   column and its check allows only time_window/skill_requirement/capacity_limit/certification_required/
   safety/operational/other. Now it selects only equipment_id/start/end/is_permanent. Test drops `value`
   and fails on the old code (verified). 1724 backend pass.
-- **Still true:** a blackout CANNOT be saved in production (no `blackout` in the DB check, model/table
-  differ). Fixing it needs a migration — Ali's call. Until then the blackout rule blocks nothing.
+- Blackout save: fixed by the 43-column migration (type check + `value`).
 
 ### Knot 4 move 12: AI → `work_plans_ai.py` — 2026-12-04
 - Move only: 20 `/ai/` routes (Ali: keep them all, just move). Route photo identical.
