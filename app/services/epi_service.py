@@ -208,7 +208,7 @@ class EPIService:
         start_dt = datetime.combine(start_date, datetime.min.time())
 
         # Completion: % of work plan jobs completed
-        days = WorkPlanDay.query.filter(WorkPlanDay.plan_date >= start_date).all()
+        days = WorkPlanDay.query.filter(WorkPlanDay.date >= start_date).all()
         day_ids = [d.id for d in days]
 
         total_jobs = 0
@@ -216,11 +216,12 @@ class EPIService:
         equipment_ids = set()
         if day_ids:
             jobs = WorkPlanJob.query.filter(
-                WorkPlanJob.day_id.in_(day_ids),
+                WorkPlanJob.work_plan_day_id.in_(day_ids),
                 WorkPlanJob.engineer_id == user_id
             ).all()
             total_jobs = len(jobs)
-            completed_jobs = sum(1 for j in jobs if j.status in ('completed', 'verified'))
+            # A job has no status of its own; its tracking row says whether it finished.
+            completed_jobs = sum(1 for j in jobs if j.tracking and j.tracking.status == 'completed')
             equipment_ids = set(j.equipment_id for j in jobs if j.equipment_id)
 
         completion = (completed_jobs / total_jobs * 20) if total_jobs > 0 else 0
@@ -236,13 +237,14 @@ class EPIService:
         quality = min(20, (float(avg_stars) / 5.0) * 20)
 
         # Timeliness: % of reviews done same-day
+        # His reviews of days in the period; on time = submitted on the day it covers.
         reviews = WorkPlanDailyReview.query.filter(
-            WorkPlanDailyReview.reviewer_id == user_id,
-            WorkPlanDailyReview.created_at >= start_dt
+            WorkPlanDailyReview.engineer_id == user_id,
+            WorkPlanDailyReview.date >= start_date
         ).all()
         same_day = sum(1 for r in reviews
-                       if r.created_at and r.review_date
-                       and r.created_at.date() == r.review_date)
+                       if r.submitted_at and r.date
+                       and r.submitted_at.date() == r.date)
         timeliness = (same_day / len(reviews) * 20) if reviews else 0
 
         # Contribution: plans published + escalations resolved

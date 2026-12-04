@@ -1245,6 +1245,17 @@
   foreign-key error on Postgres. Not seen in production yet.
 - 4 tests `tests/test_clear_week_preview_and_lock.py`.
 
+### Engineer stars + EPI — FIXED 2026-12-04, NOT PUSHED
+- The nightly 11 PM star job failed for EVERY engineer (`no property "plan_date"`), caught per user
+  and logged as a warning — so engineers have had NO daily stars, and the leaderboard EPI for an
+  engineer crashed. Same names in both files: `plan_date`/`day_id`/`job.status`/`reviewer_id`/
+  `review_date`/assignment `job_id`.
+- Meaning now: a job is finished when its TRACKING says `completed` (a job has no status; 'verified'
+  never existed). Star 2 = his review OF that day is `submitted`. EPI timeliness = review submitted
+  on the day it covers (night-shift reviews done after midnight count late).
+- Past days are NOT back-filled; stars start from tonight's run. 8 tests `tests/test_stars_and_epi.py`
+  (5 fail on the old code). 1744 backend pass.
+
 ### 23 pages that crashed on open — FIXED 2026-12-04, NOT PUSHED
 - Live: daily-review AI panels 500'd (2026-12-03 19:26 UTC). A crawl of every GET route as admin found
   the rest. Causes: names that never existed (`reviewed_by_id`, tracking `date`/`shift`, `day_date`,
@@ -1257,8 +1268,7 @@
   (23 routes). `tests/test_daily_review_ai_routes.py` reaches the deep branches. 1736 backend pass.
 - **Not fixed, reported:** `POST /api/performance/interventions/reduce-workload` reads an assignment
   `status` that does not exist (changes data -> Ali's call); `GET /api/materials/reports/export` is
-  an empty `pass`; `rating_calculation_service` / `epi_service` read `plan_date`, `day_id`,
-  `job.status` — engineer stars and EPI may be silently wrong (bonus-related -> ask first).
+  an empty `pass`. (Stars/EPI: fixed, see above.)
   POST routes and production-only missing columns are not covered by the crawl.
 
 ### Generate crashed (500) — FIXED 2026-12-04, NOT PUSHED

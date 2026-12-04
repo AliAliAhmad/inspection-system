@@ -217,27 +217,30 @@ class RatingCalculationService:
         }
 
         # Star 1: Plan Completion >= 90%
-        days = WorkPlanDay.query.filter_by(plan_date=target_date).all()
+        days = WorkPlanDay.query.filter_by(date=target_date).all()
         day_ids = [d.id for d in days]
 
         if day_ids:
             jobs = WorkPlanJob.query.filter(
-                WorkPlanJob.day_id.in_(day_ids),
+                WorkPlanJob.work_plan_day_id.in_(day_ids),
                 WorkPlanJob.engineer_id == engineer_id
             ).all()
 
             if jobs:
                 total = len(jobs)
-                completed = sum(1 for j in jobs if j.status in ('completed', 'verified'))
+                # A job has no status of its own; its tracking row says whether it finished.
+                completed = sum(1 for j in jobs if j.tracking and j.tracking.status == 'completed')
                 completion_rate = completed / total
                 stars['star_1'] = completion_rate >= 0.9
 
         # Star 2: Reviews Complete — all assigned reviews done today
         # Check work plan daily reviews for this engineer
         from app.models.work_plan_daily_review import WorkPlanDailyReview
+        # His review OF this day, and it was submitted (not just opened).
         reviews = WorkPlanDailyReview.query.filter(
-            WorkPlanDailyReview.reviewer_id == engineer_id,
-            func.date(WorkPlanDailyReview.created_at) == target_date
+            WorkPlanDailyReview.engineer_id == engineer_id,
+            WorkPlanDailyReview.date == target_date,
+            WorkPlanDailyReview.status == 'submitted'
         ).all()
         # If there are any reviews, consider this done (engineer reviewed)
         if reviews:
@@ -247,7 +250,7 @@ class RatingCalculationService:
         # Check if any assessment on this engineer's machines went to 'stop' today
         if day_ids:
             engineer_jobs = WorkPlanJob.query.filter(
-                WorkPlanJob.day_id.in_(day_ids),
+                WorkPlanJob.work_plan_day_id.in_(day_ids),
                 WorkPlanJob.engineer_id == engineer_id
             ).all()
             equipment_ids = list(set(j.equipment_id for j in engineer_jobs if j.equipment_id))
@@ -277,7 +280,7 @@ class RatingCalculationService:
                 team_user_ids = db.session.query(
                     WorkPlanAssignment.user_id
                 ).filter(
-                    WorkPlanAssignment.job_id.in_(engineer_job_ids)
+                    WorkPlanAssignment.work_plan_job_id.in_(engineer_job_ids)
                 ).distinct().all()
                 team_user_ids = [u[0] for u in team_user_ids]
 
