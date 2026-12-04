@@ -9,7 +9,6 @@ as an exception or as a 500 whose message says "is not defined".
 from datetime import date, timedelta
 
 import pytest
-from sqlalchemy.exc import AmbiguousForeignKeysError
 
 from app.models import WorkPlan
 from tests.conftest import get_auth_header
@@ -45,15 +44,10 @@ def plan(db_session, admin_user):
     ('get', '/api/work-plans/{id}/download-pdf'),
     ('get', '/api/work-plans/{id}/pdf/day/2026-11-30'),
     ('get', '/api/work-plans/email/recipients'),
-    # PRE-EXISTING, found by this test (2026-11-29), NOT caused by the move:
-    # the query joins work_plan_jobs and work_plan_job_trackings, which have two
-    # foreign keys between them, so SQLAlchemy cannot pick one. These two
-    # reports crash on every call. strict=True: the day it is fixed, this flags.
-    pytest.param('get', '/api/work-plans/reports/performance', marks=pytest.mark.xfail(
-        raises=AmbiguousForeignKeysError, strict=True, reason='pre-existing join bug')),
+    # Crashed on every call until 2026-12-04 (job<->tracking join named no link).
+    ('get', '/api/work-plans/reports/performance'),
     ('get', '/api/work-plans/reports/completion'),
-    pytest.param('get', '/api/work-plans/reports/time-accuracy', marks=pytest.mark.xfail(
-        raises=AmbiguousForeignKeysError, strict=True, reason='pre-existing join bug')),
+    ('get', '/api/work-plans/reports/time-accuracy'),
     ('get', '/api/work-plans/reports/export/{id}'),
 ])
 def test_each_moved_route_answers_without_a_missing_name(client, admin_user, plan, method, url, monkeypatch):

@@ -1245,6 +1245,22 @@
   foreign-key error on Postgres. Not seen in production yet.
 - 4 tests `tests/test_clear_week_preview_and_lock.py`.
 
+### 23 pages that crashed on open — FIXED 2026-12-04, NOT PUSHED
+- Live: daily-review AI panels 500'd (2026-12-03 19:26 UTC). A crawl of every GET route as admin found
+  the rest. Causes: names that never existed (`reviewed_by_id`, tracking `date`/`shift`, `day_date`,
+  `day_id`/`plan_id`, `WorkPlanJobAssignment`, `lead_id`/`team_member_ids`), `defects.equipment_id`
+  (now the defects.py rule: inspection OR equipment_id_direct), job<->tracking and leave<->user joins
+  that named no link, Decimal maths, and `/api/users/<id>` missing `get_current_user` (admin-or-self
+  check now runs; it 500'd for everyone before). `User.hire_date` does not exist -> the code's own
+  0-months fallback.
+- `tests/test_no_get_route_crashes.py` opens every GET route with real ids; fails on the old code
+  (23 routes). `tests/test_daily_review_ai_routes.py` reaches the deep branches. 1736 backend pass.
+- **Not fixed, reported:** `POST /api/performance/interventions/reduce-workload` reads an assignment
+  `status` that does not exist (changes data -> Ali's call); `GET /api/materials/reports/export` is
+  an empty `pass`; `rating_calculation_service` / `epi_service` read `plan_date`, `day_id`,
+  `job.status` — engineer stars and EPI may be silently wrong (bonus-related -> ask first).
+  POST routes and production-only missing columns are not covered by the crawl.
+
 ### Generate crashed (500) — FIXED 2026-12-04, NOT PUSHED
 - Caused by Settings B last night: `blocked_days` loaded the whole `EquipmentRestriction` model, and
   production's `equipment_restrictions` was built by the 2026-02-10 migration — it has NO `value`

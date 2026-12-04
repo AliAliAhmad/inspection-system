@@ -795,9 +795,9 @@ def get_workload():
 
     # Get jobs with assignments
     jobs = db.session.query(WorkPlanJob).join(
-        WorkPlanDay, WorkPlanJob.day_id == WorkPlanDay.id
+        WorkPlanDay, WorkPlanJob.work_plan_day_id == WorkPlanDay.id
     ).join(
-        WorkPlan, WorkPlanDay.plan_id == WorkPlan.id
+        WorkPlan, WorkPlanDay.work_plan_id == WorkPlan.id
     ).filter(
         WorkPlanDay.date >= start_date,
         WorkPlanDay.date < end_date
@@ -807,14 +807,13 @@ def get_workload():
     user_workload = {}
 
     for job in jobs:
-        # Get assigned users
-        assigned_ids = []
-        if job.lead_id:
-            assigned_ids.append(job.lead_id)
-        if job.team_member_ids:
-            assigned_ids.extend(job.team_member_ids)
+        # The crew is the job's assignment rows (lead + members).
+        assigned_ids = [a.user_id for a in job.assignments]
 
-        hours = job.actual_hours or job.planned_hours or 0
+        # Real hours once the job was tracked, else the planned estimate.
+        tracking = job.tracking
+        hours = float((tracking.actual_hours if tracking and tracking.actual_hours else None)
+                      or job.estimated_hours or 0)
 
         for uid in assigned_ids:
             if uid not in user_workload:

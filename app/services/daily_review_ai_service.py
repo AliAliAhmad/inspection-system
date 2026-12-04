@@ -54,7 +54,7 @@ class DailyReviewAIService(AIServiceWrapper):
         Returns:
             List of rating suggestions per worker
         """
-        from app.models import WorkPlanDailyReview, WorkPlanJob, WorkPlanJobTracking
+        from app.models import WorkPlanDailyReview, WorkPlanDay, WorkPlanJob, WorkPlanJobTracking
 
         review = db.session.get(WorkPlanDailyReview, review_id)
         if not review:
@@ -62,10 +62,13 @@ class DailyReviewAIService(AIServiceWrapper):
 
         suggestions = []
 
-        # Get all jobs for this review date
-        jobs = WorkPlanJob.query.join(WorkPlanJobTracking).filter(
-            WorkPlanJobTracking.date == review.date,
-            WorkPlanJobTracking.shift == review.shift
+        # Get all jobs for this review date and shift. The date lives on the
+        # day; tracking links to a job twice, so the join says which link.
+        jobs = WorkPlanJob.query.join(
+            WorkPlanJobTracking, WorkPlanJobTracking.work_plan_job_id == WorkPlanJob.id
+        ).join(WorkPlanDay, WorkPlanJob.work_plan_day_id == WorkPlanDay.id).filter(
+            WorkPlanDay.date == review.date,
+            WorkPlanJobTracking.shift_type == review.shift_type
         ).all()
 
         for job in jobs:
@@ -90,7 +93,7 @@ class DailyReviewAIService(AIServiceWrapper):
 
         # Factor 1: Time efficiency
         if job.tracking and job.estimated_hours and job.tracking.actual_hours:
-            efficiency = job.estimated_hours / max(job.tracking.actual_hours, 0.1)
+            efficiency = float(job.estimated_hours) / max(float(job.tracking.actual_hours), 0.1)
             time_score = ScoringUtils.tiered_score(
                 efficiency,
                 [(0.5, 2), (0.8, 3), (1.0, 4), (1.2, 5)]
@@ -303,14 +306,14 @@ class DailyReviewAIService(AIServiceWrapper):
         Returns:
             Bias analysis with anomalies
         """
-        from app.models import WorkPlanJobRating, WorkPlanDailyReview
+        from app.models import WorkPlanJobRating
         from sqlalchemy import func
 
         cutoff = datetime.utcnow() - timedelta(days=days)
 
         # Get ratings given by this engineer
-        ratings = WorkPlanJobRating.query.join(WorkPlanDailyReview).filter(
-            WorkPlanDailyReview.reviewed_by_id == engineer_id,
+        ratings = WorkPlanJobRating.query.filter(
+            WorkPlanJobRating.rated_by_id == engineer_id,
             WorkPlanJobRating.created_at >= cutoff
         ).all()
 
@@ -322,7 +325,9 @@ class DailyReviewAIService(AIServiceWrapper):
             }
 
         # Analyze rating distribution
-        qc_ratings = [r.qc_rating for r in ratings if r.qc_rating]
+        # qc_rating is NUMERIC (a Decimal); plain numbers keep the maths and the
+        # JSON keys of `distribution` valid.
+        qc_ratings = [float(r.qc_rating) for r in ratings if r.qc_rating]
 
         if not qc_ratings:
             return {'has_sufficient_data': False, 'sample_size': 0}
@@ -330,7 +335,7 @@ class DailyReviewAIService(AIServiceWrapper):
         avg_rating = sum(qc_ratings) / len(qc_ratings)
         rating_dist = {}
         for r in qc_ratings:
-            rating_dist[r] = rating_dist.get(r, 0) + 1
+            rating_dist[int(r)] = rating_dist.get(int(r), 0) + 1
 
         # Detect anomalies
         anomalies = []
@@ -478,7 +483,9 @@ class DailyReviewAIService(AIServiceWrapper):
         target_date = target_date or date.today()
 
         # Get jobs for target date
-        jobs = WorkPlanJob.query.join(WorkPlanDay).filter(
+        jobs = WorkPlanJob.query.join(
+            WorkPlanDay, WorkPlanJob.work_plan_day_id == WorkPlanDay.id
+        ).filter(
             WorkPlanDay.date == target_date
         ).all()
 
@@ -536,18 +543,17 @@ class DailyReviewAIService(AIServiceWrapper):
 
     def _get_worker_completion_rate(self, user_id: int) -> Optional[float]:
         """Get worker's job completion rate."""
-        from app.models import WorkPlanJobAssignment, WorkPlanJobTracking
-        from sqlalchemy import func
+        from app.models import WorkPlanAssignment, WorkPlanJobTracking
 
-        total = WorkPlanJobAssignment.query.filter_by(user_id=user_id).count()
+        total = WorkPlanAssignment.query.filter_by(user_id=user_id).count()
         if total == 0:
             return None
 
-        completed = WorkPlanJobAssignment.query.join(
+        completed = WorkPlanAssignment.query.join(
             WorkPlanJobTracking,
-            WorkPlanJobAssignment.job_id == WorkPlanJobTracking.job_id
+            WorkPlanAssignment.work_plan_job_id == WorkPlanJobTracking.work_plan_job_id
         ).filter(
-            WorkPlanJobAssignment.user_id == user_id,
+            WorkPlanAssignment.user_id == user_id,
             WorkPlanJobTracking.status == 'completed'
         ).count()
 
@@ -561,7 +567,9 @@ class DailyReviewAIService(AIServiceWrapper):
         cutoff = datetime.utcnow() - timedelta(days=days)
 
         # Get completed jobs with time data
-        jobs = WorkPlanJob.query.join(WorkPlanJobTracking).filter(
+        jobs = WorkPlanJob.query.join(
+            WorkPlanJobTracking, WorkPlanJobTracking.work_plan_job_id == WorkPlanJob.id
+        ).filter(
             WorkPlanJobTracking.status == 'completed',
             WorkPlanJobTracking.completed_at >= cutoff,
             WorkPlanJob.estimated_hours.isnot(None),

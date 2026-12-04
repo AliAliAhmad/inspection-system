@@ -736,7 +736,7 @@ class LeaveAIService:
         if user_id:
             query = query.filter(Leave.user_id == user_id)
         elif department:
-            query = query.join(User).filter(User.role == department)
+            query = query.join(User, Leave.user_id == User.id).filter(User.role == department)
 
         leaves = query.all()
 
@@ -901,7 +901,7 @@ class LeaveAIService:
         thirty_days_ago = date.today() - timedelta(days=30)
         workload = WorkPlanAssignment.query.join(WorkPlanJob).join(WorkPlanDay).filter(
             WorkPlanAssignment.user_id == user_id,
-            WorkPlanDay.day_date >= thirty_days_ago
+            WorkPlanDay.date >= thirty_days_ago
         ).count()
 
         if workload > 40:  # More than ~1.3 jobs per day
@@ -1138,8 +1138,8 @@ class LeaveAIService:
         # Query work plan jobs during leave period
         jobs = WorkPlanJob.query.join(WorkPlanDay).join(WorkPlanAssignment).filter(
             WorkPlanAssignment.user_id == leave.user_id,
-            WorkPlanDay.day_date >= leave.date_from,
-            WorkPlanDay.day_date <= leave.date_to
+            WorkPlanDay.date >= leave.date_from,
+            WorkPlanDay.date <= leave.date_to
         ).all()
 
         for job in jobs:
@@ -1164,7 +1164,7 @@ class LeaveAIService:
                 'description': job.description,
                 'equipment_id': job.equipment_id,
                 'equipment_name': job.equipment.name if job.equipment else None,
-                'planned_date': job.day.day_date.isoformat() if job.day else None,
+                'planned_date': job.day.date.isoformat() if job.day else None,
                 'priority': job.priority,
                 'estimated_hours': job.estimated_hours,
                 'is_lead': assignment.is_lead if assignment else False,
@@ -1180,7 +1180,7 @@ class LeaveAIService:
         ).count()
 
         # Count other leaves during same period
-        concurrent_leaves = Leave.query.join(User).filter(
+        concurrent_leaves = Leave.query.join(User, Leave.user_id == User.id).filter(
             Leave.status.in_(['approved', 'pending']),
             Leave.id != leave_id,
             Leave.date_from <= leave.date_to,
@@ -1975,15 +1975,15 @@ class LeaveAIService:
         # Check jobs assigned during coverage period
         jobs_during_leave = WorkPlanJob.query.join(WorkPlanDay).join(WorkPlanAssignment).filter(
             WorkPlanAssignment.user_id == leave.user_id,
-            WorkPlanDay.day_date >= leave.date_from,
-            WorkPlanDay.day_date <= leave.date_to
+            WorkPlanDay.date >= leave.date_from,
+            WorkPlanDay.date <= leave.date_to
         ).all()
 
         # Check if coverage user completed any reassigned jobs
         coverage_jobs = WorkPlanJob.query.join(WorkPlanDay).join(WorkPlanAssignment).filter(
             WorkPlanAssignment.user_id == leave.coverage_user_id,
-            WorkPlanDay.day_date >= leave.date_from,
-            WorkPlanDay.day_date <= leave.date_to
+            WorkPlanDay.date >= leave.date_from,
+            WorkPlanDay.date <= leave.date_to
         ).all()
 
         metrics['tasks_assigned'] = len(jobs_during_leave)
@@ -2269,8 +2269,8 @@ class LeaveAIService:
         """Calculate user's workload during a period."""
         jobs = WorkPlanJob.query.join(WorkPlanDay).join(WorkPlanAssignment).filter(
             WorkPlanAssignment.user_id == user_id,
-            WorkPlanDay.day_date >= start_date,
-            WorkPlanDay.day_date <= end_date
+            WorkPlanDay.date >= start_date,
+            WorkPlanDay.date <= end_date
         ).all()
 
         total_hours = sum(job.estimated_hours or 0 for job in jobs)
@@ -2290,7 +2290,7 @@ class LeaveAIService:
         ).count()
 
         # Count concurrent leaves
-        concurrent = Leave.query.join(User).filter(
+        concurrent = Leave.query.join(User, Leave.user_id == User.id).filter(
             Leave.status.in_(['approved', 'pending']),
             Leave.date_from <= end_date,
             Leave.date_to >= start_date,

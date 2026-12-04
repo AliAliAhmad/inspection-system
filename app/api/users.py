@@ -16,7 +16,7 @@ from app.models import User, Leave, ImportLog, RoleSwapLog
 from app.extensions import db, safe_commit
 from app.exceptions.api_exceptions import ValidationError, NotFoundError
 from app.utils.roles import CREW_ROLES
-from app.utils.decorators import admin_required, role_required
+from app.utils.decorators import admin_required, role_required, get_current_user
 from app.utils.pagination import paginate
 
 bp = Blueprint('users', __name__)

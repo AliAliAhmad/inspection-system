@@ -22,6 +22,14 @@ from app.exceptions.api_exceptions import ValidationError, NotFoundError
 from app.utils.decorators import get_current_user, admin_required, get_language
 from app.utils.pagination import paginate
 
+
+def _machine_defects(equipment_id):
+    """A machine's defects: via its inspection OR, for field/safety reports,
+    equipment_id_direct — the same rule as GET /api/defects?equipment_id=."""
+    return Defect.query.outerjoin(Inspection, Defect.inspection_id == Inspection.id).filter(
+        db.or_(Defect.equipment_id_direct == equipment_id,
+               Inspection.equipment_id == equipment_id))
+
 logger = logging.getLogger(__name__)
 
 bp = Blueprint('equipment', __name__)
@@ -857,7 +865,7 @@ def get_equipment_details(equipment_id):
         })
 
     # Check for open defects
-    open_defects = Defect.query.filter_by(equipment_id=equipment_id).filter(
+    open_defects = _machine_defects(equipment_id).filter(
         Defect.status.in_(['open', 'in_progress'])
     ).order_by(Defect.created_at.desc()).limit(3).all()
 
@@ -1952,7 +1960,7 @@ def get_equipment_costs(equipment_id):
     total_downtime_cost = total_downtime_hours * hourly_cost
 
     # Get defect count
-    defect_count = Defect.query.filter_by(equipment_id=equipment_id).count()
+    defect_count = _machine_defects(equipment_id).count()
     cost_per_defect = total_downtime_cost / defect_count if defect_count > 0 else 0
 
     # Calculate monthly cost trend (last 6 months)

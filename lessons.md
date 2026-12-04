@@ -986,3 +986,4 @@ LESSON: A scheduled task crashed nightly for 8 months unseen — `run_with_conte
 LESSON (2026-12-04): I chained "run tests; commit; push" in one step and pushed while the run said "1 error" (a one-off flake, clean on 2 reruns) → run the full suite on its own, READ the result, and only then commit and push. Never in the same command.
 
 LESSON: Settings B read a whole model whose production table was built by an older migration (missing `value`); Generate 500'd for everyone → before shipping code that reads a rarely-used table, compare the model with the migration that really created it, and select only the columns you need.
+LESSON: 23 GET pages crashed on open for months (wrong field names, ambiguous joins) and no test opened them → keep tests/test_no_get_route_crashes.py green; a new GET route must open without a 500 against seeded rows.

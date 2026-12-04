@@ -91,6 +91,7 @@ def generate_equipment_report(equipment, language='en'):
         BytesIO object containing the PDF
     """
     from app.models import EquipmentStatusLog, EquipmentCertification, EquipmentNote, Defect, Inspection
+    from app.extensions import db
 
     pdf = EquipmentReportPDF(equipment, language)
     pdf.alias_nb_pages()
@@ -180,7 +181,12 @@ def generate_equipment_report(equipment, language='en'):
         pdf.ln(5)
 
     # --- Recent Defects ---
-    defects = Defect.query.filter_by(equipment_id=equipment.id).order_by(
+    # A machine's defects: via its inspection OR equipment_id_direct (field
+    # reports) — the same rule as GET /api/defects?equipment_id=.
+    defects = Defect.query.outerjoin(Inspection, Defect.inspection_id == Inspection.id).filter(
+        db.or_(Defect.equipment_id_direct == equipment.id,
+               Inspection.equipment_id == equipment.id)
+    ).order_by(
         Defect.created_at.desc()
     ).limit(10).all()
 

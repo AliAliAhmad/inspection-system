@@ -242,7 +242,7 @@ class PerformanceAIService(AIServiceWrapper):
         Returns:
             Burnout risk assessment
         """
-        from app.models import User, WorkPlanJobAssignment, WorkPlanPerformance, Leave
+        from app.models import User, WorkPlanAssignment, WorkPlanPerformance, Leave
         from sqlalchemy import func
 
         user = db.session.get(User, user_id)
@@ -254,9 +254,9 @@ class PerformanceAIService(AIServiceWrapper):
 
         # Factor 1: High workload (jobs in last 7 days)
         week_ago = datetime.utcnow() - timedelta(days=7)
-        jobs_count = WorkPlanJobAssignment.query.filter(
-            WorkPlanJobAssignment.user_id == user_id,
-            WorkPlanJobAssignment.created_at >= week_ago
+        jobs_count = WorkPlanAssignment.query.filter(
+            WorkPlanAssignment.user_id == user_id,
+            WorkPlanAssignment.created_at >= week_ago
         ).count()
 
         if jobs_count > 25:  # More than 5 per day average

@@ -316,7 +316,7 @@ class WorkPlanAIService:
             # Check past performance on similar equipment
             if job.equipment:
                 similar_jobs_completed = db.session.query(WorkPlanJobTracking).join(
-                    WorkPlanJob
+                    WorkPlanJob, WorkPlanJobTracking.work_plan_job_id == WorkPlanJob.id
                 ).join(
                     WorkPlanAssignment
                 ).filter(
@@ -643,7 +643,7 @@ class WorkPlanAIService:
             WorkPlanJobTracking.actual_hours,
             WorkPlanJob.estimated_hours
         ).join(
-            WorkPlanJob
+            WorkPlanJob, WorkPlanJobTracking.work_plan_job_id == WorkPlanJob.id
         ).filter(
             WorkPlanJobTracking.status == 'completed',
             WorkPlanJobTracking.actual_hours.isnot(None),
@@ -662,7 +662,7 @@ class WorkPlanAIService:
                 WorkPlanJobTracking.actual_hours,
                 WorkPlanJob.estimated_hours
             ).join(
-                WorkPlanJob
+                WorkPlanJob, WorkPlanJobTracking.work_plan_job_id == WorkPlanJob.id
             ).filter(
                 WorkPlanJobTracking.status == 'completed',
                 WorkPlanJobTracking.actual_hours.isnot(None),
@@ -787,7 +787,7 @@ class WorkPlanAIService:
             ).scalar() or 0
 
             delayed_count = db.session.query(func.count(WorkPlanJobTracking.id)).join(
-                WorkPlanJob
+                WorkPlanJob, WorkPlanJobTracking.work_plan_job_id == WorkPlanJob.id
             ).filter(
                 WorkPlanJob.equipment_id == job.equipment_id,
                 WorkPlanJobTracking.actual_hours > WorkPlanJob.estimated_hours * 1.5
@@ -928,7 +928,7 @@ class WorkPlanAIService:
             ).label('completed'),
             func.count(WorkPlanJobTracking.id).label('total')
         ).join(
-            WorkPlanJob
+            WorkPlanJob, WorkPlanJobTracking.work_plan_job_id == WorkPlanJob.id
         ).join(
             WorkPlanDay
         ).join(
@@ -994,9 +994,9 @@ class WorkPlanAIService:
                 func.count(WorkPlanJob.id).label('job_count'),
                 func.sum(WorkPlanJob.estimated_hours).label('total_hours')
             ).join(
-                WorkPlanDay
+                WorkPlanDay, WorkPlanDay.work_plan_id == WorkPlan.id
             ).join(
-                WorkPlanJob
+                WorkPlanJob, WorkPlanJob.work_plan_day_id == WorkPlanDay.id
             ).filter(
                 WorkPlan.status == 'published'
             ).group_by(
@@ -1188,7 +1188,7 @@ class WorkPlanAIService:
 
             # Get recent performance data
             completed_jobs = db.session.query(WorkPlanJobTracking).join(
-                WorkPlanJob
+                WorkPlanJob, WorkPlanJobTracking.work_plan_job_id == WorkPlanJob.id
             ).join(
                 WorkPlanAssignment
             ).join(
@@ -1290,7 +1290,7 @@ class WorkPlanAIService:
                 func.avg(WorkPlanJobTracking.actual_hours).label('avg_actual'),
                 func.count(WorkPlanJob.id).label('count')
             ).join(
-                WorkPlanJobTracking
+                WorkPlanJobTracking, WorkPlanJobTracking.work_plan_job_id == WorkPlanJob.id
             ).filter(
                 WorkPlanJob.job_type == job_type,
                 WorkPlanJobTracking.status == 'completed',
@@ -1330,7 +1330,7 @@ class WorkPlanAIService:
                 func.avg(WorkPlanJobTracking.actual_hours).label('avg_actual'),
                 func.count(WorkPlanJob.id).label('count')
             ).join(
-                WorkPlanJobTracking
+                WorkPlanJobTracking, WorkPlanJobTracking.work_plan_job_id == WorkPlanJob.id
             ).join(
                 Equipment
             ).filter(
@@ -1904,7 +1904,7 @@ class WorkPlanAIService:
             WorkPlanJobTracking,
             WorkPlanJob
         ).join(
-            WorkPlanJob
+            WorkPlanJob, WorkPlanJobTracking.work_plan_job_id == WorkPlanJob.id
         ).join(
             WorkPlanDay
         ).filter(

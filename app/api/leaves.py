@@ -619,9 +619,11 @@ def get_user_policy(user_id):
         return jsonify({'status': 'error', 'message': 'User not found'}), 404
 
     # Calculate tenure in months
-    if target.hire_date:
-        tenure_months = (date.today().year - target.hire_date.year) * 12 + \
-                       (date.today().month - target.hire_date.month)
+    # User has no hire-date column (yet); the code's own fallback is 0 months.
+    hire_date = getattr(target, 'hire_date', None)
+    if hire_date:
+        tenure_months = (date.today().year - hire_date.year) * 12 + \
+                       (date.today().month - hire_date.month)
     else:
         tenure_months = 0
 
