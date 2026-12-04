@@ -1245,6 +1245,12 @@
   foreign-key error on Postgres. Not seen in production yet.
 - 4 tests `tests/test_clear_week_preview_and_lock.py`.
 
+### Side panel resizable + pool filters fold — 2026-12-04, NOT PUSHED
+- Ali: "the section that has the job pool and the team I need to be able to adjust the width, also
+  make the job pool filters foldable". Grab strip on the panel's inner edge (260-720 px, double-click
+  = 300, remembered `wp.panelWidth`, RTL-aware) — `utils/panel-width.ts` (2 tests). Pool: search stays,
+  the rest folds under "▸ Filters (N on)" (`wp.pool.filtersOpen`, open by default). Web only.
+
 ### Lead by post when the rule's lead is not free — 2026-12-04, NOT PUSHED
 - Ali: "a rule failing plan is to go based on the seniority position"; "ladder ok". Rule's named
   lead/successor first (unchanged); else the crew's highest post (L1 Workshop Superintendent, L2

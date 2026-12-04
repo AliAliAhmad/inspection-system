@@ -112,6 +112,7 @@ import WeekSupervisorsButton from '../../components/work-planning/WeekSupervisor
 import JobWhyHere from '../../components/work-planning/JobWhyHere';
 import CrewRequestBanner from '../../components/work-planning/CrewRequestBanner';
 import { originalDays } from '../../utils/move-undo';
+import { PANEL_DEFAULT, PANEL_KEY, savedPanelWidth, widthAfterDrag } from '../../utils/panel-width';
 import VoiceTextArea from '../../components/VoiceTextArea';
 import { InputNumber } from 'antd';
 import { getOverdueInfo, isJobOverdue, computeOverdueMax, getOverdueHeat } from '../../utils/overdue';
@@ -712,6 +713,28 @@ function applyOptimisticJobRemove(cache: any, planId: number, jobIds: number[]) 
 export default function WorkPlanningPage() {
   const { t, i18n } = useTranslation();
   const { isRTL } = useLanguage();
+  // Resizable side panel (Ali, 2026-12-04): drag the inner edge; double-click resets.
+  const [panelWidth, setPanelWidth] = useState<number>(savedPanelWidth);
+  const startPanelResize = (e: React.PointerEvent) => {
+    e.preventDefault();
+    const startX = e.clientX;
+    const startWidth = panelWidth;
+    let latest = startWidth;
+    const move = (ev: PointerEvent) => { latest = widthAfterDrag(startWidth, startX, ev.clientX, isRTL); setPanelWidth(latest); };
+    const up = () => {
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', up);
+      document.body.style.cursor = '';
+      try { localStorage.setItem(PANEL_KEY, String(latest)); } catch { /* private mode */ }
+    };
+    document.body.style.cursor = 'col-resize';
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', up);
+  };
+  const resetPanelWidth = () => {
+    setPanelWidth(PANEL_DEFAULT);
+    try { localStorage.setItem(PANEL_KEY, String(PANEL_DEFAULT)); } catch { /* private mode */ }
+  };
   const queryClient = useQueryClient();
 
   const [weekOffset, setWeekOffset] = useState(0);
@@ -3948,7 +3971,19 @@ export default function WorkPlanningPage() {
 
         {/* ── RIGHT PANEL: Tabbed Jobs + Team ── */}
         {rightPanelVisible && (
-        <div ref={poolPanelRef} className="wp-right-panel wp-right-panel-container" style={{ width: 300, minWidth: 300, borderLeft: '1px solid #f0f0f0', display: 'flex', flexDirection: 'column', backgroundColor: '#fff', overflow: 'hidden', flexShrink: 0 }}>
+        <div ref={poolPanelRef} className="wp-right-panel wp-right-panel-container" style={{ width: panelWidth, minWidth: panelWidth, borderLeft: '1px solid #f0f0f0', display: 'flex', flexDirection: 'column', backgroundColor: '#fff', overflow: 'hidden', flexShrink: 0, position: 'relative' }}>
+          {/* Grab strip on the inner edge: drag to resize, double-click for 300 px. */}
+          <div
+            role="separator"
+            aria-orientation="vertical"
+            title={t('panel_resize.tip')}
+            onPointerDown={startPanelResize}
+            onDoubleClick={resetPanelWidth}
+            style={{
+              position: 'absolute', top: 0, bottom: 0, [isRTL ? 'right' : 'left']: 0, width: 6,
+              cursor: 'col-resize', zIndex: 5, touchAction: 'none',
+            }}
+          />
             <Tabs
               activeKey={rightPanelTab}
               onChange={(k) => setRightPanelTab(k as 'jobs' | 'team')}

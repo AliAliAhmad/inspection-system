@@ -2222,6 +2222,13 @@
       "select_day": "Select this day's jobs",
       "select_machine": "Select all jobs of this machine this week"
   },
+  "pool_filters": {
+    "title": "Filters",
+    "active": "{{count}} on"
+  },
+  "panel_resize": {
+    "tip": "Drag to make the panel wider or narrower. Double-click for the normal width."
+  },
   "auto_crew": {
     "no_crew": "{{what}} has no crew",
     "this_job": "This job",

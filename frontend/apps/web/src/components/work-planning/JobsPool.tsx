@@ -370,6 +370,14 @@ export const JobsPool: React.FC<JobsPoolProps> = ({
   const [equipmentTypeFilter, setEquipmentTypeFilter] = useState<string>('');
   const [priorityFilter, setPriorityFilter] = useState<string>('all');
   const [startFilter, setStartFilter] = useState<StartFilter>('all');
+  // Foldable filters, remembered by the browser (Ali, 2026-12-04). Open by default.
+  const [filtersOpen, setFiltersOpen] = useState<boolean>(() => {
+    try { return localStorage.getItem('wp.pool.filtersOpen') !== '0'; } catch { return true; }
+  });
+  const toggleFiltersOpen = () => setFiltersOpen((open) => {
+    try { localStorage.setItem('wp.pool.filtersOpen', open ? '0' : '1'); } catch { /* private mode */ }
+    return !open;
+  });
   const { isRTL } = useLanguage();
   const [tradeFilter, setTradeFilter] = useState<TradeFilter>('all');
   // Pool B (2026-12-04): only work a crew can really do — parts here, machine available.
@@ -377,6 +385,9 @@ export const JobsPool: React.FC<JobsPoolProps> = ({
   const [readyOnly, setReadyOnly] = useState(false);
   // ⭐ must-do (Ali, 2026-12-04): saved on the week, Generate places them first.
   const [mustDoOnly, setMustDoOnly] = useState(false);
+  const activeFilterCount = [equipmentFilter, equipmentTypeFilter].filter(Boolean).length
+    + (priorityFilter !== 'all' ? 1 : 0) + (startFilter !== 'all' ? 1 : 0)
+    + (readyOnly ? 1 : 0) + (mustDoOnly ? 1 : 0);
   const queryClient = useQueryClient();
   const mustDoKey = ['work-plan-must-do', planId];
   const { data: mustDoData } = useQuery({
@@ -786,6 +797,15 @@ export const JobsPool: React.FC<JobsPoolProps> = ({
                 onChange={(e) => setSearchText(e.target.value)}
               />
 
+              {/* Foldable filters (Ali, 2026-12-04). Search stays out; the count
+                  shows even when folded, so a hidden filter never surprises anyone. */}
+              <Button type="link" size="small" style={{ padding: 0, height: 'auto', fontSize: 11, alignSelf: 'flex-start' }}
+                onClick={toggleFiltersOpen}>
+                {filtersOpen ? '▾' : '▸'} {t('pool_filters.title')}
+                {activeFilterCount > 0 && <Tag color="blue" style={{ marginInlineStart: 6, fontSize: 10 }}>
+                  {t('pool_filters.active', { count: activeFilterCount })}</Tag>}
+              </Button>
+              {filtersOpen && (<>
               {/* Equipment Filter */}
               <Select
                 placeholder="Filter by equipment..."
@@ -878,6 +898,7 @@ export const JobsPool: React.FC<JobsPoolProps> = ({
                   </Button>
                 )}
               </div>
+              </>)}
             </Space>
           </div>
 
