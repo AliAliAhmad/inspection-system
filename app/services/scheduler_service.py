@@ -1110,6 +1110,17 @@ def init_scheduler(app):
                 return
 
             report = apply_roster(payload, commit=False)
+            # Each man's post from the same workbook, sheet Policy (Ali, 2026-12-04).
+            # A failure here must never cost the roster import.
+            try:
+                from app.services.staff_positions import apply_positions
+                with _db.session.begin_nested():
+                    positions = apply_positions(payload)
+                logger.info('Positions from %s: rows=%s matched=%s changed=%s unknown=%s',
+                            record.source_filename, positions['rows'], positions['matched'],
+                            positions['changed'], positions['unknown_posts'])
+            except Exception:
+                logger.exception('Positions import failed; roster kept')
             fresh.parsed_at = _dt.utcnow()
             _db.session.commit()
 

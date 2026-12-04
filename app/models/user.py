@@ -66,6 +66,14 @@ class User(db.Model):
     # an admin fills it in.
     home_berth = db.Column(db.String(10), nullable=True)
 
+    # Post / position (Ali, 2026-12-04), from the courier's Engineering workbook,
+    # sheet Policy. position_level 1 (Workshop Superintendent) .. 5 (juniors);
+    # NULL = not crew. When a rule's named lead is not free, the highest post
+    # leads, then the earliest service_start_date. app/services/staff_positions.py
+    position = db.Column(db.String(80), nullable=True)
+    position_level = db.Column(db.Integer, nullable=True)
+    service_start_date = db.Column(db.Date, nullable=True)
+
     # Points Tracking (per-role)
     total_points = db.Column(db.Integer, default=0)
     inspector_points = db.Column(db.Integer, default=0)
@@ -163,6 +171,9 @@ class User(db.Model):
             'specialization': self.specialization,
             'shift': self.shift,
             'home_berth': self.home_berth,
+            'position': self.position,
+            'position_level': self.position_level,
+            'service_start_date': self.service_start_date.isoformat() if self.service_start_date else None,
             'total_points': self.total_points,
             'inspector_points': self.inspector_points,
             'specialist_points': self.specialist_points,

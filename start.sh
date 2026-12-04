@@ -242,6 +242,18 @@ with app.app_context():
             print(f'work_plans.{col} not added: {e}')
     print('week supervisors ensured')
 
+    # Post / level / start date per man (2026-12-04). Same as migration
+    # a7b8c9d0e1f2. NO DOUBLE QUOTES.
+    for col, typ in (('position', 'VARCHAR(80)'), ('position_level', 'INTEGER'),
+                     ('service_start_date', 'DATE')):
+        try:
+            db.session.execute(text(f'ALTER TABLE users ADD COLUMN IF NOT EXISTS {col} {typ}'))
+            db.session.commit()
+        except Exception as e:
+            db.session.rollback()
+            print(f'users.{col} not added: {e}')
+    print('user positions ensured')
+
     # Machine blocks: allow blackout (the Feb table allowed only its own types).
     try:
         types = ('blackout', 'crew_size', 'skill_required', 'shift_only', 'time_window',

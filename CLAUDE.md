@@ -1245,6 +1245,18 @@
   foreign-key error on Postgres. Not seen in production yet.
 - 4 tests `tests/test_clear_week_preview_and_lock.py`.
 
+### Lead by post when the rule's lead is not free — 2026-12-04, NOT PUSHED
+- Ali: "a rule failing plan is to go based on the seniority position"; "ladder ok". Rule's named
+  lead/successor first (unchanged); else the crew's highest post (L1 Workshop Superintendent, L2
+  supervisors, L3 foremen, L4 technicians/welders, L5 juniors/assistants/tire man); tie -> earliest
+  start date. Engineers/planners/store/fuel have no level and never win it.
+- `users.position / position_level / service_start_date` (migration `a7b8c9d0e1f2` + start.sh), filled
+  from the courier's `Engineering 2026_v1.xlsm` sheet **Policy** by SAP ID inside the existing
+  `import_roster_after_delivery` (savepoint: a failure never costs the roster). Ali allowed the sheet.
+  Lead fallback at the end of `_assign_from_rule` (Generate + Auto crew). Users page "Post" column.
+- **Fills on the NEXT courier delivery** (today's file is already marked parsed). 5 tests
+  `tests/test_lead_by_post.py`. 1801 backend, 142 web, tsc clean.
+
 ### ⭐ Must-do, step 4 of 4 (auto crew on drop) — 2026-12-04, NOT PUSHED. FEATURE DONE.
 - `POST /<plan>/jobs/<job>/auto-crew` (`replace` swaps the crew; line names cleared like any removal)
   uses `place_one.staff_one_job` = Generate's rule (named lead, home berth, off/leave/nights) + berth

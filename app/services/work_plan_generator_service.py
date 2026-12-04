@@ -2549,6 +2549,21 @@ def _assign_from_rule(
             assigned_crew.append((uid, False))
             needed_elec -= 1
 
+    # No named lead free (or none named): the highest post leads, then the one
+    # longest in the company (Ali, 2026-12-04 — "a rule failing plan is to go
+    # based on the seniority position"). Men with no post never win it.
+    if assigned_crew and not any(is_lead for _uid, is_lead in assigned_crew):
+        from app.services.staff_positions import lead_rank
+        ranked = [(lead_rank(workers_by_id.get(uid)), i) for i, (uid, _l) in enumerate(assigned_crew)
+                  if workers_by_id.get(uid) is not None and lead_rank(workers_by_id.get(uid))]
+        if ranked:
+            _rank, i = min(ranked)
+            lead_uid = assigned_crew[i][0]
+            assigned_crew[i] = (lead_uid, True)
+            row = WorkPlanAssignment.query.filter_by(work_plan_job_id=job.id, user_id=lead_uid).first()
+            if row:
+                row.is_lead = True
+
     # Debug: if we couldn't fully fill the team, log why
     if assigned_count == 0 and skipped_reasons:
         logger.warning(

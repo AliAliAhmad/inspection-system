@@ -17,6 +17,10 @@ export interface User {
   shift: 'day' | 'night' | null;
   /** Which berth he belongs to; null = both (2026-12-03). */
   home_berth?: HomeBerth | null;
+  /** Post from the Engineering workbook (Policy sheet); level 1 = highest. */
+  position?: string | null;
+  position_level?: number | null;
+  service_start_date?: string | null;
   language: 'en' | 'ar';
   is_active: boolean;
   is_on_leave: boolean;

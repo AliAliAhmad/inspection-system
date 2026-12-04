@@ -433,6 +433,17 @@ export default function UsersPage() {
             : <Text type="secondary" style={{ fontSize: 11 }}>{t('users.homeBerthEmpty', 'Not set (both)')}</Text>,
     },
     {
+      // Post + level (Ali, 2026-12-04): when a rule's named lead is not free, the
+      // highest post leads. Filled from the Engineering workbook after each delivery.
+      title: t('users.post', 'Post'),
+      dataIndex: 'position',
+      key: 'position',
+      width: 170,
+      render: (val: string | null, record: any) =>
+        val ? <span style={{ fontSize: 12 }}>{val}{record.position_level ? <Tag style={{ marginInlineStart: 6 }}>L{record.position_level}</Tag> : null}</span>
+            : <Text type="secondary" style={{ fontSize: 11 }}>—</Text>,
+    },
+    {
       title: t('users.points', 'Points'),
       dataIndex: 'total_points',
       key: 'total_points',

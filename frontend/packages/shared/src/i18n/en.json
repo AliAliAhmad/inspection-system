@@ -2052,6 +2052,7 @@
     "failed": "Could not send the request"
   },
   "users": {
+    "post": "Post",
     "homeBerth": "Home berth",
     "homeBerthHelp": "Empty = shows under both East and West in the team pool",
     "homeBerthEmpty": "Not set (both)",
