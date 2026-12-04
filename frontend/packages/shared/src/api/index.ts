@@ -192,6 +192,7 @@ export type {
   OperationsProgress,
   MustDoTarget,
   MustDoResponse,
+  WeekSupervisorsResponse,
 } from './work-plans.api';
 export { materialsApi } from './materials.api';
 export type {

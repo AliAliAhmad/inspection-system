@@ -271,6 +271,11 @@ class WorkPlanGeneratorService:
         bundles = _step_bundle(scored)
         day_map, unscheduled, capacity_utilization = _step_distribute(plan, bundles, recipe)
         assignment_stats = _step_assign(plan, day_map)
+        # This week's supervisors (Ali, 2026-12-04): every job Generate placed that
+        # has none gets the one for its berth; a hand-set one is never touched.
+        from app.services.week_supervisors import ensure_week_supervisors, fill_missing_supervisors
+        ensure_week_supervisors(plan)
+        fill_missing_supervisors(plan, [j for jobs in day_map.values() for j in jobs])
 
         db.session.commit()
         logger.info(

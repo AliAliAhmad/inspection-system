@@ -1,5 +1,5 @@
 """
-⭐ Must-do marks on a week's pool (Ali, 2026-12-04).
+⭐ Must-do marks on a week's pool + this week's supervisors (Ali, 2026-12-04).
 
 "I choose what I will do this week so you add." A planner stars pool jobs; Generate
 places every ⭐ job first (up to the full 8 h shift), locks it, then fills the rest
@@ -111,3 +111,48 @@ def remove_must_do(plan_id):
     ).delete()
     db.session.commit()
     return jsonify({"status": "success", **_payload(plan_id)}), 200
+
+
+# ==================== THIS WEEK'S SUPERVISORS ====================
+# Ali: one per berth for day work, one for both at night, engineers, changeable.
+# Rules in app/services/week_supervisors.py.
+
+def _supervisors_payload(plan):
+    from app.models import User
+
+    def person(user_id):
+        user = db.session.get(User, user_id) if user_id else None
+        return {'id': user.id, 'name': user.full_name} if user else None
+
+    return {'east': person(plan.supervisor_east_id),
+            'west': person(plan.supervisor_west_id),
+            'night': person(plan.supervisor_night_id)}
+
+
+@bp.route('/<int:plan_id>/supervisors', methods=['GET'])
+@jwt_required()
+def get_week_supervisors(plan_id):
+    """The week's three; a week with none yet starts with last week's."""
+    from app.services.week_supervisors import ensure_week_supervisors
+    engineer_or_admin_required()
+    plan = _plan_or_404(plan_id)
+    if ensure_week_supervisors(plan):
+        db.session.commit()
+    return jsonify({'status': 'success', 'supervisors': _supervisors_payload(plan)}), 200
+
+
+@bp.route('/<int:plan_id>/supervisors', methods=['PUT'])
+@jwt_required()
+def set_week_supervisors(plan_id):
+    """Change any of {east, west, night}; null clears one. Engineers/admins only."""
+    from app.services.week_supervisors import validate_supervisor_ids
+    engineer_or_admin_required()
+    plan = _plan_or_404(plan_id)
+    try:
+        changes = validate_supervisor_ids(request.get_json(silent=True) or {})
+    except ValueError as e:
+        raise ValidationError(str(e))
+    for slot, user_id in changes.items():
+        setattr(plan, slot, user_id)
+    db.session.commit()
+    return jsonify({'status': 'success', 'supervisors': _supervisors_payload(plan)}), 200

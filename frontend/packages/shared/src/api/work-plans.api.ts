@@ -92,6 +92,11 @@ export interface SAPImportResponse {
 /** ⭐ must-do: exactly one of these. */
 export type MustDoTarget = { sap_order_number: string } | { defect_id: number };
 
+export interface WeekSupervisorsResponse {
+  status: string;
+  supervisors: Record<'east' | 'west' | 'night', { id: number; name: string } | null>;
+}
+
 export interface MustDoResponse {
   status: string;
   must_do: { id: number; sap_order_number: string | null; defect_id: number | null;
@@ -817,6 +822,16 @@ export const workPlansApi = {
   /** ⭐ Un-star one pool item. */
   removeMustDo(planId: number, target: MustDoTarget) {
     return getApiClient().delete<MustDoResponse>(`/api/work-plans/${planId}/must-do`, { data: target });
+  },
+
+  /** This week's supervisors: East day, West day, Night (Ali, 2026-12-04). */
+  getWeekSupervisors(planId: number) {
+    return getApiClient().get<WeekSupervisorsResponse>(`/api/work-plans/${planId}/supervisors`);
+  },
+
+  /** Change any of east / west / night (user id, or null to clear). */
+  setWeekSupervisors(planId: number, body: Partial<Record<'east' | 'west' | 'night', number | null>>) {
+    return getApiClient().put<WeekSupervisorsResponse>(`/api/work-plans/${planId}/supervisors`, body);
   },
 
   /** 🔒 Lock / unlock every job on one day. */

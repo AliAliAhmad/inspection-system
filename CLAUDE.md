@@ -1245,6 +1245,14 @@
   foreign-key error on Postgres. Not seen in production yet.
 - 4 tests `tests/test_clear_week_preview_and_lock.py`.
 
+### ⭐ Must-do, step 3 of 4 (supervisors this week) — 2026-12-04, NOT PUSHED
+- `app/services/week_supervisors.py`: East/West day + Night slots on the week (engineers/admins only),
+  a new week copies last week's on first GET; `fill_missing_supervisors` gives a job WITHOUT one its
+  berth's (west->West, else East); a hand-set one is never touched. Generate calls it after
+  `_step_assign`. GET/PUT `/<plan>/supervisors` in `work_plans_must_do.py`. Night stored only.
+- Board: `WeekSupervisorsButton.tsx` in the berth bar ("👁 East: X · West: Y" -> 3 selects). EN/AR.
+- 5 tests `tests/test_week_supervisors.py`. 1790 backend, 142 web, tsc clean.
+
 ### ⭐ Must-do, step 2 of 4 (Generate uses the stars) — 2026-12-04, NOT PUSHED
 - `_stamp_must_do` tags candidates from `work_plan_must_do` (Generate AND preview). `_apply_recipe_
   ordering`: ⭐ bundles before everything. `_check_capacity`: ⭐ = `long_job` (8 h a man); filler 6 h.
