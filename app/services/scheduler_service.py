@@ -1150,6 +1150,24 @@ def init_scheduler(app):
             logger.info('plan agent: weekly run is due, starting')
             run_weekly()
 
+    # AI planner: the morning check (default 05:40 Baghdad, after the 05:00 SAP sync).
+    # Same pattern as the weekly tick: `daily_due` says yes ONCE per day.
+    @run_with_context(window_seconds=600)
+    def plan_agent_daily_tick():
+        from app.services.plan_agent.daily import daily_due, run_daily
+        from app.utils.decorators import planning_now
+        if daily_due(planning_now()):
+            logger.info('plan agent: morning check is due, starting')
+            run_daily()
+
+    scheduler.add_job(
+        plan_agent_daily_tick,
+        CronTrigger(minute='5,20,35,50'),
+        id='plan_agent_daily_tick',
+        name='AI planner: the morning check when it is due',
+        replace_existing=True
+    )
+
     scheduler.add_job(
         plan_agent_weekly_tick,
         CronTrigger(minute='*/15'),

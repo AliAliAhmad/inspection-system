@@ -144,7 +144,80 @@ def _undo_star(action, plan, result):
         result["stars_removed"] = result.get("stars_removed", 0) + 1
 
 
-_UNDO = {"publish": _undo_publish, "generate": _undo_generate, "star": _undo_star}
+def _undo_ripple(chain, plan, result):
+    """Jobs `make_room` slid to a later day go back to the day they came from.
+    One that went back to the pool ("box") is not re-planned: it is counted."""
+    from datetime import date as date_type
+
+    from app.models import WorkPlanJob
+    from app.services.crew_change import job_has_started
+
+    days = {d.date.isoformat(): d for d in (plan.days if plan else [])}
+    for step in chain or []:
+        if step.get("to") == "box":
+            result["back_in_pool"] = result.get("back_in_pool", 0) + 1
+            continue
+        origin = step.get("from")
+        origin = origin.isoformat() if isinstance(origin, date_type) else str(origin or "")
+        job = db.session.get(WorkPlanJob, step.get("job_id"))
+        if job is None or origin not in days or job_has_started(job):
+            continue
+        job.work_plan_day_id = days[origin].id
+
+
+def _undo_move(action, plan, result):
+    """The daily run moved an unreported job to today: put it back on its day."""
+    from app.models import WorkPlanDay, WorkPlanJob
+    from app.services.crew_change import job_has_started
+
+    before = json.loads(action.before) if action.before else {}
+    after = json.loads(action.after) if action.after else {}
+    job = db.session.get(WorkPlanJob, action.job_id) if action.job_id else None
+    if job is not None:
+        if job_has_started(job):
+            result["kept_started"].append(
+                {"job_id": job.id, "sap_order_number": job.sap_order_number,
+                 "description": (job.description or "")[:80]})
+        elif before.get("day_id") and db.session.get(WorkPlanDay, before["day_id"]):
+            job.work_plan_day_id = before["day_id"]
+            result["moved_back"] = result.get("moved_back", 0) + 1
+    _undo_ripple(after.get("ripple"), plan, result)
+
+
+def _undo_carry(action, plan, result):
+    """The daily run carried an unfinished job: take the carried part away again.
+    The person's own answer on the original day was never changed."""
+    from app.api.work_plans import purge_job_rows
+    from app.models import WorkPlanCarryOver, WorkPlanJob, WorkPlanJobTracking
+    from app.services.crew_change import job_has_started
+
+    after = json.loads(action.after) if action.after else {}
+    new_job = db.session.get(WorkPlanJob, after.get("new_job_id")) if after.get("new_job_id") else None
+    if new_job is not None and job_has_started(new_job):
+        result["kept_started"].append(
+            {"job_id": new_job.id, "sap_order_number": new_job.sap_order_number,
+             "description": (new_job.description or "")[:80]})
+        return
+    record = (db.session.get(WorkPlanCarryOver, after["carry_over_id"])
+              if after.get("carry_over_id") else None)
+    if record is not None:
+        db.session.delete(record)
+        db.session.flush()
+    if new_job is not None:
+        if after.get("merged"):
+            new_job.estimated_hours = after.get("old_hours")
+            tracking = WorkPlanJobTracking.query.filter_by(work_plan_job_id=new_job.id).first()
+            if tracking is not None:
+                tracking.is_carry_over = False
+                tracking.original_job_id = None
+        else:
+            purge_job_rows(new_job)
+        result["removed"] += 1
+    _undo_ripple(after.get("ripple"), plan, result)
+
+
+_UNDO = {"publish": _undo_publish, "generate": _undo_generate, "star": _undo_star,
+         "move": _undo_move, "carry": _undo_carry}
 
 
 def undo_run(run):

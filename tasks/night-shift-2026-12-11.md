@@ -37,3 +37,23 @@
   - Not built tonight: the PHONE screen (needs an OTA = a deploy, held).
   - Not verified: never opened in a real browser. tsc clean (web, shared, mobile), vitest 168.
   - Full backend suite after step 3: **1932 passed, 1 skipped**.
+- **Step 4 (the morning check) — done.** `app/services/plan_agent/daily.py`, timer
+  `plan_agent_daily_tick` (minutes 5/20/35/50, `daily_due` = from 05:40 Baghdad, once a day, AI mode
+  only, stops after 2 failures), `POST /agent/run {"kind": "daily"}` runs it now. Undo for its moves.
+  - Decision (Ali's own, 2026-12-10): a job nobody reported on is NOT done and is MOVED to today. I move
+    the SAME job row (nobody touched it, so there is nothing to keep) and wipe the 19:00 machine guess.
+  - Decision: a job a PERSON answered for (not done / partly) keeps his answer on its day as the record;
+    the remaining hours are carried exactly like the planner's existing carry-over route does it (merge
+    into a planned continuation of a split service, else a copy with the same crew + supervisor,
+    `WorkPlanCarryOver` row, room made with `make_room`). I re-implemented it instead of calling the
+    route, because that route is tied to a daily-review id and an engineer's request. Same rules, same
+    fields — note for a later knot: two copies of the carry rule now exist.
+  - Decision: NEVER moved: a person's lock (`lock_source` human or NULL), a running timer, a job a planner
+    already carried. Generate's must-do lock IS the agent's to move (an unfinished ⭐ job must still get done).
+  - Decision: the crews whose jobs land on today get ONE notice each ("your plan for today changed").
+  - Decision: the morning check runs synchronously from "Run now" (no AI call in it, one request).
+  - NOT done in step 4 (moved to later steps): the plan's items 2-4 — urgent orders with no day, a man
+    who is on leave today, parts that arrived. Each needs its own rules and tests; tonight's step is
+    the part Ali asked for first ("check, track and align").
+  - Tests: 12 `tests/test_plan_agent_daily.py`; 3 rules broken one by one -> each fails.
+  - Full backend suite after step 4: **1944 passed, 1 skipped**.

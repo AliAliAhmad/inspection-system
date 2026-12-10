@@ -132,6 +132,13 @@ def run_agent_now():
     if not ai_mode_on():
         raise ValidationError("Switch the board to AI first: the agent only works in AI mode.")
     data = request.get_json(silent=True) or {}
+    if data.get("kind") == "daily":
+        # The morning check, now. No AI call in it, so it answers in one request.
+        from app.services.plan_agent.daily import run_daily
+
+        run = run_daily(triggered_by_id=user.id)
+        return jsonify({"status": "success", "data": {
+            "run_id": run.id, "work_plan_id": run.work_plan_id, "run_status": run.status}}), 200
     week_start = None
     if data.get('week_start'):
         try:

@@ -1584,6 +1584,14 @@
   `POST /api/work-plans/day-close/jobs/<id>` (`work_plans_day_close.py`). Web page `/day-close`
   (`DayClosePage.tsx`, menu "Close the Day"). 13 tests `tests/test_day_close.py`. Phone screen NOT built
   (needs an OTA). Not seen in a browser.
+- **Step 4 BUILT (night branch): the morning check.** `plan_agent/daily.py` `run_daily()`: for each job on
+  YESTERDAY of a published week — done -> nothing; no report -> the SAME job moves to today (Ali's choice),
+  19:00 guess wiped; a person's not done / partly -> his answer stays, the rest is carried like the
+  planner's carry-over (merge into a split service's other half, else a copy with crew); running timer /
+  hand lock / already carried -> left alone. One notice per man moved; report counts "no report" per
+  supervisor. Timer `plan_agent_daily_tick` (from 05:40 Baghdad, once a day). Undo: moves back, carried
+  copies removed. **Two copies of the carry rule now exist** (route + `_carry_answered`) — a later knot.
+  NOT yet: urgent orders, a man on leave today, parts arrived. 12 tests `tests/test_plan_agent_daily.py`.
 - **For step 1 (decisions + debts):** the agent's user; "Run now" + Undo routes; refuse Generate / Clear /
   Telegram `/generate` on the SERVER in AI mode (today only the web hides them); **a published week refuses
   hand moves (`move_job`, PUT job), and the agent publishes — so on an AI week a planner cannot drag at

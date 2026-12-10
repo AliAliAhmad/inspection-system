@@ -1,0 +1,468 @@
+"""The daily run: every morning the agent reads yesterday and re-aligns today.
+
+Ali, 2026-12-10: "daily he check and tarck it and allign it". 05:40 Baghdad by
+default, after the 05:00 SAP sync. Fixed rules only (the AI head joins later).
+
+For each maintenance job that sat on YESTERDAY, in a published week:
+
+  truth        what the agent does
+  -----------  -----------------------------------------------------------
+  done         nothing.
+  no_report    Ali's choice: treated as NOT done and MOVED to today — the
+               same job row, because nobody ever touched it. Counted per
+               supervisor in the report, so the gap is seen every morning.
+  not_done /   a PERSON answered. His answer stays on its day as the record;
+  partly       the remaining hours are carried to today the way a planner's
+               carry-over does it (merge into a planned continuation when
+               one exists, else a copy with the same crew).
+  timer still  left alone and named: a worker's clock is running.
+  running
+
+NEVER TOUCHED: a job a person locked or edited by hand (`lock_source` human).
+Room on today is made with the app's own `make_room`, which never moves a job
+somebody has started; the agent also shields every hand-locked job from it.
+
+Every change is one ledger action, so the run can be undone.
+"""
+
+import json
+import logging
+from datetime import datetime, timedelta
+
+from app.extensions import db
+from app.models import (
+    WorkPlan,
+    WorkPlanAssignment,
+    WorkPlanCarryOver,
+    WorkPlanDay,
+    WorkPlanJob,
+    WorkPlanJobTracking,
+)
+from app.models.plan_agent import PlanAgentRun
+from app.services.plan_agent import ledger
+from app.services.plan_agent.day_close import (
+    DONE,
+    NO_REPORT,
+    NOT_DONE,
+    PARTLY,
+    day_truth,
+    sap_closed_orders,
+)
+from app.services.plan_agent.mode import ai_mode_on, read_settings
+from app.services.plan_agent.weekly import SUNDAY, agent_author_id
+
+logger = logging.getLogger(__name__)
+
+HUMAN_LOCKS = (None, "human")
+
+
+def _is_hand_locked(job):
+    return bool(job.locked) and job.lock_source in HUMAN_LOCKS
+
+
+def _published_day(date):
+    """The published planning week's day for `date` (never a Monday inspection plan)."""
+    days = (
+        WorkPlanDay.query.join(WorkPlan, WorkPlan.id == WorkPlanDay.work_plan_id)
+        .filter(WorkPlanDay.date == date, WorkPlan.status == "published")
+        .all()
+    )
+    return next((d for d in days if d.work_plan.week_start.weekday() == SUNDAY), None)
+
+
+def _make_room(target_day, job, hours, shield):
+    """Free man-hours on the target day's crew wallet. Returns the chain moved."""
+    from app.services.day_ripple import _job_wallet_key, make_room
+    from app.services.job_durations import MIN_CREW
+
+    key = _job_wallet_key(job)
+    if key is None or not hours:
+        return []
+    crew = max(MIN_CREW, len(job.assignments or []))
+    return make_room(
+        target_day.work_plan,
+        target_day,
+        float(hours) * crew,
+        job.berth or "both",
+        key,
+        protect_job_ids=set(shield) | {job.id},
+    )
+
+
+def _move_untouched(run, job, target_day, shield):
+    """Nobody reported and nobody worked: the same job simply goes to today."""
+    chain = _make_room(target_day, job, job.estimated_hours, shield)
+    before = {"day_id": job.work_plan_day_id, "position": job.position}
+    tracking = WorkPlanJobTracking.query.filter_by(work_plan_job_id=job.id).first()
+    if tracking is not None:  # wipe the 19:00 machine guess
+        tracking.status = "pending"
+        tracking.auto_flagged = False
+        tracking.completed_at = None
+        tracking.incomplete_reason_category = None
+    job.work_plan_day_id = target_day.id
+    ledger.record(
+        run,
+        "move",
+        job_id=job.id,
+        order=job.sap_order_number,
+        reason="Nobody reported on it",
+        before=before,
+        after={"day_id": target_day.id, "ripple": chain},
+    )
+    db.session.commit()
+    return chain
+
+
+def _remaining_hours(job, tracking):
+    """Ali's chain: the person's stated figure > estimated - actual > the estimate."""
+    if tracking.remaining_hours is not None:
+        return float(tracking.remaining_hours)
+    estimated = float(job.estimated_hours or 0)
+    actual = float(tracking.actual_hours or 0)
+    if actual > 0 and estimated > actual:
+        return round(max(0.5, estimated - actual), 2)
+    return estimated or None
+
+
+def _carry_answered(run, job, target_day, shield, author_id):
+    """A person said not done / partly: carry what is left, keep his record."""
+    from app.api.work_plans import job_work_state
+
+    tracking = WorkPlanJobTracking.query.filter_by(work_plan_job_id=job.id).first()
+    remaining = _remaining_hours(job, tracking)
+    count = (tracking.carry_over_count or 0) + 1
+
+    # Merge, never duplicate: a split service already has its other half planned.
+    merged = None
+    if job.sap_order_number:
+        later = (
+            WorkPlanJob.query.join(
+                WorkPlanDay, WorkPlanJob.work_plan_day_id == WorkPlanDay.id
+            )
+            .filter(
+                WorkPlanJob.sap_order_number == job.sap_order_number,
+                WorkPlanJob.id != job.id,
+                WorkPlanDay.date >= target_day.date,
+            )
+            .order_by(WorkPlanDay.date)
+            .all()
+        )
+        merged = next(
+            (c for c in later if job_work_state(c) is None and not _is_hand_locked(c)),
+            None,
+        )
+
+    if merged is not None:
+        old_hours = float(merged.estimated_hours or 0)
+        extra = max(0.0, (remaining or 0) - old_hours)
+        chain = _make_room(merged.day, merged, extra, shield) if extra else []
+        if remaining is not None:
+            merged.estimated_hours = remaining
+        merged.notes = f"[CARRY-OVER] {merged.notes or ''}".strip()
+        new_job, after = (
+            merged,
+            {
+                "new_job_id": merged.id,
+                "merged": True,
+                "old_hours": old_hours,
+                "ripple": chain,
+            },
+        )
+    else:
+        new_job = WorkPlanJob(
+            work_plan_day_id=target_day.id,
+            job_type=job.job_type,
+            berth=job.berth,
+            priority=job.priority,
+            equipment_id=job.equipment_id,
+            defect_id=job.defect_id,
+            estimated_hours=remaining if remaining is not None else job.estimated_hours,
+            inspection_assignment_id=job.inspection_assignment_id,
+            cycle_id=job.cycle_id,
+            pm_template_id=job.pm_template_id,
+            sap_order_number=job.sap_order_number,
+            sap_order_type=job.sap_order_type,
+            work_center=job.work_center,
+            engineer_id=job.engineer_id,
+            description=job.description,
+            notes=f"[CARRY-OVER] {job.notes or ''}".strip(),
+        )
+        db.session.add(new_job)
+        db.session.flush()
+        for mate in WorkPlanAssignment.query.filter_by(work_plan_job_id=job.id).all():
+            db.session.add(
+                WorkPlanAssignment(
+                    work_plan_job_id=new_job.id,
+                    user_id=mate.user_id,
+                    is_lead=mate.is_lead,
+                )
+            )
+        db.session.flush()
+        chain = _make_room(target_day, new_job, new_job.estimated_hours, shield)
+        after = {"new_job_id": new_job.id, "merged": False, "ripple": chain}
+
+    new_tracking = WorkPlanJobTracking.query.filter_by(
+        work_plan_job_id=new_job.id
+    ).first()
+    if new_tracking is None:
+        new_tracking = WorkPlanJobTracking(
+            work_plan_job_id=new_job.id, status="pending"
+        )
+        db.session.add(new_tracking)
+    new_tracking.is_carry_over = True
+    new_tracking.original_job_id = job.id
+    new_tracking.carry_over_count = count
+    record = WorkPlanCarryOver(
+        original_job_id=job.id,
+        new_job_id=new_job.id,
+        reason_category=tracking.incomplete_reason_category or "other",
+        reason_details=tracking.incomplete_reason_details,
+        hours_spent_original=tracking.actual_hours,
+        carried_over_by_id=author_id,
+    )
+    db.session.add(record)
+    db.session.flush()
+    after["carry_over_id"] = record.id
+    ledger.record(
+        run,
+        "carry",
+        job_id=job.id,
+        order=job.sap_order_number,
+        reason=f"Not finished: {tracking.incomplete_reason_category or 'other'}",
+        before={"remaining_hours": remaining},
+        after=after,
+    )
+    db.session.commit()
+    return new_job, chain
+
+
+def _tell_crews(job_ids, target_day):
+    """One notice per man whose job the agent put on today."""
+    from app.services.notification_service import NotificationService
+
+    if not job_ids:
+        return 0
+    people = {
+        a.user_id
+        for a in WorkPlanAssignment.query.filter(
+            WorkPlanAssignment.work_plan_job_id.in_(job_ids)
+        ).all()
+    }
+    day = target_day.date.strftime("%Y-%m-%d")
+    for uid in people:
+        try:
+            NotificationService.create_notification(
+                user_id=uid,
+                type="work_plan",
+                related_type="work_plan",
+                related_id=target_day.work_plan_id,
+                title="Your plan for today changed",
+                message=f"Work that was not finished was moved to {day}. Open your plan.",
+                title_ar="تغيّرت خطتك لليوم",
+                message_ar=f"تم نقل عمل لم يكتمل إلى {day}. افتح خطتك.",
+            )
+        except Exception:
+            logger.warning(
+                "plan agent daily: notice to user %s failed", uid, exc_info=True
+            )
+    return len(people)
+
+
+def daily_report(for_date, facts):
+    """(english, arabic). Pure."""
+    day = for_date.strftime("%d %b %Y")
+    en = [f"AI planner — morning check for {day}"]
+    ar = [f"المخطِّط الآلي — فحص الصباح ليوم {day}"]
+    if facts["no_report"] and facts["no_report"] >= max(1, facts["looked_at"] // 2):
+        en.append(
+            f"NOBODY REPORTED on {facts['no_report']} of yesterday's {facts['looked_at']} jobs. "
+            "They were moved to today and pushed later work out. Close the day to stop this."
+        )
+        ar.append(
+            f"لم يُبلِّغ أحد عن {facts['no_report']} من {facts['looked_at']} عملاً أمس. "
+            "نُقلت إلى اليوم ودفعت أعمالاً لاحقة. أغلِق اليوم لإيقاف ذلك."
+        )
+    en.append(
+        f"Yesterday: {facts['done']} done, {facts['carried']} not finished (carried to today), "
+        f"{facts['no_report']} with no report (moved to today)."
+    )
+    ar.append(
+        f"أمس: {facts['done']} تم، {facts['carried']} لم يكتمل (رُحِّل إلى اليوم)، "
+        f"{facts['no_report']} بلا تقرير (نُقل إلى اليوم)."
+    )
+    for name, count in sorted(
+        facts["no_report_by_supervisor"].items(), key=lambda kv: -kv[1]
+    ):
+        en.append(f"  No report — {name}: {count} jobs")
+        ar.append(f"  بلا تقرير — {name}: {count} أعمال")
+    if facts["pushed"]:
+        en.append(
+            f"To make room, {facts['pushed']} other jobs slid to a later day or back to the pool."
+        )
+        ar.append(
+            f"لإفساح المجال، انزلق {facts['pushed']} عملاً آخر إلى يوم لاحق أو إلى قائمة الانتظار."
+        )
+    if facts["running"]:
+        en.append(
+            f"{facts['running']} jobs still have a worker's timer running — left alone."
+        )
+        ar.append(
+            f"{facts['running']} أعمال ما زال مؤقّت العامل يعمل عليها — تُركت كما هي."
+        )
+    if facts["locked"]:
+        en.append(
+            f"{facts['locked']} unfinished jobs were set by hand, so I did not move them."
+        )
+        ar.append(f"{facts['locked']} أعمال غير مكتملة وُضعت يدوياً فلم أنقلها.")
+    if facts.get("no_target"):
+        en.append("Today has no published plan, so nothing could be moved.")
+        ar.append("لا توجد خطة منشورة لليوم، فلم يُنقل شيء.")
+    return "\n".join(en), "\n".join(ar)
+
+
+def run_daily(today=None, triggered_by_id=None):
+    """Read yesterday, re-align today. Never raises: a failure is a failed run."""
+    from app.utils.decorators import planning_today
+
+    today = today or planning_today()
+    yesterday = today - timedelta(days=1)
+    source_day, target_day = _published_day(yesterday), _published_day(today)
+    plan_id = (
+        (target_day or source_day).work_plan_id if (target_day or source_day) else None
+    )
+    run = ledger.start_run("daily", plan_id=plan_id, triggered_by_id=triggered_by_id)
+    run.summary = json.dumps({"for_date": today.isoformat()})
+    db.session.commit()
+    run_id = run.id
+    facts = {
+        "for_date": today.isoformat(),
+        "looked_at": 0,
+        "done": 0,
+        "carried": 0,
+        "no_report": 0,
+        "running": 0,
+        "locked": 0,
+        "pushed": 0,
+        "told": 0,
+        "no_report_by_supervisor": {},
+        "no_target": False,
+    }
+    try:
+        if source_day is None:
+            return ledger.finish(
+                run,
+                "skipped",
+                summary={**facts, "skipped": "no_published_yesterday"},
+                report_en="Nothing to check: yesterday had no published plan.",
+                report_ar="لا شيء للفحص: لم تكن لأمس خطة منشورة.",
+            )
+        author_id = agent_author_id()
+        jobs = [j for j in source_day.jobs if j.job_type != "inspection"]
+        closed = sap_closed_orders(j.sap_order_number for j in jobs)
+        shield = {
+            j.id
+            for d in (target_day.work_plan.days if target_day else [])
+            for j in d.jobs
+            if _is_hand_locked(j)
+        }
+        placed = []
+        for job in sorted(jobs, key=lambda j: j.id):
+            facts["looked_at"] += 1
+            truth = day_truth(job, closed)
+            if truth["truth"] == DONE:
+                facts["done"] += 1
+                continue
+            if truth["source"] == "worker":
+                facts["running"] += 1
+                continue
+            if WorkPlanCarryOver.query.filter_by(original_job_id=job.id).first():
+                facts["carried"] += 1  # a planner already carried it
+                continue
+            if _is_hand_locked(job):
+                facts["locked"] += 1
+                continue
+            if target_day is None:
+                facts["no_target"] = True
+                continue
+            if truth["truth"] == NO_REPORT:
+                name = job.engineer.full_name if job.engineer else "no supervisor"
+                facts["no_report_by_supervisor"][name] = (
+                    facts["no_report_by_supervisor"].get(name, 0) + 1
+                )
+                facts["no_report"] += 1
+                chain = _move_untouched(run, job, target_day, shield)
+                placed.append(job.id)
+            elif truth["truth"] in (NOT_DONE, PARTLY):
+                new_job, chain = _carry_answered(
+                    run, job, target_day, shield, author_id
+                )
+                facts["carried"] += 1
+                placed.append(new_job.id)
+            else:
+                continue
+            facts["pushed"] += len(chain)
+
+        if target_day is not None:
+            facts["told"] = _tell_crews(placed, target_day)
+        report_en, report_ar = daily_report(today, facts)
+        run = db.session.get(PlanAgentRun, run_id)
+        ledger.finish(
+            run, "done", report_en=report_en, report_ar=report_ar, summary=facts
+        )
+        if placed or facts["no_target"]:
+            from app.services.plan_agent.report import send_to_planners
+
+            send_to_planners(
+                "AI planner: morning check",
+                report_en,
+                "المخطِّط الآلي: فحص الصباح",
+                report_ar,
+                plan_id=plan_id,
+            )
+        logger.info("plan agent daily run %s done: %s", run_id, facts)
+        return run
+    except Exception as error:
+        logger.exception("plan agent daily run %s failed", run_id)
+        db.session.rollback()
+        run = db.session.get(PlanAgentRun, run_id)
+        try:
+            ledger.undo_run(run)
+        except Exception:
+            logger.exception("plan agent daily: undo after failure also failed")
+            db.session.rollback()
+            run = db.session.get(PlanAgentRun, run_id)
+        return ledger.finish(
+            run,
+            "failed",
+            summary={**facts, "error": type(error).__name__},
+            report_en=f"The morning check failed ({type(error).__name__}). "
+            "What it had moved was put back.",
+            report_ar="فشل فحص الصباح. أُعيد ما كان قد نُقل.",
+        )
+
+
+def daily_due(now):
+    """True when the timer should run the morning check now (Baghdad wall time):
+    from the configured time on, once per day, AI mode only."""
+    if not ai_mode_on():
+        return False
+    settings = read_settings()
+    start = datetime.combine(now.date(), datetime.min.time()) + timedelta(
+        hours=settings.daily_hour, minutes=settings.daily_minute
+    )
+    if now < start:
+        return False
+    marker = f'"for_date": "{now.date().isoformat()}"'
+    already = PlanAgentRun.query.filter(
+        PlanAgentRun.kind == "daily", PlanAgentRun.summary.like(f"%{marker}%")
+    ).all()
+    from app.services.plan_agent.weekly import MAX_FAILED_TRIES, is_stuck
+
+    if any(r.status in ("done", "skipped", "undone") for r in already):
+        return False
+    if any(r.status == "running" and not is_stuck(r) for r in already):
+        return False
+    return (
+        sum(1 for r in already if r.status == "failed" or is_stuck(r))
+        < MAX_FAILED_TRIES
+    )
