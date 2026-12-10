@@ -1539,6 +1539,25 @@
   "plan creator" notices still reach a person; the run log says it was the agent.
 - 18 tests `tests/test_plan_agent_weekly.py` (6 rules broken one by one -> each fails). Note: 2 orders can
   be 4 jobs — a long service is split over two days.
+- **Step 2 BUILT 2026-12-11, NOT PUSHED — the AI head (Claude).** Before Generate, the head reads the
+  open SAP orders (number, machine, text, priority, overdue, hours, parts, a person's stars, machines down)
+  and may do THREE things through strict tools: `star_must_do`, `hold_order`, `planner_note` (EN + AR,
+  appended to the report under "Planner's note"). It places nothing and crews nothing — Generate does.
+  Moving jobs / swapping men by the AI comes with the daily run (step 4).
+  - `plan_agent/brain.py` `converse()`: official `anthropic==1.17.0` SDK (new dependency, + httpx2 etc;
+    no existing pin changes), `client.beta.messages.create`, model `claude-opus-5-5`, effort `high` set by
+    name (the model's default is `medium`), thinking left on (cannot be disabled on this model), NO forced
+    `tool_choice` (it 400s), `fallbacks="default"` + beta `server-side-fallback-2026-07-01`, 6 rounds max,
+    a refusal / max_tokens answer stops BEFORE its tools run. Key = env `ANTHROPIC_API_KEY`, read by the SDK.
+  - `plan_agent/head.py` = the guard: only order numbers it was given; never hold a person's star; not
+    both star and hold; max 12 stars / 30 holds; a reason required; every star + hold in the ledger; Undo
+    removes the head's stars, never a person's. `advise_week` never raises — no key / error / refusal =
+    fixed rules, report says "AI head: off".
+  - `plan_agent/persona.py` = the standing brief (30-year terminal planner + the yard's own rulings).
+  - Sent to the AI: orders, machine names, job texts. NO people's names in this step.
+  - 13 tests `tests/test_plan_agent_head.py` with a fake AI (no real call has been made yet).
+  - **Before the first real call:** show Ali the price from the official pricing page (skill table, cached
+    2026-11-03: Opus 5.5 $4 in / $20 out per million tokens). Ali sets `ANTHROPIC_API_KEY` on Render.
 - **For step 1 (decisions + debts):** the agent's user; "Run now" + Undo routes; refuse Generate / Clear /
   Telegram `/generate` on the SERVER in AI mode (today only the web hides them); **a published week refuses
   hand moves (`move_job`, PUT job), and the agent publishes — so on an AI week a planner cannot drag at

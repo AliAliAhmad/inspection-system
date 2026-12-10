@@ -284,3 +284,19 @@ a must-do job, a parts request); how he wants to judge whether a prediction was 
 - **2026-12-10 23:55 — Step 0's deploy had FAILED to start** (start.sh boot block over Linux's 131,072-byte
   argument limit; Render kept the old version live). Fixed locally: AI lines removed from start.sh, size
   guard test added. Step 0 + step 1 ship together in the next push. RULE: schema in migrations only.
+
+- **2026-12-11 Step 2 BUILT, not pushed.** AI head: star / hold / note before Generate, guard in
+  `head.py`, `anthropic==1.17.0`. No real call made yet (fake AI in tests). NOT in step 2 (moved to the
+  daily run, step 4): the head moving jobs, swapping men, fixing gaps after Generate. Next: step 3,
+  the supervisor's "Close the day" screen + `day_truth`.
+- Step 2 review fixes (2026-12-11): a head that does not finish (error, refusal, cut off, out of time)
+  takes its stars back, so "AI head: off" is true; one 480 s clock for the whole conversation, requests
+  STREAMED with a 240 s timeout and 1 retry (well under the 30-min "stuck run" limit); all open jobs are
+  sent (cap 400) and the report says when not all were read; the brief no longer claims what INS means.
+- **Known, not fixed:** (1) a star the head sets is stored under the admin's user id, so the board shows
+  it as his and step 4 cannot tell the two apart — needs `created_by` = agent marker or a `source` column;
+  (2) "no people's names sent" is true for the FIELDS, not for names typed inside a job's free text;
+  (3) NO REAL CALL has been made: parameter names were checked against the installed SDK, not against the
+  service. First real call must be a no-write smoke test (made-up jobs, a handler that changes nothing).
+- **Deploy check for step 2:** it adds no route, so curl proves nothing. Confirm the commit is `live` in
+  Render's deploy list (a failed pip build would leave the old code serving).

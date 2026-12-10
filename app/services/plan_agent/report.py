@@ -21,12 +21,14 @@ REASONS_EN = {
     "week_full": "no room in the week",
     "must_do_no_room": "must-do, but no room",
     "machine_blocked": "machine blocked",
+    "held_by_planner": "held by the AI planner",
 }
 REASONS_AR = {
     "waiting_parts": "بانتظار قطع الغيار",
     "week_full": "لا يوجد متسع في الأسبوع",
     "must_do_no_room": "مطلوب هذا الأسبوع لكن لا يوجد متسع",
     "machine_blocked": "المعدة محجوبة",
+    "held_by_planner": "أجّلها المخطِّط الآلي",
 }
 
 
@@ -88,6 +90,11 @@ def weekly_report(week_start, facts):
             f"{facts['kept_by_hand']} jobs placed by hand were left exactly where they are."
         )
         ar.append(f"{facts['kept_by_hand']} أعمال وُضعت يدوياً بقيت في مكانها كما هي.")
+
+    seen = (facts.get("head") or {})
+    if facts.get("head_used") and seen.get("total") and seen.get("seen", 0) < seen["total"]:
+        en.append(f"The AI head read the top {seen['seen']} of {seen['total']} open jobs.")
+        ar.append(f"قرأ العقل الآلي أعلى {seen['seen']} من أصل {seen['total']} عملاً مفتوحاً.")
 
     en.append(
         "AI head: on." if facts.get("head_used") else "AI head: off (fixed rules only)."

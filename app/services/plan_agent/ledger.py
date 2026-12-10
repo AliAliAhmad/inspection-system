@@ -132,7 +132,19 @@ def _undo_generate(action, plan, result):
         result["removed"] += 1
 
 
-_UNDO = {"publish": _undo_publish, "generate": _undo_generate}
+def _undo_star(action, plan, result):
+    """A star the AI head set: take it off again. A person's stars are never
+    in the ledger, so they are never touched."""
+    from app.models import WorkPlanMustDo
+
+    after = json.loads(action.after) if action.after else {}
+    mark = db.session.get(WorkPlanMustDo, after.get("must_do_id")) if after.get("must_do_id") else None
+    if mark is not None:
+        db.session.delete(mark)
+        result["stars_removed"] = result.get("stars_removed", 0) + 1
+
+
+_UNDO = {"publish": _undo_publish, "generate": _undo_generate, "star": _undo_star}
 
 
 def undo_run(run):

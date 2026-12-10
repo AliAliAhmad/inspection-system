@@ -1,0 +1,319 @@
+"""The AI head on the weekly plan: what it sees, what it may do, and the guard.
+
+Ali, 2026-12-11. Before the app's Generate runs, the head reads the open jobs
+and may do exactly three things: star a job must-do, hold a job in the pool,
+and leave one note. It places nothing and crews nothing — Generate does that,
+with the department's own rules. Moving jobs comes with the daily run.
+
+THE GUARD IS HERE, in `_Advice.handle`, not in the prompt:
+  * only order numbers that were in the data it was given;
+  * never hold an order a PERSON starred (his choice wins), nor one it starred
+    itself a moment ago;
+  * at most MAX_STARS stars and MAX_HOLDS holds in one run;
+  * every star and hold carries a reason, and every one is written to the
+    ledger — a star is undone by Undo, a hold simply does not happen again.
+
+`advise_week` never raises. No key, no package, a refusal, a timeout, nonsense:
+the week is planned by the fixed rules and the report says the head was off.
+
+What is sent to the AI service: order numbers, machine names, job texts,
+priorities, hours, parts status, machines that are down. No people's names.
+"""
+
+import json
+import logging
+
+from app.extensions import db
+from app.models import WorkPlanMustDo
+from app.services.plan_agent import brain, ledger
+from app.services.plan_agent.persona import SYSTEM
+
+logger = logging.getLogger(__name__)
+
+MAX_STARS = 12
+MAX_HOLDS = 30
+MAX_JOBS_SENT = 400  # production had 237 pool orders on 2026-12-09
+NOTE_LIMIT = 1500
+
+_ORDER = {
+    "type": "string",
+    "description": "The SAP order number, exactly as given in the data.",
+}
+_REASON = {"type": "string", "description": "One sentence a supervisor would accept."}
+
+TOOLS = [
+    {
+        "name": "star_must_do",
+        "description": (
+            "Mark one job as must-do this week. It is placed first and may use the "
+            "full shift. Use sparingly."
+        ),
+        "strict": True,
+        "input_schema": {
+            "type": "object",
+            "additionalProperties": False,
+            "properties": {"order_number": _ORDER, "reason": _REASON},
+            "required": ["order_number", "reason"],
+        },
+    },
+    {
+        "name": "hold_order",
+        "description": (
+            "Leave one job in the pool this week because doing it now would be a "
+            "mistake. Not for jobs that are merely unimportant."
+        ),
+        "strict": True,
+        "input_schema": {
+            "type": "object",
+            "additionalProperties": False,
+            "properties": {"order_number": _ORDER, "reason": _REASON},
+            "required": ["order_number", "reason"],
+        },
+    },
+    {
+        "name": "planner_note",
+        "description": (
+            "Your note to the maintenance manager. Call it once, last. The same "
+            "content in English and in Arabic."
+        ),
+        "strict": True,
+        "input_schema": {
+            "type": "object",
+            "additionalProperties": False,
+            "properties": {"english": {"type": "string"}, "arabic": {"type": "string"}},
+            "required": ["english", "arabic"],
+        },
+    },
+]
+
+
+def pool_view(plan, parts_waiting):
+    """The open jobs as the head sees them: one dict per SAP order, best first."""
+    from app.services.work_plan_generator_service import (
+        _score_to_priority,
+        _stamp_must_do,
+        _step_populate,
+        _step_score,
+    )
+
+    candidates = _step_populate(plan)
+    _stamp_must_do(candidates, plan)
+    scored = sorted(
+        _step_score(candidates, plan), key=lambda c: c.get("score", 0), reverse=True
+    )
+    jobs = []
+    for c in scored:
+        order = c.get("sap_order_number")
+        if not order:
+            continue
+        jobs.append(
+            {
+                "order_number": str(order),
+                "machine": c.get("equipment_name"),
+                "berth": c.get("berth"),
+                "type": c.get("job_type"),
+                "text": (c.get("description") or "")[:140],
+                "priority": _score_to_priority(c.get("score", 0)),
+                "overdue": c.get("overdue_value"),
+                "overdue_unit": c.get("overdue_unit"),
+                "hours": c.get("estimated_hours"),
+                "starred_by_a_person": bool(c.get("must_do")),
+                "waiting_for_parts": str(order) in parts_waiting,
+            }
+        )
+    return jobs[:MAX_JOBS_SENT], len(jobs)
+
+
+def machines_down():
+    """Machines the availability mail says are not available. Empty when the
+    mail is missing or old — old news is not sent as fact."""
+    try:
+        from app.services.eqt_availability import current_list
+
+        data = current_list()
+        if not data.get("available") or data.get("is_stale"):
+            return None
+        return [
+            {"machine": r.get("equipment"), "why": r.get("stop_type")}
+            for r in data.get("rows", [])
+            if not r.get("available")
+        ]
+    except Exception:
+        logger.warning("plan agent: availability list unreadable", exc_info=True)
+        return None
+
+
+class _Advice:
+    """One run's tool calls, checked one by one."""
+
+    def __init__(self, plan, run, jobs, author_id):
+        self.plan, self.run, self.author_id = plan, run, author_id
+        self.known = {j["order_number"]: j for j in jobs}
+        self.starred, self.holds = {}, {}
+        self.star_marks = {}  # order -> must-do row id, so a half answer can be taken back
+        self.note_en = self.note_ar = ""
+
+    def _job(self, data):
+        order = str(data.get("order_number") or "").strip()
+        reason = str(data.get("reason") or "").strip()
+        if order not in self.known:
+            raise brain.ToolRefused(
+                f"order {order or '(none)'} is not in the data you were given"
+            )
+        if not reason:
+            raise brain.ToolRefused("a reason is required")
+        return order, reason[:300]
+
+    def handle(self, name, data):
+        if name == "star_must_do":
+            order, reason = self._job(data)
+            if self.known[order]["starred_by_a_person"] or order in self.starred:
+                return {"ok": True, "already_starred": True}
+            if order in self.holds:
+                raise brain.ToolRefused("you held this order; a job cannot be both")
+            if len(self.starred) >= MAX_STARS:
+                raise brain.ToolRefused(f"at most {MAX_STARS} stars in one week")
+            mark = WorkPlanMustDo(
+                work_plan_id=self.plan.id,
+                sap_order_number=order,
+                created_by_id=self.author_id,
+            )
+            db.session.add(mark)
+            db.session.flush()
+            ledger.record(
+                self.run,
+                "star",
+                reason=reason,
+                order=order,
+                after={"must_do_id": mark.id},
+            )
+            db.session.commit()
+            self.star_marks[order] = mark.id
+            self.starred[order] = reason
+            return {"ok": True}
+
+        if name == "hold_order":
+            order, reason = self._job(data)
+            if self.known[order]["starred_by_a_person"]:
+                raise brain.ToolRefused(
+                    "a person starred this order; it cannot be held"
+                )
+            if order in self.starred:
+                raise brain.ToolRefused("you starred this order; a job cannot be both")
+            if order not in self.holds and len(self.holds) >= MAX_HOLDS:
+                raise brain.ToolRefused(f"at most {MAX_HOLDS} holds in one week")
+            if order not in self.holds:
+                ledger.record(self.run, "hold", reason=reason, order=order)
+                db.session.commit()
+            self.holds[order] = reason
+            return {"ok": True}
+
+        if name == "planner_note":
+            self.note_en = str(data.get("english") or "").strip()[:NOTE_LIMIT]
+            self.note_ar = str(data.get("arabic") or "").strip()[:NOTE_LIMIT]
+            return {"ok": True}
+
+        raise brain.ToolRefused(f"there is no tool called {name}")
+
+    def take_back(self):
+        """The head did not finish (declined, cut off, error, out of time). Its
+        stars come off again: a report saying "AI head: off" must be TRUE, and
+        Generate would otherwise place and lock them."""
+        from datetime import datetime
+
+        from app.models.plan_agent import PlanAgentAction
+
+        for mark_id in self.star_marks.values():
+            mark = db.session.get(WorkPlanMustDo, mark_id)
+            if mark is not None:
+                db.session.delete(mark)
+        for action in PlanAgentAction.query.filter(
+            PlanAgentAction.run_id == self.run.id,
+            PlanAgentAction.tool.in_(("star", "hold")),
+            PlanAgentAction.undone_at.is_(None),
+        ):
+            action.undone_at = datetime.utcnow()
+        db.session.commit()
+        self.star_marks, self.starred, self.holds = {}, {}, {}
+
+
+def _off(reason):
+    return {
+        "used": False,
+        "why_off": reason,
+        "holds": {},
+        "starred": {},
+        "note_en": "",
+        "note_ar": "",
+        "tokens": {"in": 0, "out": 0},
+    }
+
+
+def advise_week(plan, run, parts_waiting, author_id, today=None, client=None):
+    """Let the head star and hold before Generate. Never raises."""
+    advice = None
+    try:
+        client = client or brain.make_client()
+        if client is None:
+            return _off("no_key")
+        jobs, total = pool_view(plan, parts_waiting)
+        if not jobs:
+            return _off("empty_pool")
+        facts = {
+            "week": {
+                "first_day": plan.week_start.isoformat(),
+                "last_day": plan.week_end.isoformat(),
+            },
+            "today": today.isoformat() if today else None,
+            "open_jobs_shown": len(jobs),
+            "open_jobs_total": total,  # more than shown = the lowest-scored were left out
+            "machines_not_available": machines_down(),  # null = no fresh availability mail
+            "jobs": jobs,
+        }
+        advice = _Advice(plan, run, jobs, author_id)
+        result = brain.converse(
+            SYSTEM,
+            "Here is this week's data. Use your tools, then call planner_note.\n\n"
+            + json.dumps(facts, ensure_ascii=False),
+            TOOLS,
+            advice.handle,
+            client=client,
+        )
+        if result["stopped"] not in ("end_turn", "max_rounds"):
+            # Declined, cut off or out of time: a half answer changes nothing.
+            logger.warning("plan agent head stopped early: %s", result["stopped"])
+            advice.take_back()
+            return {
+                **_off(result["stopped"]),
+                "tokens": {
+                    "in": result["input_tokens"],
+                    "out": result["output_tokens"],
+                },
+            }
+        return {
+            "used": True,
+            "why_off": None,
+            "holds": advice.holds,
+            "starred": advice.starred,
+            "note_en": advice.note_en,
+            "note_ar": advice.note_ar,
+            "tokens": {"in": result["input_tokens"], "out": result["output_tokens"]},
+            "refused_calls": result["refused_calls"],
+            "seen": len(jobs),
+            "total": total,
+        }
+    except Exception as error:
+        # The type only: an API error's text can hold request data.
+        logger.warning(
+            "plan agent head failed (%s); planning by the fixed rules",
+            type(error).__name__,
+            exc_info=True,
+        )
+        db.session.rollback()
+        if advice is not None:
+            try:
+                advice.take_back()
+            except Exception:
+                logger.exception("plan agent head: could not take its stars back")
+                db.session.rollback()
+        return _off(type(error).__name__)

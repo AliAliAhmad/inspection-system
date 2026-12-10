@@ -166,6 +166,20 @@ def execute_weekly(run_id):
         from app.services.work_plan_generator_service import WorkPlanGeneratorService
 
         hold, facts["parts_stale"] = orders_waiting_for_parts()
+
+        # Step 2: the AI head may star and hold before Generate. It never raises;
+        # with no key or any failure the week is planned by the fixed rules.
+        from app.services.plan_agent.head import advise_week
+
+        advice = advise_week(plan, run, hold, agent_author_id())
+        facts["head_used"] = advice["used"]
+        facts["head"] = {"why_off": advice["why_off"], "stars": len(advice["starred"]),
+                         "holds": len(advice["holds"]), "tokens": advice["tokens"],
+                         "seen": advice.get("seen"), "total": advice.get("total")}
+        run = db.session.get(PlanAgentRun, run_id)
+        run.head_used = advice["used"]
+        db.session.commit()
+        hold = set(hold) | set(advice["holds"])
         before_ids = _job_ids(plan)
         result = WorkPlanGeneratorService.generate_plan(
             plan_id=plan.id, recipe=RECIPE, hold_orders=hold
@@ -180,6 +194,10 @@ def execute_weekly(run_id):
         facts["left_in_pool"] = list(summary.get("held_items") or []) + list(
             summary.get("unscheduled_items") or []
         )
+        for item in facts["left_in_pool"]:      # the head's holds carry their own reason
+            if item.get("order_number") in advice["holds"]:
+                item["reason"] = "held_by_planner"
+                item["why"] = advice["holds"][item["order_number"]]
         ledger.record(
             run,
             "generate",
@@ -213,6 +231,10 @@ def execute_weekly(run_id):
             facts["published"] = True
 
         report_en, report_ar = weekly_report(plan.week_start, facts)
+        if advice["note_en"]:
+            report_en += "\n\nPlanner's note:\n" + advice["note_en"]
+        if advice["note_ar"]:
+            report_ar += "\n\nملاحظة المخطِّط:\n" + advice["note_ar"]
         facts["peak_mb"] = _peak_mb()
         ledger.finish(
             run, "done", report_en=report_en, report_ar=report_ar, summary=facts
