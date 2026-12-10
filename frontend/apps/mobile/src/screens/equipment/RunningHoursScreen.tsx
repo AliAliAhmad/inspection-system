@@ -81,12 +81,14 @@ export default function RunningHoursScreen() {
 
   // Submit new reading
   const submitMutation = useMutation({
-    mutationFn: async () => {
+    // meterReplaced: a new meter starts low (Ali, 2026-12-10, "fix meter swap").
+    mutationFn: async (meterReplaced: boolean = false) => {
       if (!runningHoursApi) throw new Error('API not available');
       const res = await runningHoursApi.updateRunningHours(equipmentId, {
         hours: parseFloat(newHours),
-        source,
+        source: source as 'manual' | 'meter' | 'estimated',
         notes: notes || undefined,
+        ...(meterReplaced ? { meter_replaced: true } : {}),
       });
       return res.data?.data;
     },
@@ -116,15 +118,19 @@ export default function RunningHoursScreen() {
 
     if (data?.current_hours && hours < data.current_hours) {
       Alert.alert(
-        isAr ? 'تحذير' : 'Warning',
+        isAr ? 'هل تم تبديل العداد؟' : 'Was the meter replaced?',
         isAr
-          ? `القراءة الجديدة (${hours}) أقل من القراءة الحالية (${data.current_hours})`
-          : `New reading (${hours}) is less than current (${data.current_hours})`
+          ? `القراءة الجديدة (${hours}) أقل من القراءة الحالية (${data.current_hours}). اختر "نعم" فقط إذا تم تركيب عداد جديد.`
+          : `New reading (${hours}) is less than current (${data.current_hours}). Choose Yes only if a new meter was fitted.`,
+        [
+          { text: isAr ? 'إلغاء' : 'Cancel', style: 'cancel' },
+          { text: isAr ? 'نعم، تم التبديل' : 'Yes, replaced', onPress: () => submitMutation.mutate(true) },
+        ]
       );
       return;
     }
 
-    submitMutation.mutate();
+    submitMutation.mutate(false);
   }, [newHours, data, isAr, submitMutation]);
 
   const statusConfig = data?.service_status

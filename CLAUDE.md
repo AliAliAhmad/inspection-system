@@ -1409,8 +1409,19 @@
   dates skipped; last reading of a day wins. Never raises. Stored `source='meter'` +
   `notes='SAP IK17'` (CHECK constraint allows only manual/meter/estimated — no schema change);
   screens show "SAP IK17", not the admin whose id it carries. 8 tests `tests/test_ik17_readings.py`.
-- **Known, not fixed (outside task):** `POST /running-hours` refuses a reading lower than the last,
-  so after a meter swap NOBODY can enter the new lower value — SAP's is skipped too.
+- ✅ DEPLOYED `bb9a18d6`.
+- **Meter swap FIXED (Ali: "fix meter swap"), NOT PUSHED.** A lower reading was refused for everyone,
+  so a replaced meter froze the machine. Now accepted ONLY with `meter_replaced: true`: note
+  "Meter replaced (old meter X h)", no spike alert, `ServiceInterval` next/last shifted by the drop so
+  "hours to service" is unchanged. Without the tick: still refused, message says how. Web: tick box on
+  the full form (EN/AR `meter_swap.*`); phone: "Was the meter replaced?" Cancel / Yes (**needs OTA**).
+  IK17 import carries on from the new low reading by itself.
+- **Security review fix:** a person typing the note `SAP IK17` would have hidden their name behind
+  "SAP IK17" — now refused on both `POST /running-hours` and `/running-hours/bulk-update`.
+- **Noticed, not fixed:** `bulk-update` has no "lower than last" check at all; the route-crash test
+  flaked once on `/api/inspections/debug/ai-photo-test` (calls a live AI service; passes alone).
+- 13 tests `tests/test_ik17_readings.py` (each new rule broken -> a test fails). 1839 backend + that 1
+  flake, 154 web, web/mobile/shared tsc clean.
 - mb52/mb51 headers confirmed on production 2026-12-10 (exact names `mb52.XLSX`, `mb51 ytd.XLSX`;
   old `mb52 ytd.XLSX` Aug and `MB51 Historie.XLSX` Sep must be ignored). mb51 last arrived 2026-11-27.
 

@@ -2348,5 +2348,10 @@
     "load_failed": "Could not load the machines.",
     "retry": "Try again",
     "status_stale": "The availability mail is missing or more than 3 days old, so the status is not known."
+  },
+  "meter_swap": {
+    "checkbox": "Meter replaced (new meter starts lower)",
+    "help": "Tick only if the meter was changed. The old reading stays in the history.",
+    "too_low": "Hours cannot be less than the last reading ({{hours}} hrs). If the meter was replaced, tick \"Meter replaced\"."
   }
 }

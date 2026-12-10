@@ -17,6 +17,8 @@ from app.models.checklist import ChecklistItem
 from app.models.user import User
 from app.services.running_hours_detection import is_running_hours_question
 
+from app.services.ik17_readings import SAP_NOTE
+
 bp = Blueprint('running_hours', __name__)
 
 
@@ -216,24 +218,44 @@ def create_reading(equipment_id):
         equipment_id=equipment_id
     ).order_by(RunningHoursReading.recorded_at.desc()).first()
 
-    if latest and hours < latest.hours:
+    # Meter swap (Ali, 2026-12-10: "fix meter swap"). A new meter starts low, so a
+    # lower reading is real ONLY when the person says the meter was replaced.
+    # Without that, it is still refused — a typo must not reset a machine.
+    meter_replaced = data.get('meter_replaced') is True
+    # 'SAP IK17' marks the robot's readings and hides the recorder's name on
+    # screen, so a person may not write it (security review, 2026-12-10).
+    if (data.get('notes') or '').strip() == SAP_NOTE:
+        return jsonify({'status': 'error', 'message': 'This note is reserved for SAP readings'}), 400
+    if latest and hours < latest.hours and not meter_replaced:
         return jsonify({
             'status': 'error',
-            'message': f'New reading ({hours}) must be >= last reading ({latest.hours})'
+            'message': (f'New reading ({hours}) must be >= last reading ({latest.hours}). '
+                        'If the meter was replaced, tick "Meter replaced".'),
         }), 400
+    swapped = bool(latest and meter_replaced and hours < latest.hours)
 
     user = get_current_user()
+    notes = data.get('notes')
+    if swapped:
+        notes = f'Meter replaced (old meter {latest.hours:g} h)' + (f' — {notes}' if notes else '')
     reading = RunningHoursReading(
         equipment_id=equipment_id,
         hours=hours,
         recorded_by_id=user.id,
-        notes=data.get('notes'),
+        notes=notes,
         source=data.get('source', 'manual'),
     )
     db.session.add(reading)
 
+    si = ServiceInterval.query.filter_by(equipment_id=equipment_id).first()
+    if swapped and si:
+        # Keep "hours until the next service" the same on the new meter.
+        offset = latest.hours - hours
+        si.next_service_hours -= offset
+        si.last_service_hours -= offset
+
     # Check for spike alert
-    if latest and (hours - latest.hours) > 100:
+    if latest and not swapped and (hours - latest.hours) > 100:
         alert = RunningHoursAlert(
             equipment_id=equipment_id,
             alert_type='hours_spike',
@@ -245,7 +267,6 @@ def create_reading(equipment_id):
         db.session.add(alert)
 
     # Check service alerts
-    si = ServiceInterval.query.filter_by(equipment_id=equipment_id).first()
     if si:
         hours_until = si.next_service_hours - hours
         if hours_until <= 0:
@@ -670,6 +691,9 @@ def bulk_update():
         equipment = db.session.get(Equipment, eq_id)
         if not equipment:
             results['errors'].append({'equipment_id': eq_id, 'error': 'Equipment not found'})
+            continue
+        if (update.get('notes') or '').strip() == SAP_NOTE:
+            results['errors'].append({'equipment_id': eq_id, 'error': 'This note is reserved for SAP readings'})
             continue
 
         reading = RunningHoursReading(

@@ -70,6 +70,8 @@ export interface CreateRunningHoursReadingPayload {
   hours: number;
   notes?: string;
   source?: 'manual' | 'meter' | 'estimated';
+  /** A lower reading is accepted only with this set (new meter fitted). */
+  meter_replaced?: boolean;
 }
 
 export interface UpdateServiceIntervalPayload {

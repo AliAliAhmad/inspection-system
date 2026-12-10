@@ -13,6 +13,7 @@ import {
   Row,
   Col,
   Card,
+  Checkbox,
   message,
 } from 'antd';
 import {
@@ -24,6 +25,7 @@ import {
   DashboardOutlined,
 } from '@ant-design/icons';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
 import { runningHoursApi } from '@inspection/shared';
 import type { CreateRunningHoursReadingPayload } from '@inspection/shared';
 
@@ -52,6 +54,9 @@ export const RunningHoursInput: React.FC<RunningHoursInputProps> = ({
   const queryClient = useQueryClient();
   const [form] = Form.useForm();
   const [newHours, setNewHours] = useState<number | null>(null);
+  // A new meter starts low; only then may the reading go down (2026-12-10).
+  const [meterReplaced, setMeterReplaced] = useState(false);
+  const { t } = useTranslation();
 
   const mutation = useMutation({
     mutationFn: (payload: CreateRunningHoursReadingPayload) =>
@@ -75,6 +80,7 @@ export const RunningHoursInput: React.FC<RunningHoursInputProps> = ({
       hours: values.hours,
       notes: values.notes,
       source: values.source || 'manual',
+      ...(meterReplaced ? { meter_replaced: true } : {}),
     };
     mutation.mutate(payload);
   };
@@ -83,9 +89,9 @@ export const RunningHoursInput: React.FC<RunningHoursInputProps> = ({
     if (value === undefined || value === null) {
       return Promise.reject(new Error('Please enter the meter reading'));
     }
-    if (value < currentHours) {
+    if (value < currentHours && !meterReplaced) {
       return Promise.reject(
-        new Error(`Hours cannot be less than last reading (${currentHours.toLocaleString()} hrs)`)
+        new Error(t('meter_swap.too_low', { hours: currentHours.toLocaleString() }))
       );
     }
     return Promise.resolve();
@@ -213,14 +219,28 @@ export const RunningHoursInput: React.FC<RunningHoursInputProps> = ({
           <InputNumber
             placeholder={`Enter hours (min: ${currentHours.toLocaleString()})`}
             addonAfter="hours"
-            min={currentHours}
+            min={meterReplaced ? 0 : currentHours}
             style={{ width: '100%' }}
             size="large"
             onChange={(val) => setNewHours(val as number)}
           />
         </Form.Item>
 
-        {newHours !== null && newHours < currentHours && (
+        {currentHours > 0 && (
+          <Form.Item extra={<Text type="secondary" style={{ fontSize: 12 }}>{t('meter_swap.help')}</Text>}>
+            <Checkbox
+              checked={meterReplaced}
+              onChange={(e) => {
+                setMeterReplaced(e.target.checked);
+                setTimeout(() => form.validateFields(['hours']).catch(() => undefined), 0);
+              }}
+            >
+              {t('meter_swap.checkbox')}
+            </Checkbox>
+          </Form.Item>
+        )}
+
+        {newHours !== null && newHours < currentHours && !meterReplaced && (
           <Alert
             type="error"
             message="Invalid Reading"

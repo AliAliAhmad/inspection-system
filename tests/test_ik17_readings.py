@@ -178,3 +178,67 @@ class TestTheNightlyRebuild:
         assert report["status"] == "ok"
         assert "failed" in report["running_hours"]["reason"]
         assert db.session.query(RunningHoursReading).count() == 0
+
+
+class TestMeterSwap:
+    """Ali, 2026-12-10: "fix meter swap" — a new meter starts low."""
+
+    def _machine(self, db_session, admin_user, hours=8974.0):
+        from app.models.running_hours import ServiceInterval
+        eq = Equipment(name="TT033", serial_number="SN-TT033", equipment_type="tractor")
+        db_session.session.add(eq)
+        db_session.session.flush()
+        db_session.session.add(RunningHoursReading(
+            equipment_id=eq.id, hours=hours, recorded_at=datetime(2026, 12, 1),
+            recorded_by_id=admin_user.id, source="manual"))
+        db_session.session.add(ServiceInterval(
+            equipment_id=eq.id, service_interval_hours=250, alert_threshold_hours=50,
+            last_service_hours=8750, next_service_hours=9000))
+        db_session.session.commit()
+        return eq
+
+    def _post(self, client, eq, body):
+        from tests.conftest import get_auth_header
+        return client.post(f"/api/equipment/{eq.id}/running-hours", json=body,
+                           headers=get_auth_header(client, "admin@test.com", "admin123"))
+
+    def test_a_lower_reading_without_the_tick_is_still_refused(self, client, db_session, admin_user):
+        eq = self._machine(db_session, admin_user)
+        r = self._post(client, eq, {"hours": 100})
+        assert r.status_code == 400
+        assert "Meter replaced" in r.get_json()["message"]
+
+    def test_with_the_tick_it_is_saved_and_the_service_count_carries_on(
+            self, client, db_session, admin_user):
+        from app.models.running_hours import RunningHoursAlert, ServiceInterval
+        eq = self._machine(db_session, admin_user)
+        r = self._post(client, eq, {"hours": 100, "meter_replaced": True, "notes": "new cluster"})
+        assert r.status_code == 201, r.get_json()
+        assert r.get_json()["data"]["notes"] == "Meter replaced (old meter 8974 h) — new cluster"
+        si = ServiceInterval.query.filter_by(equipment_id=eq.id).one()
+        assert si.next_service_hours - 100 == 9000 - 8974, "hours to service unchanged"
+        assert RunningHoursAlert.query.filter_by(alert_type="hours_spike").count() == 0
+
+    def test_the_tick_on_a_higher_reading_changes_nothing(self, client, db_session, admin_user):
+        from app.models.running_hours import ServiceInterval
+        eq = self._machine(db_session, admin_user)
+        r = self._post(client, eq, {"hours": 8990, "meter_replaced": True})
+        assert r.status_code == 201
+        assert r.get_json()["data"]["notes"] is None
+        assert ServiceInterval.query.filter_by(equipment_id=eq.id).one().next_service_hours == 9000
+
+    def test_sap_carries_on_from_the_new_meter(self):
+        to_add, _ = plan_readings({"TT033": [(_d("2026-12-08"), 150)]}, {"TT033": 1},
+                                  {1: {"latest_day": date(2026, 12, 5), "latest_hours": 100.0}},
+                                  TODAY)
+        assert to_add == [(1, date(2026, 12, 8), 150.0)]
+
+    def test_a_person_cannot_write_the_sap_note(self, client, db_session, admin_user):
+        from tests.conftest import get_auth_header
+        eq = self._machine(db_session, admin_user)
+        assert self._post(client, eq, {"hours": 9000, "notes": " SAP IK17 "}).status_code == 400
+        r = client.post("/api/equipment/running-hours/bulk-update",
+                        json={"updates": [{"equipment_id": eq.id, "hours": 9001, "notes": "SAP IK17"}]},
+                        headers=get_auth_header(client, "admin@test.com", "admin123"))
+        assert r.get_json()["data"]["errors"][0]["error"].startswith("This note is reserved")
+        assert RunningHoursReading.query.filter_by(notes="SAP IK17").count() == 0
