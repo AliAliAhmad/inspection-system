@@ -1,6 +1,23 @@
 # Night shift — 2026-12-11 (AI planner, steps 3+)
 
-**Question for Ali at the top (if I had to stop):** none yet.
+**Questions for Ali (none of them blocked the night):**
+1. The fleet-history timer writes one row per machine type per day to PRODUCTION. I gated it behind the
+   server switch `PLAN_AGENT_ENABLED` (off), so no history builds until you switch the agent on. Do you
+   want it to start building now, in Manual mode? (One line to change.)
+2. The history counts a machine MISSING from the availability mail as available. Is the mail a full list
+   of the fleet, or only the machines that are down?
+
+## MORNING HANDOFF (kept current through the night)
+- **Nothing is deployed.** All work is on branch `night-shift/ai-planner-2026-12-11`, committed, not
+  pushed. `main` = production = `bb73fc2e`.
+- **Built + tested on the branch:** step 3 (Close the Day, backend + web page `/day-close`), step 4 (the
+  morning check), step 5 (fleet rules + history + warnings + panel). Details in the log below.
+- **Close the Day needs a PUBLISHED week, and production has none** (every week since August is a draft).
+  The page will say "no published plan" until a week is published.
+- **Still to fix tonight (review findings):** see the bottom of the log.
+- **First small task for you in the morning:** read this file's two questions above, then look at the
+  branch's commit list (`git log --oneline main..night-shift/ai-planner-2026-12-11`).
+
 
 ## Ground rules I am working under tonight
 - Ali's paste: work the plan step by step, decide routine details myself and log them here, commit
