@@ -57,7 +57,7 @@
     the part Ali asked for first ("check, track and align").
   - Tests: 12 `tests/test_plan_agent_daily.py`; 3 rules broken one by one -> each fails.
   - Full backend suite after step 4: **1944 passed, 1 skipped**.
-- **Step 5 (fleet knowledge) — backend done.** Migration `c9d0e1f2a3b4` (2 tables, only if missing),
+- **Step 5 (fleet knowledge) — backend done.** Migration `f4e3d2c1b0a9` (2 tables, only if missing),
   `app/models/plan_agent_fleet.py`, `app/services/plan_agent/fleet.py`, routes `GET /agent/fleet`
   (planners) + `PUT /agent/fleet/<type>` (admin), AI head tool `propose_fleet_rule`, weekly report
   "FLEET WARNING" lines, Undo + failed-head take-back for fleet rules, daily history timer.
@@ -72,3 +72,7 @@
   - Not built: a board screen for the fleet rules (the API is there; the AI planner drawer is the natural
     place — next).
   - Full backend suite after step 5: **1953 passed, 1 skipped**. `flask db heads` -> one head.
+- **Mistake caught and fixed:** my first migration id `c9d0e1f2a3b4` was ALREADY USED by an old file
+  (`a1b2c3d4e5f6_add_checklist_item_equipment_types.py`), so `flask db heads` reported a loop. I had
+  committed (78910d89) before reading it. Renamed to `f4e3d2c1b0a9` in the next commit; never pushed, so
+  production never saw it. Lesson written to `lessons.md`.

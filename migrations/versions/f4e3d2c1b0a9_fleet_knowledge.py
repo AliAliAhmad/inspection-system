@@ -9,7 +9,7 @@ corrects). Plan: tasks/ai-planner.md.
 
 Both added only when missing; no existing row is changed.
 
-Revision ID: c9d0e1f2a3b4
+Revision ID: f4e3d2c1b0a9
 Revises: b8c9d0e1f2a3
 """
 
@@ -18,7 +18,7 @@ import logging
 import sqlalchemy as sa
 from alembic import op
 
-revision = "c9d0e1f2a3b4"
+revision = "f4e3d2c1b0a9"
 down_revision = "b8c9d0e1f2a3"
 branch_labels = None
 depends_on = None

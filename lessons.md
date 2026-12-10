@@ -990,3 +990,5 @@ LESSON: 23 GET pages crashed on open for months (wrong field names, ambiguous jo
 LESSON: the nightly star job caught every per-user error as a warning, so engineers silently got zero stars for months → a loop that swallows per-user errors must be covered by a test that asserts the saved rows, not just that the run finished.
 
 LESSON: The start.sh boot `python -c` block was 461 bytes under Linux's 131,072-byte limit for one argument; adding a few lines made the new server fail to start ("Argument list too long", exit 126) and I did not check the deploy before moving on. → New schema goes in a migration only, never in the start.sh boot block; after every push, confirm the new route answers (not just /health) before starting the next step.
+
+LESSON: I named a new migration by hand (c9d0e1f2a3b4) and an OLD migration file already used that revision id, so the chain became a loop; I committed before reading `flask db heads`. → Before writing a migration, grep `migrations/versions` for the chosen id; run `flask db heads` and READ it (must be exactly one head) BEFORE committing.
