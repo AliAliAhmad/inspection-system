@@ -2259,6 +2259,11 @@
     "only_tip": "Show only must-do jobs. Generate places them first, then fills the week."
   },
   "parts_tag": {
+      "arrived": "Arrived",
+      "arrived_tip": "All parts are in the store (last arrived {{date}}) and none given out yet: it can be planned",
+      "arrived_part": "PO {{po}} arrived {{date}}",
+      "issued": "Issued",
+      "issued_tip": "The store gave parts to this job on {{date}} (SAP mb51)",
       "waiting": "Parts",
       "check": "Parts?",
       "waiting_tip": "Waiting for parts: {{refs}} (SAP files of {{date}})",

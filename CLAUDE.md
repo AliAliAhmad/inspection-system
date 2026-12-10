@@ -1440,6 +1440,20 @@
 - 7 tests `tests/test_sap_stock.py`, 3 `sap-stock.test.ts` (each rule broken -> a test fails).
   1847 backend, 157 web, web/shared tsc clean. Web only, no OTA.
 
+### Courier sheets step 3: mb51 -> parts arrived / given to the job — 2026-12-10, NOT PUSHED
+- Ali: "build step 3". `parts_feed.read_mb51`: exactly `sap_import/mb51 ytd.XLSX` (never the old
+  `MB51 Historie.XLSX`; found by exact name, NOT the LIKE finder). 101-102 per PO = arrived day,
+  261-262 per order = given to the job; reversals net out; other movements ignored; only POs/orders
+  the app knows are kept, row by row. Runs in the nightly parts step, saved in `parts_status.json`
+  (`arrived_on` per part, `issued_by_order`, `mb51_at`). **Dates only — never changes a status.**
+  Its own try: a broken mb51 = "not known", the parts status still saves.
+- Route: `mb51_stale` is SEPARATE — an old mb51 greys only the new green tags, never the orange one.
+- Pool card: green "📦 Arrived · 8 Dec" (all parts in per ME2L, none given out = plannable), green
+  outline "📦 Issued · 9 Dec"; orange tag's tooltip now says "PO … arrived …". `partsBadge()`;
+  `partsState()` (Ready-to-plan filter) unchanged. EN/AR `parts_tag.arrived/issued/*`.
+- 6 backend tests (`TestMb51` + stale split), 3 web. Each rule broken -> a test fails. 1853 backend,
+  web/shared tsc clean. Web + backend only, no OTA. mb51 last delivered 2026-11-27 -> grey until fresh.
+
 ### Still open
 - **SAP sync is at 97% of server memory (2026-11-27).** Render Starter = 512 MB (limit 537 MB).
   The 14:06 UTC in-process sync peaked at 519 MB. `flask rebuild-pool` in the shell starts a SECOND

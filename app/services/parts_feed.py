@@ -75,6 +75,21 @@ ME2L_COLUMNS = {
     "deleted": ["Deletion Indicator"],
 }
 
+# mb51 (Ali, 2026-12-10, courier sheets step 3): SAP's stock movements. Adds the
+# two facts the chain above cannot see — WHEN a part arrived, and whether the
+# store has GIVEN it to the job. Dates only: it never changes a status.
+MB51_FOLDER = "sap_import"
+MB51_FILENAME = "mb51 ytd.xlsx"   # exact: an old "MB51 Historie.XLSX" also exists
+MB51_COLUMNS = {
+    "movement": ["Movement Type"],
+    "order": ["Order"],
+    "po": ["Purchase Order"],
+    "posted": ["Posting Date"],
+    "qty": ["Quantity"],
+}
+ARRIVED, ARRIVED_BACK = "101", "102"   # goods receipt for a PO, and its reversal
+ISSUED, ISSUED_BACK = "261", "262"     # goods issue to an order, and its reversal
+
 
 # ---------------------------------------------------------------- the reader
 
@@ -182,6 +197,86 @@ def read_me2l(source, pos):
         po_lines[po_key(row["po"], row["po_item"])] = line
         lines_by_po[_text(row["po"])].append(line)
     return po_lines, dict(lines_by_po)
+
+
+def _day(value):
+    if value is None:
+        return None
+    if hasattr(value, "date"):
+        return value.date().isoformat()
+    text = str(value).strip()[:10]
+    try:
+        return datetime.fromisoformat(text).date().isoformat()
+    except ValueError:
+        return None
+
+
+def _qty(value):
+    try:
+        return abs(float(str(value).replace(",", "").strip()))
+    except (TypeError, ValueError):
+        return 0.0
+
+
+def read_mb51(source, known_orders, pos):
+    """(arrived_by_po, issued_by_order): {key: latest posting day} where the
+    movements still add up to something after reversals (101-102, 261-262).
+
+    Only rows for POs / orders the app asked about are kept, one row at a time.
+    """
+    wanted_pos = {_text(po) for po in pos if _text(po)}
+    wanted_orders = {_text(o) for o in known_orders if _text(o)}
+    moves = {ARRIVED, ARRIVED_BACK, ISSUED, ISSUED_BACK}
+
+    def keep(row):
+        kind = _text(row["movement"])
+        if kind not in moves:
+            return False
+        if kind in (ARRIVED, ARRIVED_BACK):
+            return _text(row["po"]) in wanted_pos
+        return _text(row["order"]) in wanted_orders
+
+    net = {"po": defaultdict(float), "order": defaultdict(float)}
+    last = {"po": {}, "order": {}}
+    for row in stream_rows(source, MB51_COLUMNS, keep=keep):
+        kind = _text(row["movement"])
+        side, key = ("po", _text(row["po"])) if kind in (ARRIVED, ARRIVED_BACK) \
+            else ("order", _text(row["order"]))
+        sign = 1 if kind in (ARRIVED, ISSUED) else -1
+        net[side][key] += sign * _qty(row["qty"])
+        day = _day(row["posted"])
+        if sign > 0 and day and day > last[side].get(key, ""):
+            last[side][key] = day
+    pick = lambda side: {k: last[side][k] for k, q in net[side].items()
+                         if q > 1e-9 and k in last[side]}
+    return pick("po"), pick("order")
+
+
+def add_arrivals(by_order, arrived_by_po):
+    """Stamp each part with the day its PO arrived (mb51). Pure; no status change."""
+    for order in by_order.values():
+        for part in order["parts"]:
+            part["arrived_on"] = arrived_by_po.get(_text(part.get("po"))) if part.get("po") else None
+    return by_order
+
+
+def _exact_file(folder, filename):
+    """(path, record) for EXACTLY folder/filename, case-insensitive."""
+    from sqlalchemy import func
+
+    record = (
+        SapSyncFile.query.filter(
+            SapSyncFile.is_current.is_(True),
+            SapSyncFile.stored_path.isnot(None),
+            func.lower(SapSyncFile.source_folder) == folder,
+            func.lower(SapSyncFile.source_filename) == filename,
+        )
+        .order_by(SapSyncFile.received_at.desc())
+        .first()
+    )
+    if record is None:
+        return None, None
+    return os.path.join(current_app.config["UPLOAD_FOLDER"], record.stored_path), record
 
 
 def iw49_requests(operations_by_order, known_orders):
@@ -392,11 +487,26 @@ def run(operations_by_order, known_orders, dry_run=False, now=None):
             iw49, links, today_keys, me5a, po_lines, lines_by_po, known_orders
         )
 
+        # mb51: arrival days and issues to the job. Its own try: a broken mb51
+        # means "not known", never a lost parts status.
+        issued_by_order, mb51_at = {}, None
+        try:
+            path, record = _exact_file(MB51_FOLDER, MB51_FILENAME)
+            if path and os.path.exists(path):
+                mb51_at = record.received_at.isoformat() if record.received_at else None
+                part_pos = {p["po"] for o in by_order.values() for p in o["parts"] if p.get("po")}
+                arrived_by_po, issued_by_order = read_mb51(path, known_orders, part_pos)
+                add_arrivals(by_order, arrived_by_po)
+        except Exception:  # noqa: BLE001
+            logger.warning("mb51 not read; arrivals and issues unknown", exc_info=True)
+            issued_by_order, mb51_at = {}, None
+
         if not dry_run:
             _write(LINKS_FILENAME, {"written_at": now.isoformat(), "links": links})
             _write(
                 STATUS_FILENAME,
-                {"written_at": now.isoformat(), "files": files, "by_order": by_order},
+                {"written_at": now.isoformat(), "files": files, "by_order": by_order,
+                 "issued_by_order": issued_by_order, "mb51_at": mb51_at},
             )
         return {
             "status": "ok",
@@ -404,6 +514,8 @@ def run(operations_by_order, known_orders, dry_run=False, now=None):
             "files": files,
             "me5k_rows_today": len(today_links),
             "remembered_links": len(links),
+            "mb51_at": mb51_at,
+            "issued_orders": len(issued_by_order),
             **shadow,
         }
     except Exception as e:

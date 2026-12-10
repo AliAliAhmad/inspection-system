@@ -33,6 +33,12 @@ def summary(data, now=None):
         except (TypeError, ValueError):
             stamps.append(None)
     oldest = None if (not stamps or None in stamps) else min(stamps)
+    # mb51 has its own age: it only adds dates (arrived / given to the job), so an
+    # old mb51 must grey THOSE, never today's waiting tag (2026-12-10).
+    try:
+        mb51_at = datetime.fromisoformat(data["mb51_at"]) if data.get("mb51_at") else None
+    except (TypeError, ValueError):
+        mb51_at = None
     return {
         "available": bool(data.get("available")),
         "written_at": data.get("written_at"),
@@ -42,11 +48,15 @@ def summary(data, now=None):
         "by_order": {
             order: {
                 "status": row.get("status"),
-                "parts": [{"pr": p.get("pr"), "po": p.get("po"), "state": p.get("state")}
+                "parts": [{"pr": p.get("pr"), "po": p.get("po"), "state": p.get("state"),
+                           "arrived_on": p.get("arrived_on")}
                           for p in row.get("parts", [])],
             }
             for order, row in (data.get("by_order") or {}).items()
         },
+        "issued_by_order": data.get("issued_by_order") or {},
+        "mb51_at": mb51_at.isoformat() if mb51_at else None,
+        "mb51_stale": mb51_at is None or (now - mb51_at).days > STALE_AFTER_DAYS,
     }
 
 

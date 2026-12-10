@@ -383,3 +383,84 @@ class TestTheNightlyRun:
         delivered(_xlsx(["Purchase Requisition"], [["1"]]), "ME5A ytd.XLSX", "ME5A")
         report = parts_feed.run(ops(), KNOWN)
         assert report["status"] == "failed" and "missing column" in report["error"]
+
+
+# ---------------------------------------------------------- mb51 (step 3)
+
+MB51_HEADER = ["Material Document", "Posting Date", "Material", "Quantity",
+               "Movement Type", "Order", "Purchase Order", "Purchase Requisition"]
+
+
+def mb51(*rows):
+    """(movement, order, po, posted, qty) — quantities as SAP writes them."""
+    return _xlsx(MB51_HEADER, [["49000", d, "MAT", q, m, o, po, None] for m, o, po, d, q in rows])
+
+
+class TestMb51:
+    """Ali, 2026-12-10 ("build step 3"): when a part arrived, and whether the store
+    gave it to the job. Dates only — never a status change."""
+
+    def test_arrivals_and_issues_net_of_reversals(self):
+        data = mb51(
+            ("101", None, "4500422737", "2026-12-01", 2),
+            ("101", None, "4500422737", "2026-12-08", 1),
+            ("102", None, "4500000001", "2026-12-02", -1),   # reversed in full
+            ("101", None, "4500000001", "2026-12-01", 1),
+            ("261", ORDER, None, "2026-12-09", 3),
+            ("262", OTHER_ORDER, None, "2026-12-09", -2),
+            ("261", OTHER_ORDER, None, "2026-12-05", 2),     # issued then returned
+            ("261", "799999999999", None, "2026-12-09", 1),  # not an order we know
+            ("311", ORDER, "4500422737", "2026-12-09", 3),   # transfer: must be ignored
+        )
+        arrived, issued = parts_feed.read_mb51(
+            io.BytesIO(data), KNOWN, {"4500422737", "4500000001"})
+        assert arrived == {"4500422737": "2026-12-08"}
+        assert issued == {ORDER: "2026-12-09"}
+
+    def test_arrival_days_are_stamped_without_changing_status(self):
+        by_order = {ORDER: {"status": WAITING, "parts": [
+            {"pr": "1", "po": "4500422737", "state": ORDERED},
+            {"pr": "2", "po": None, "state": "requested"}]}}
+        parts_feed.add_arrivals(by_order, {"4500422737": "2026-12-08"})
+        assert by_order[ORDER]["status"] == WAITING
+        assert [p["arrived_on"] for p in by_order[ORDER]["parts"]] == ["2026-12-08", None]
+
+    def test_the_nightly_run_saves_issues_and_arrivals(self, app, delivered):
+        delivered(me5k((ORDER, "1000409875", "10", "4500422737", "10", "Cylinder")),
+                  "ME5K ytd.XLSX", "OTHER")
+        delivered(me5a(("1000409875", "10", "4500422737", "false")), "ME5A ytd.XLSX", "ME5A")
+        delivered(me2l(("4500422737", "10", 0, "false")), "ME2L ytd.XLSX", "ME2L")
+        delivered(mb51(("101", None, "4500422737", "2026-12-08", 1),
+                       ("261", ORDER, None, "2026-12-09", 1)), "mb51 ytd.XLSX", "OTHER")
+
+        report = parts_feed.run(ops(), KNOWN, now=datetime(2026, 12, 10))
+
+        assert report["status"] == "ok" and report["issued_orders"] == 1
+        saved = parts_feed._read(parts_feed.STATUS_FILENAME)
+        assert saved["issued_by_order"] == {ORDER: "2026-12-09"}
+        assert saved["by_order"][ORDER]["parts"][0]["arrived_on"] == "2026-12-08"
+        assert saved["by_order"][ORDER]["status"] == CLEAR
+
+    def test_the_old_history_file_is_never_read(self, app, delivered):
+        delivered(mb51(("261", ORDER, None, "2026-09-09", 1)), "MB51 Historie.XLSX", "OTHER")
+        report = parts_feed.run(ops(), KNOWN, now=datetime(2026, 12, 10))
+        assert report["status"] == "ok" and report["mb51_at"] is None
+        assert report["issued_orders"] == 0
+
+    def test_a_broken_mb51_keeps_the_parts_status(self, app, delivered):
+        delivered(me5a(("1000409875", "10", "", "false")), "ME5A ytd.XLSX", "ME5A")
+        delivered(_xlsx(["Movement Type"], [["101"]]), "mb51 ytd.XLSX", "OTHER")
+        report = parts_feed.run(ops(), KNOWN, now=datetime(2026, 12, 10))
+        assert report["status"] == "ok" and report["issued_orders"] == 0
+        assert parts_feed.load_status()["by_order"][ORDER]["status"] in (WAITING, CHECK)
+
+
+def test_mb51_age_greys_only_its_own_dates():
+    from app.api.parts_status import summary
+    data = {"available": True, "files": {"ME5K": "2026-12-09T22:00:00",
+            "ME5A": "2026-12-09T22:00:00", "ME2L": "2026-12-09T22:00:00"},
+            "by_order": {}, "issued_by_order": {ORDER: "2026-11-20"},
+            "mb51_at": "2026-11-27T23:57:01"}
+    s = summary(data, now=datetime(2026, 12, 10))
+    assert s["stale"] is False, "an old mb51 must not grey the waiting tag"
+    assert s["mb51_stale"] is True and s["issued_by_order"] == {ORDER: "2026-11-20"}

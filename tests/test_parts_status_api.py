@@ -15,7 +15,8 @@ def test_old_files_are_flagged_stale_with_the_oldest_date():
     s = summary(DATA, now=datetime(2026, 12, 4))
     assert s["stale"] is True and s["oldest_file_at"].startswith("2026-11-27")
     assert s["by_order"]["700001"] == {"status": "waiting",
-                                       "parts": [{"pr": "1000422780", "po": None, "state": "requested"}]}
+                                       "parts": [{"pr": "1000422780", "po": None, "state": "requested",
+                                                  "arrived_on": None}]}
 
 
 def test_fresh_files_are_not_stale():
