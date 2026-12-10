@@ -1050,101 +1050,10 @@ def publish_plan(plan_id):
     if plan.get_total_jobs() == 0:
         raise ValidationError("Cannot publish an empty work plan")
 
-    # Update status FIRST (fast — respond before heavy tasks)
-    plan.status = 'published'
-    plan.published_at = datetime.utcnow()
-    plan.published_by_id = user.id
-
-    # Send in-app notifications to all assigned users
-    assigned_user_ids = set()
-    for day in plan.days:
-        for job in day.jobs:
-            for assignment in job.assignments:
-                assigned_user_ids.add(assignment.user_id)
-
-    week_str = plan.week_start.strftime('%Y-%m-%d')
-    for uid in assigned_user_ids:
-        NotificationService.create_notification(
-            user_id=uid,
-            type='work_plan',
-            title='Work Plan Published',
-            message=f'A new work plan for week {week_str} has been published with jobs assigned to you.',
-            related_type='work_plan',
-            related_id=plan.id
-        )
-
-    db.session.commit()
-
-    # Background: PDF, email, points (non-blocking — don't delay response)
-    plan_id_for_bg = plan.id
-    user_id_for_bg = user.id
-    user_lang = user.language or 'en'
-    # Capture the current app for the background thread
-    from flask import current_app
-    _app = current_app._get_current_object()
-
-    def _publish_background_tasks():
-        """Run PDF generation, email, and points in background thread."""
-        with _app.app_context():
-            _plan = db.session.get(WorkPlan, plan_id_for_bg)
-            if not _plan:
-                return
-
-            # Generate PDF
-            pdf_file = None
-            try:
-                from app.services.work_plan_pdf_service import WorkPlanPDFService
-                pdf_file = WorkPlanPDFService.generate_plan_pdf(_plan)
-                _plan.pdf_file_id = pdf_file.id if pdf_file else None
-                db.session.commit()
-                if pdf_file:
-                    logger.info(f"PDF generated OK for plan {plan_id_for_bg}: file_id={pdf_file.id}")
-                else:
-                    logger.warning(f"PDF generation returned None for plan {plan_id_for_bg}")
-            except Exception as e:
-                import traceback
-                logger.error(f"PDF generation failed for plan {plan_id_for_bg}: {e}\n{traceback.format_exc()}")
-
-            # Send email
-            if send_email:
-                try:
-                    from app.services.email_service import EmailService
-                    EmailService.send_work_plan_notification(_plan, pdf_file)
-
-                    # Materials email to store team
-                    import os
-                    store_emails = [e.strip() for e in os.getenv('STORE_EMAILS', '').split(',') if e.strip()]
-                    if store_emails:
-                        mat_totals = {}
-                        for day in _plan.days:
-                            for job in day.jobs:
-                                for wpm in (job.materials or []):
-                                    mid = wpm.material_id
-                                    if mid not in mat_totals:
-                                        mat_totals[mid] = {
-                                            'code': wpm.material.code if wpm.material else '',
-                                            'name': wpm.material.name if wpm.material else '',
-                                            'unit': wpm.material.unit if wpm.material else '',
-                                            'location': wpm.material.storage_location if (wpm.material and hasattr(wpm.material, 'storage_location')) else None,
-                                            'total_qty': 0,
-                                        }
-                                    mat_totals[mid]['total_qty'] += (wpm.quantity or 0)
-                        materials_summary = sorted(mat_totals.values(), key=lambda x: x['code'])
-                        if materials_summary:
-                            EmailService.send_store_materials_notification(_plan, materials_summary, store_emails)
-                except Exception as e:
-                    logger.error(f"Email notification failed: {e}")
-
-            # Award points
-            try:
-                from app.services.leaderboard_ai_service import LeaderboardAIService
-                lb = LeaderboardAIService()
-                lb.award_engineer_points(user_id_for_bg, 'publish_plan', f'week {week_str}')
-            except Exception as e:
-                logger.warning(f"Engineer publish points failed: {e}")
-
-    import threading
-    threading.Thread(target=_publish_background_tasks, daemon=True).start()
+    # The publishing itself lives in app/services/plan_publish.py (moved 2026-12-10,
+    # unchanged) so a person and the AI planner publish in exactly the same way.
+    from app.services.plan_publish import publish_work_plan
+    publish_work_plan(plan, user.id, send_email=send_email)
 
     return jsonify({
         'status': 'success',

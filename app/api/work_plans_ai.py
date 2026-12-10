@@ -35,6 +35,8 @@ def ai_auto_schedule(plan_id):
         }
     """
     user = engineer_or_admin_required()
+    from app.services.plan_agent.mode import refuse_if_ai_planning
+    refuse_if_ai_planning()
 
     plan = db.session.get(WorkPlan, plan_id)
     if not plan:

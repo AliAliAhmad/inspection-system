@@ -79,3 +79,18 @@ def note_hand_edit(*jobs):
         job.lock_source = "human"
         marked += 1
     return marked
+
+
+AI_RUNS_THE_BOARD_EN = ("The AI planner runs the board. Switch to Manual first "
+                        "(the Manual / AI button), then try again.")
+AI_RUNS_THE_BOARD_AR = ("المخطِّط الآلي يدير اللوحة. حوّل إلى الوضع اليدوي أولاً "
+                        "(زر يدوي / ذكاء اصطناعي) ثم حاول مرة أخرى.")
+
+
+def refuse_if_ai_planning():
+    """Generate, Reject, Auto-schedule and Clear re-plan the WHOLE week. While the
+    agent owns the week they would fight it, so the server refuses them — the web
+    hiding the buttons is not a guard (the API and Telegram still reach them)."""
+    if ai_mode_on():
+        from app.exceptions.api_exceptions import ForbiddenError
+        raise ForbiddenError(AI_RUNS_THE_BOARD_EN)

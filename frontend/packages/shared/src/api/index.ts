@@ -195,6 +195,8 @@ export type {
   WeekSupervisorsResponse,
   DayGaugeRow,
   PlanAgentSettings,
+  PlanAgentRun,
+  PlanAgentUndoResult,
   DayGaugesResponse,
   PickerMachine,
   MachinePickerResponse,

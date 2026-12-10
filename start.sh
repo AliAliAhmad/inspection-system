@@ -254,69 +254,6 @@ with app.app_context():
             print(f'users.{col} not added: {e}')
     print('user positions ensured')
 
-    # AI planner foundations (2026-12-10). Same as migration b8c9d0e1f2a3.
-    # NO DOUBLE QUOTES. Creates no user and sets no password.
-    # lock_source FIRST and alone: the job model selects it on every query, so it
-    # must exist even if a table below fails (the equipment_restrictions.value lesson).
-    try:
-        db.session.execute(text('ALTER TABLE work_plan_jobs ADD COLUMN IF NOT EXISTS lock_source VARCHAR(10)'))
-        db.session.commit()
-        print('Added work_plan_jobs.lock_source (or already present)')
-    except Exception as e:
-        db.session.rollback()
-        print(f'work_plan_jobs.lock_source not added: {e}')
-    try:
-        db.session.execute(text('''
-            CREATE TABLE IF NOT EXISTS plan_agent_settings (
-                id SERIAL PRIMARY KEY,
-                mode VARCHAR(10) NOT NULL DEFAULT 'manual',
-                auto_publish BOOLEAN NOT NULL DEFAULT TRUE,
-                weekly_weekday INTEGER NOT NULL DEFAULT 4,
-                weekly_hour INTEGER NOT NULL DEFAULT 18,
-                daily_hour INTEGER NOT NULL DEFAULT 5,
-                daily_minute INTEGER NOT NULL DEFAULT 40,
-                roster_level INTEGER NOT NULL DEFAULT 1,
-                changed_by_id INTEGER,
-                changed_at TIMESTAMP
-            )
-        '''))
-        db.session.execute(text('''
-            CREATE TABLE IF NOT EXISTS plan_agent_runs (
-                id SERIAL PRIMARY KEY,
-                work_plan_id INTEGER,
-                kind VARCHAR(10) NOT NULL,
-                status VARCHAR(10) NOT NULL DEFAULT 'running',
-                head_used BOOLEAN NOT NULL DEFAULT FALSE,
-                triggered_by_id INTEGER,
-                started_at TIMESTAMP NOT NULL DEFAULT NOW(),
-                ended_at TIMESTAMP,
-                report_en TEXT,
-                report_ar TEXT,
-                summary TEXT
-            )
-        '''))
-        db.session.execute(text('''
-            CREATE TABLE IF NOT EXISTS plan_agent_actions (
-                id SERIAL PRIMARY KEY,
-                run_id INTEGER NOT NULL REFERENCES plan_agent_runs(id),
-                seq INTEGER NOT NULL,
-                tool VARCHAR(40) NOT NULL,
-                job_id INTEGER,
-                sap_order_number VARCHAR(50),
-                before TEXT,
-                after TEXT,
-                reason TEXT,
-                undone_at TIMESTAMP
-            )
-        '''))
-        db.session.execute(text('CREATE INDEX IF NOT EXISTS ix_plan_agent_runs_work_plan_id ON plan_agent_runs (work_plan_id)'))
-        db.session.execute(text('CREATE INDEX IF NOT EXISTS ix_plan_agent_actions_run_id ON plan_agent_actions (run_id)'))
-        db.session.commit()
-        print('AI planner tables ensured')
-    except Exception as e:
-        db.session.rollback()
-        print(f'AI planner tables not created: {e}')
-
     # Machine blocks: allow blackout (the Feb table allowed only its own types).
     try:
         types = ('blackout', 'crew_size', 'skill_required', 'shift_only', 'time_window',

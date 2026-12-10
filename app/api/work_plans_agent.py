@@ -95,3 +95,88 @@ def list_agent_runs(plan_id):
             "data": [r.to_dict(language, with_actions=True) for r in runs],
         }
     ), 200
+
+
+# ── Step 1: run now, and undo ────────────────────────────────────────────────
+
+def _run_in_background(run_id):
+    """A weekly run outlives a web request (Generate, then publish, later an AI
+    loop), so it works in its own thread with its own app context."""
+    import threading
+
+    from flask import current_app
+    app = current_app._get_current_object()
+
+    def work():
+        with app.app_context():
+            from app.services.plan_agent.weekly import execute_weekly
+            try:
+                execute_weekly(run_id)
+            finally:
+                db.session.remove()
+
+    threading.Thread(target=work, daemon=True).start()
+
+
+@bp.route('/agent/run', methods=['POST'])
+@jwt_required()
+def run_agent_now():
+    """Plan a week now. Body: {"week_start": "YYYY-MM-DD"} — a Sunday; left out =
+    next week. Answers at once; the board reads the run from /agent-runs."""
+    from datetime import datetime, timedelta
+
+    from app.services.plan_agent.weekly import prepare_weekly
+    from app.utils.decorators import planning_today
+
+    user = admin_required()
+    if not ai_mode_on():
+        raise ValidationError("Switch the board to AI first: the agent only works in AI mode.")
+    data = request.get_json(silent=True) or {}
+    week_start = None
+    if data.get('week_start'):
+        try:
+            week_start = datetime.strptime(str(data['week_start']), '%Y-%m-%d').date()
+        except ValueError:
+            raise ValidationError("week_start must be YYYY-MM-DD")
+        today = planning_today()
+        if week_start.weekday() != 6:
+            raise ValidationError("A planning week starts on a Sunday")
+        if week_start + timedelta(days=6) < today or week_start > today + timedelta(days=14):
+            raise ValidationError("Only this week or the next two can be planned")
+
+    from app.services.plan_agent.weekly import next_week_start
+    week_start = week_start or next_week_start(planning_today())
+    plan = WorkPlan.query.filter_by(week_start=week_start).first()
+    if plan is not None:
+        from app.services.plan_agent.weekly import is_stuck
+        busy = [r for r in PlanAgentRun.query.filter_by(work_plan_id=plan.id, status='running')
+                if not is_stuck(r)]
+        if busy:
+            raise ValidationError("The agent is already working on this week.")
+    try:
+        plan, run = prepare_weekly(week_start=week_start, triggered_by_id=user.id)
+    except ValueError as error:
+        raise ValidationError(str(error))
+    _run_in_background(run.id)
+    return jsonify({'status': 'success',
+                    'data': {'run_id': run.id, 'work_plan_id': plan.id,
+                             'week_start': plan.week_start.isoformat()}}), 202
+
+
+@bp.route('/agent-runs/<int:run_id>/undo', methods=['POST'])
+@jwt_required()
+def undo_agent_run(run_id):
+    """Reverse one finished run: its jobs go back to the pool, the week goes back
+    to draft. A job someone has started since is kept and named."""
+    from app.services.plan_agent import ledger
+
+    admin_required()
+    run = db.session.get(PlanAgentRun, run_id)
+    if run is None:
+        raise NotFoundError("Run not found")
+    if run.status != 'done':
+        raise ValidationError("Only a finished run can be undone.")
+    if not ledger.is_latest_live_run(run):
+        raise ValidationError("A newer run stands on this week. Undo that one first.")
+    result = ledger.undo_run(run)
+    return jsonify({'status': 'success', 'data': result}), 200

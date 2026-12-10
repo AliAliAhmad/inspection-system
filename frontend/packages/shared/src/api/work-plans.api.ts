@@ -108,6 +108,24 @@ export interface PlanAgentSettings {
   changed_at: string | null;
 }
 
+/** One time the AI planner worked (2026-12-10), with its report in the reader's language. */
+export interface PlanAgentRun {
+  id: number;
+  work_plan_id: number | null;
+  kind: 'weekly' | 'daily' | 'chat';
+  status: 'running' | 'done' | 'failed' | 'undone' | 'skipped';
+  head_used: boolean;
+  started_at: string | null;
+  ended_at: string | null;
+  report: string | null;
+}
+
+export interface PlanAgentUndoResult {
+  removed: number;
+  unpublished: boolean;
+  kept_started: { job_id: number; sap_order_number: string | null; description: string }[];
+}
+
 /** One crew's day on the board (2026-12-10): booked man-hours vs men x 6 h. */
 export interface DayGaugeRow {
   team: 'all' | 'pm' | 'spec';
@@ -956,6 +974,22 @@ export const workPlansApi = {
   /** Admin only. The server refuses 'ai' while its master switch is off. */
   setAgentMode(mode: 'manual' | 'ai') {
     return getApiClient().put<{ status: string; data: PlanAgentSettings }>('/api/work-plans/agent/settings', { mode });
+  },
+
+  /** Admin, AI mode only: plan this week now (weekStart = its Sunday). Answers at once. */
+  runAgentNow(weekStart: string) {
+    return getApiClient().post<{ status: string; data: { run_id: number; work_plan_id: number; week_start: string } }>(
+      '/api/work-plans/agent/run', { week_start: weekStart });
+  },
+
+  getAgentRuns(planId: number) {
+    return getApiClient().get<{ status: string; data: PlanAgentRun[] }>(`/api/work-plans/${planId}/agent-runs`);
+  },
+
+  /** Admin: reverse the newest finished run. Started jobs are kept and named. */
+  undoAgentRun(runId: number) {
+    return getApiClient().post<{ status: string; data: PlanAgentUndoResult }>(
+      `/api/work-plans/agent-runs/${runId}/undo`);
   },
 
   /** Crew fuel gauge (2026-12-10): how full each crew is on each day. */

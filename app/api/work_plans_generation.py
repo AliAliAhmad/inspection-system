@@ -12,6 +12,7 @@ from datetime import datetime
 from flask import request, jsonify
 from flask_jwt_extended import jwt_required
 from app.extensions import db
+from app.services.plan_agent.mode import refuse_if_ai_planning
 from app.models import (WorkPlan, WorkPlanDay, WorkPlanJob, WorkPlanMaterial, SAPWorkOrder,
                         PMTemplate, SchedulingConflict, Equipment)
 from app.exceptions.api_exceptions import ValidationError, NotFoundError, ForbiddenError
@@ -44,6 +45,7 @@ def generate_plan(plan_id):
     # Planning-only. Placed before the try block on purpose: these handlers
     # catch bare Exception, which would turn a 403 into a 500.
     engineer_or_admin_required()
+    refuse_if_ai_planning()
 
     data = request.get_json(silent=True) or {}
     recipe = data.get('recipe', 'priority_first')
@@ -74,6 +76,7 @@ def reject_generation(plan_id):
     # Planning-only. Placed before the try block on purpose: these handlers
     # catch bare Exception, which would turn a 403 into a 500.
     engineer_or_admin_required()
+    refuse_if_ai_planning()
 
     try:
         from app.services.work_plan_generator_service import WorkPlanGeneratorService
@@ -138,6 +141,7 @@ def auto_schedule(plan_id):
         }
     """
     user = engineer_or_admin_required()
+    refuse_if_ai_planning()
 
     plan = db.session.get(WorkPlan, plan_id)
     if not plan:

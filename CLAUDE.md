@@ -1500,11 +1500,45 @@
   must-do stars, supervisors strip. Web:
   `PlanModeToggle.tsx` beside the view toggle; AI mode hides Generate + Auto-Schedule, disables Clear;
   old "AI" button renamed "AI hints". 11 tests `tests/test_plan_agent_foundations.py`, 3 web.
+- **⚠️ STEP 0's DEPLOY FAILED TO START (2026-12-10 20:32 UTC, `eac39354`), Render kept `f3c36ab2` live — no
+  outage.** `./start.sh: line 16: /usr/local/bin/python: Argument list too long` (exit 126): the boot
+  `python -c "..."` block was 130,611 bytes, 461 under Linux's 131,072-byte limit for ONE argument; the
+  AI planner lines made it 133,453. The migration had already run fine (3 tables CREATED,
+  `lock_source` ADDED). Fix: those lines are out of start.sh again (the migration is enough — `flask db
+  upgrade` runs first on boot); `test_no_start_sh_python_block_is_too_long_for_linux_to_start` guards
+  the size. **RULE: new schema goes in a MIGRATION only; never add to the start.sh boot block.**
+  **Open for Ali:** the block is still 461 bytes from the limit — moving it into a .py file is the real
+  fix (a change to the production boot script: his call).
+- Review fixes in step 1: the timer never re-plans a week an admin UNDID (only Run now does); a run left
+  `running` > 30 min (server restarted) counts as failed and no longer blocks its week; each ledger
+  action is committed at once and a crash sweeps the jobs Generate had already saved; `/ai/auto-schedule`
+  is refused in AI mode too; the real parts reader is tested against a real file.
+- **Tell Ali before the first real run:** "Plan this week now" on production is the first real publish
+  since August — crew phones + emails to the planning team and the store. The board has no switch for
+  `auto_publish` yet (API only).
 - **Changed from the plan:** the agent's system user moves to step 1 — `users.role` has a DB CHECK of six
   roles, so a new `system` role would mean altering that rule on production. Decide the safe way there.
 - **Deploy needs:** push (restart creates the tables; check the log for `Added work_plan_jobs.lock_source`
   and `AI planner tables ensured`). **Do NOT set `PLAN_AGENT_ENABLED=true` yet:** until step 1 ships the
   button would say "The AI planner runs this board" and hide Generate while nothing plans.
+- **Step 1 BUILT 2026-12-10, NOT PUSHED — the weekly run, fixed rules (no AI head yet).**
+  `app/services/plan_agent/weekly.py`: EXACT-Sunday week (never the overlapping Monday inspection
+  plans) -> hold orders waiting for parts (fresh files only; a ⭐ order is never held) -> the app's own
+  `generate_plan(..., hold_orders=)` -> publish like a person minus points -> ledger -> report EN/AR
+  (in-app to planners + Telegram). Skips a published week and a week with work recorded. A crash undoes
+  itself and leaves a `failed` run. `ledger.py` = before/after per action; **Undo** removes the run's
+  jobs (back to pool), sets the week to draft, keeps + names started jobs; only the newest run can be
+  undone. Timer `plan_agent_weekly_tick` every 15 min -> `weekly_due` (default Fri 18:00 Baghdad, once a
+  week, stops after 2 failures). Routes: `POST /agent/run` (admin, AI mode, background thread, 202),
+  `POST /agent-runs/<id>/undo`. Server now REFUSES Generate / Reject / Auto-schedule / Clear and Telegram
+  `/generate` + `/undo` in AI mode (Clear preview stays open). Web `AgentRunsButton.tsx` (drawer: Plan
+  this week now, reports, Undo), shown in AI mode.
+- **Publish moved out of `work_plans.py`** (move only): `app/services/plan_publish.py`
+  `publish_work_plan(plan, user_id, send_email, award_points)`. `work_plans.py` 1,725 -> 1,634 lines.
+- **No robot user:** the agent's rows carry the admin who switched to AI (`agent_author_id`), so the
+  "plan creator" notices still reach a person; the run log says it was the agent.
+- 18 tests `tests/test_plan_agent_weekly.py` (6 rules broken one by one -> each fails). Note: 2 orders can
+  be 4 jobs — a long service is split over two days.
 - **For step 1 (decisions + debts):** the agent's user; "Run now" + Undo routes; refuse Generate / Clear /
   Telegram `/generate` on the SERVER in AI mode (today only the web hides them); **a published week refuses
   hand moves (`move_job`, PUT job), and the agent publishes — so on an AI week a planner cannot drag at

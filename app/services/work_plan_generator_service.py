@@ -199,6 +199,7 @@ class WorkPlanGeneratorService:
         clear_existing: bool = False,
         step: Optional[int] = None,
         additive: bool = False,
+        hold_orders=None,
     ) -> Dict[str, Any]:
         """
         Main entry point.  Runs the 5-step pipeline and commits.
@@ -263,6 +264,15 @@ class WorkPlanGeneratorService:
         candidates = _step_populate(plan)
         _stamp_must_do(candidates, plan)
 
+        # AI planner (2026-12-10): orders to leave in the pool this run — waiting
+        # for parts. None (every other caller) = nothing held, as before. An order
+        # a person starred ⭐ is never held: his choice wins.
+        held = []
+        if hold_orders:
+            held = [c for c in candidates
+                    if c.get('sap_order_number') in hold_orders and not c.get('must_do')]
+            candidates = [c for c in candidates if c not in held]
+
         # Combined recipe filters candidates per step.
         if recipe == 'combined':
             candidates = _filter_candidates_for_combined_step(candidates, plan, step)
@@ -313,6 +323,15 @@ class WorkPlanGeneratorService:
                 'jobs_without_worker': assignment_stats.get('jobs_without_worker', 0),
                 # The names behind the two counts (Ali, 2026-12-04).
                 'crewless_jobs': assignment_stats.get('crewless_jobs', []),
+                'held_items': [
+                    {
+                        'order_number': c.get('sap_order_number'),
+                        'equipment_name': c.get('equipment_name'),
+                        'description': (c.get('description') or '')[:120],
+                        'reason': 'waiting_parts',
+                    }
+                    for c in held
+                ],
                 'unscheduled_items': [
                     {
                         'order_number': c.get('sap_order_number'),

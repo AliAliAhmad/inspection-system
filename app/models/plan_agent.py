@@ -25,7 +25,7 @@ from app.extensions import db
 
 MODES = ("manual", "ai")
 RUN_KINDS = ("weekly", "daily", "chat")
-RUN_STATUSES = ("running", "done", "failed", "undone")
+RUN_STATUSES = ("running", "done", "failed", "undone", "skipped")
 
 
 class PlanAgentSettings(db.Model):

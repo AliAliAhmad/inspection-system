@@ -76,6 +76,16 @@ def _week_start_for(target):
     return target - timedelta(days=target.weekday())
 
 
+def _ai_runs_the_board():
+    from app.services.plan_agent.mode import ai_mode_on
+    return ai_mode_on()
+
+
+def _ai_words(language):
+    from app.services.plan_agent.mode import AI_RUNS_THE_BOARD_AR, AI_RUNS_THE_BOARD_EN
+    return AI_RUNS_THE_BOARD_AR if language == 'ar' else AI_RUNS_THE_BOARD_EN
+
+
 def ensure_plan(target, user):
     """The plan covering `target`, created empty if it does not exist yet.
 
@@ -129,6 +139,9 @@ def generate(user, language='en', recipe='priority_first', when=None):
     if getattr(user, 'role', None) not in PLANNING_ROLES:
         return [_t(language, 'denied')]
 
+    if _ai_runs_the_board():
+        return [_ai_words(language)]
+
     if recipe not in RECIPES:
         return [_t(language, 'bad_recipe')]
 
@@ -180,6 +193,9 @@ def undo(user, language='en', when=None):
     """Remove everything the generator added, putting the jobs back in the box."""
     if getattr(user, 'role', None) not in PLANNING_ROLES:
         return [_t(language, 'denied')]
+
+    if _ai_runs_the_board():
+        return [_ai_words(language)]
 
     target = when or planning_today()
     plan, _ = ensure_plan_lookup(target)

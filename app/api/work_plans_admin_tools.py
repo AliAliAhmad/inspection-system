@@ -168,6 +168,12 @@ def clear_all_jobs(week_start_str):
                 'kept_locked': sum(1 for k in kept if k['state'] == 'locked'),
             }), 200
 
+        # AI planner (2026-12-10): the real Clear is refused while the agent owns
+        # the week. The preview above stays open — it deletes nothing.
+        from app.services.plan_agent.mode import AI_RUNS_THE_BOARD_EN, ai_mode_on
+        if ai_mode_on():
+            return jsonify({'status': 'error', 'message': AI_RUNS_THE_BOARD_EN}), 403
+
         if not job_ids:
             return jsonify({
                 'status': 'ok', 'deleted': 0, 'sap_orders_reset': 0,

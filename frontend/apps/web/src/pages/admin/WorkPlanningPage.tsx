@@ -127,6 +127,7 @@ import { isGroupOpen, loadOpenGroups, nightCount, saveOpenGroups, toggleGroup } 
 import { DayPills } from '../../components/work-planning/DayPills';
 import { DayGauge } from '../../components/work-planning/DayGauge';
 import { PlanModeToggle, usePlanAgentSettings } from '../../components/work-planning/PlanModeToggle';
+import { AgentRunsButton } from '../../components/work-planning/AgentRunsButton';
 import type { PillRoster } from '../../utils/day-pills';
 import { useLanguage } from '../../providers/LanguageProvider';
 import { defaultBundleJobIds, isPrmJob, subTeamForJob } from '../../components/work-planning/bundleAssignRule';
@@ -2873,6 +2874,7 @@ export default function WorkPlanningPage() {
             </Space>
             <div className="wp-view-toggle"><ViewToggle value={viewMode} onChange={setViewMode} /></div>
             <PlanModeToggle />
+            {aiPlanning && <AgentRunsButton planId={currentPlan?.id} weekStart={weekStartStr} />}
           </div>
 
           {/* Right side: primary actions only */}

@@ -1138,6 +1138,26 @@ def init_scheduler(app):
         replace_existing=True
     )
 
+    # AI planner (2026-12-10): the weekly run. Checked every 15 minutes because the
+    # day and hour are a setting an admin can change (default Friday 18:00 Baghdad);
+    # `weekly_due` says yes ONCE per week. Does nothing unless the server switch
+    # PLAN_AGENT_ENABLED is on AND the board is on AI.
+    @run_with_context(window_seconds=600)
+    def plan_agent_weekly_tick():
+        from app.services.plan_agent.weekly import run_weekly, weekly_due
+        from app.utils.decorators import planning_now
+        if weekly_due(planning_now()):
+            logger.info('plan agent: weekly run is due, starting')
+            run_weekly()
+
+    scheduler.add_job(
+        plan_agent_weekly_tick,
+        CronTrigger(minute='*/15'),
+        id='plan_agent_weekly_tick',
+        name='AI planner: plan next week when it is due',
+        replace_existing=True
+    )
+
     scheduler.add_job(
         telegram_push_tomorrow,
         CronTrigger(hour=16, minute=0, timezone='Asia/Baghdad'),

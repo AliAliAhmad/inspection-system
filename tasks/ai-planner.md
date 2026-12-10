@@ -274,3 +274,13 @@ IW39 BDM orders), last PM per machine (`last_pm.json`), inspection findings and 
 parts consumed per order (mb51 261), machine availability history (step 5, starts when it ships).
 Open questions for Ali: which failures matter most; what "a prediction" should trigger (an inspection,
 a must-do job, a parts request); how he wants to judge whether a prediction was right.
+
+- **2026-12-10 Step 1 BUILT, not pushed.** Weekly run (rules only), ledger + Undo, Run now, timer,
+  server refusals, publish moved to `app/services/plan_publish.py`. No robot user (rows carry the admin
+  who switched to AI). STILL OPEN for Ali: how to override a PUBLISHED AI week by hand (moves are refused
+  on a published plan). Next: step 2 — the AI head (needs `anthropic` + `ANTHROPIC_API_KEY`; read the
+  `claude-api` skill first; show the price page before the first real call).
+
+- **2026-12-10 23:55 — Step 0's deploy had FAILED to start** (start.sh boot block over Linux's 131,072-byte
+  argument limit; Render kept the old version live). Fixed locally: AI lines removed from start.sh, size
+  guard test added. Step 0 + step 1 ship together in the next push. RULE: schema in migrations only.

@@ -229,19 +229,43 @@ def test_the_migration_adds_only_what_is_missing_and_can_run_twice():
     assert tuple(row) == (1, None), 'an old lock stays a lock, and NULL reads as a person'
 
 
-def test_start_sh_adds_lock_source_before_and_apart_from_the_tables():
+def _python_blocks(text):
+    """(line, bytes) of every python -c "..." block in start.sh."""
+    out, at = [], 0
+    while True:
+        start = text.find('python -c "', at)
+        if start < 0:
+            return out
+        body = start + len('python -c "')
+        end = body
+        while True:
+            end = text.index('"', end)
+            if text[end - 1] != "\\":
+                break
+            end += 1
+        out.append((text.count("\n", 0, start) + 1, len(text[body:end].encode("utf-8"))))
+        at = end + 1
+
+
+def test_no_start_sh_python_block_is_too_long_for_linux_to_start():
+    """Linux refuses one command-line argument over 131,072 bytes ("Argument list
+    too long", exit 126). The boot block was 461 bytes under it; the AI planner's
+    lines pushed it over and the 2026-12-10 deploy could not start (Render kept
+    the old version). New schema goes in a MIGRATION, not in that block."""
     import pathlib
-    import textwrap
-    text = (pathlib.Path(__file__).resolve().parents[1] / 'start.sh').read_text(encoding='utf-8')
-    begin = text.index('# AI planner foundations (2026-12-10)')
-    end = text.index("print(f'AI planner tables not created: {e}')", begin)
-    block = text[begin:end + len("print(f'AI planner tables not created: {e}')")]
-    compile(textwrap.dedent('    ' + block), 'start.sh AI planner block', 'exec')
-    assert '"' not in block, 'this block sits inside a double-quoted python -c'
-    column = block.index('ADD COLUMN IF NOT EXISTS lock_source')
-    first_table = block.index('CREATE TABLE IF NOT EXISTS')
-    assert column < first_table, 'the job model selects lock_source on every query'
-    assert block.count('db.session.commit()') == 2, 'the column commits on its own'
+
+    text = (pathlib.Path(__file__).resolve().parents[1] / "start.sh").read_text(encoding="utf-8")
+    blocks = _python_blocks(text)
+    assert blocks, "start.sh has python -c blocks"
+    for line, size in blocks:
+        assert size < 131072 - 256, f"start.sh line {line}: {size} bytes, the limit is 131,072"
+
+
+def test_the_ai_planner_schema_is_in_the_migration_not_in_start_sh():
+    import pathlib
+
+    text = (pathlib.Path(__file__).resolve().parents[1] / "start.sh").read_text(encoding="utf-8")
+    assert "plan_agent" not in text and "lock_source" not in text
 
 
 def test_a_bulk_move_locks_only_the_jobs_that_moved(client, db_session, admin_user, agent_allowed):

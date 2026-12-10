@@ -2388,6 +2388,25 @@
     "confirm_ok": "Yes, switch to AI",
     "now_ai": "The AI planner now runs the board.",
     "now_manual": "Back to Manual. The AI planner does nothing until you switch it on again.",
-    "switch_failed": "Could not change the planning mode."
+    "switch_failed": "Could not change the planning mode.",
+    "panel": "AI planner",
+    "panel_title": "AI planner — what it did and why",
+    "run_now": "Plan this week now",
+    "run_confirm": "The AI planner will plan the week on screen and send it to the crews. Go ahead?",
+    "run_started": "The AI planner is working. The plan appears here when it is ready.",
+    "no_runs": "The AI planner has not worked on this week yet.",
+    "undo": "Undo this run",
+    "undo_confirm": "Its jobs go back to the pool and the week goes back to draft. Jobs someone has started stay. Undo?",
+    "undone": "Undone: {{count}} jobs went back to the pool.",
+    "kept_started": "{{count}} jobs were already started, so they stayed on the plan.",
+    "action_failed": "The AI planner could not do that.",
+    "status_running": "Working",
+    "status_done": "Done",
+    "status_failed": "Failed",
+    "status_undone": "Undone",
+    "status_skipped": "Skipped",
+    "kind_weekly": "Weekly plan",
+    "kind_daily": "Daily check",
+    "kind_chat": "Your order"
   }
 }
