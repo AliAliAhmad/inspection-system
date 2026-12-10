@@ -251,6 +251,7 @@ def create_app(config_name='development'):
     from app.api import work_plans_crew  # noqa: F401
     from app.api import work_plans_day_gauges  # noqa: F401
     from app.api import work_plans_agent  # noqa: F401
+    from app.api import work_plans_day_close  # noqa: F401
     app.register_blueprint(work_plans.bp, url_prefix='/api/work-plans')
     from app.api import sap_sync
     app.register_blueprint(sap_sync.bp, url_prefix='/api/sap-sync')
