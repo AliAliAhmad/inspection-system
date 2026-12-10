@@ -300,3 +300,8 @@ a must-do job, a parts request); how he wants to judge whether a prediction was 
   service. First real call must be a no-write smoke test (made-up jobs, a handler that changes nothing).
 - **Deploy check for step 2:** it adds no route, so curl proves nothing. Confirm the commit is `live` in
   Render's deploy list (a failed pip build would leave the old code serving).
+
+- **Night 2026-12-11 (branch `night-shift/ai-planner-2026-12-11`, not pushed):** step 3 (Close the Day +
+  day truth), step 4 (morning check + away-man swap), step 5 (fleet rules + history + warnings + panel),
+  review fixes. Left: step 4 urgent orders + parts arrived, 5b, 6, 7, 8, 9. Full detail and decisions:
+  `tasks/night-shift-2026-12-11.md`.

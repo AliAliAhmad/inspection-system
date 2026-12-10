@@ -7,17 +7,35 @@
 2. The history counts a machine MISSING from the availability mail as available. Is the mail a full list
    of the fleet, or only the machines that are down?
 
-## MORNING HANDOFF (kept current through the night)
-- **Nothing is deployed.** All work is on branch `night-shift/ai-planner-2026-12-11`, committed, not
-  pushed. `main` = production = `bb73fc2e`.
-- **Built + tested on the branch:** step 3 (Close the Day, backend + web page `/day-close`), step 4 (the
-  morning check), step 5 (fleet rules + history + warnings + panel). Details in the log below.
-- **Close the Day needs a PUBLISHED week, and production has none** (every week since August is a draft).
-  The page will say "no published plan" until a week is published.
-- **Still to fix tonight (review findings):** see the bottom of the log.
-- **First small task for you in the morning:** read this file's two questions above, then look at the
-  branch's commit list (`git log --oneline main..night-shift/ai-planner-2026-12-11`).
+## MORNING HANDOFF (final, ~02:30)
 
+**Nothing is deployed.** Everything is on branch `night-shift/ai-planner-2026-12-11`, committed, NOT
+pushed. `main` = production = `bb73fc2e`. The AI is still switched off on the server.
+
+### Completed and verified (tests, on the branch)
+| Step | What | Proof |
+|---|---|---|
+| 3 | Close the Day: one person answers Done / Not done (+ reason, hours left) per job; web page `/day-close` | 13 tests `test_day_close.py` |
+| 3 | One truth per job: SAP > a person > a worker's timer; never assumed; sees through the 19:00 auto-flag | in the same tests + 2 in `test_plan_agent_daily.py` |
+| 4 | Morning check (05:40): no-report jobs move to today, a person's "not done" is carried, nothing hand-locked / started / ⭐ is pushed, crews told, Undo | 21 tests `test_plan_agent_daily.py` |
+| 4 | A man away today is swapped for a free man of his team (or the job is named) | 3 of those tests |
+| 5 | Fleet rules (minimum + importance per type; AI proposes, a person's rule is final), daily history, "FLEET WARNING" in the weekly report, panel in the AI drawer | 13 tests `test_plan_agent_fleet.py` |
+| - | An independent review's 4 blocking findings fixed (started jobs wiped, ⭐ pushed out, double planning, a fleet error withdrawing a published week) | tests listed in the log |
+
+Last full run: **`venv/bin/python3 -m pytest -q -p no:warnings` -> 1966 passed, 1 skipped.**
+Web: `tsc` clean (web, shared, mobile), `vitest` 168 passed. **No screen was opened in a real browser.**
+
+### Failed / still in progress
+- Nothing is left broken. One mistake was caught and fixed on the branch: a migration id clash
+  (`c9d0e1f2a3b4` already existed) — renamed to `f4e3d2c1b0a9`, `flask db heads` = one head.
+- **Not done (left on purpose):** step 4's urgent orders + parts arrived (they place NEW work on a live
+  week); step 5b inspections (touches the Monday inspection plans — CLAUDE.md says ask you first);
+  step 6 chat (needs the real AI key); step 7 roster (writes the roster); step 8 (waits for your ship file);
+  step 9 predictive (not designed). The phone screen for Close the Day needs an OTA.
+
+### The first small task for you
+Answer the two questions at the top of this file (a one-word answer each is enough), then tell me
+"review the night branch" — I will walk you through it before anything is merged or pushed.
 
 ## Ground rules I am working under tonight
 - Ali's paste: work the plan step by step, decide routine details myself and log them here, commit
