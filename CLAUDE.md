@@ -1571,6 +1571,19 @@
   SAP priority, defect severity; any one says no); (2) one order on two rows (split service) let the last
   row decide — `strictest()` gives every row the strictest answer, over ALL rows before the cut; (3) a job
   text could close the `<week_data>` fence — `fenced()` escapes every `<` and `>`. 3 new tests.
+- ✅ Second security fix DEPLOYED `bb73fc2e` (live 2026-12-10 21:55 UTC). **`main` = production = `bb73fc2e`.**
+- **NIGHT SHIFT 2026-12-11 — branch `night-shift/ai-planner-2026-12-11`, COMMITTED, NOT PUSHED** (Ali's
+  paste: commit as you go; a push needs his own words). Log + decisions: `tasks/night-shift-2026-12-11.md`.
+- **Step 3 BUILT (night branch): Close the day + one truth per job.** `plan_agent/day_close.py`:
+  `day_truth(job, sap_closed)` = SAP closed the order > a person's answer > a running timer; a row the
+  19:00 auto-flag wrote by itself (`auto_flagged`) is still `no_report`; never "assumed done".
+  `close_job()` writes the SAME tracking row the worker's buttons use (no schema change); the job log
+  entry carries `closed_by: "day_close"`. Who may close: planner, the job's supervisor (`engineer_id`),
+  or a week supervisor. Only a PUBLISHED exact-Sunday week, only a day that has come; a running timer
+  or a finished job cannot be overwritten. Routes `GET /api/work-plans/day-close`,
+  `POST /api/work-plans/day-close/jobs/<id>` (`work_plans_day_close.py`). Web page `/day-close`
+  (`DayClosePage.tsx`, menu "Close the Day"). 13 tests `tests/test_day_close.py`. Phone screen NOT built
+  (needs an OTA). Not seen in a browser.
 - **For step 1 (decisions + debts):** the agent's user; "Run now" + Undo routes; refuse Generate / Clear /
   Telegram `/generate` on the SERVER in AI mode (today only the web hides them); **a published week refuses
   hand moves (`move_job`, PUT job), and the agent publishes — so on an AI week a planner cannot drag at

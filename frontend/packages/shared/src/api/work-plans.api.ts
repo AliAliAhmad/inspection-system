@@ -108,6 +108,41 @@ export interface PlanAgentSettings {
   changed_at: string | null;
 }
 
+/** Close the day (2026-12-11): what is known about one job, and from whom. */
+export type DayCloseTruth = 'done' | 'partly' | 'not_done' | 'no_report';
+
+export interface DayCloseJob {
+  job_id: number;
+  sap_order_number: string | null;
+  machine: string | null;
+  description: string;
+  berth: string | null;
+  estimated_hours: number | null;
+  crew: string[];
+  truth: DayCloseTruth;
+  /** sap = SAP closed the order; person = a supervisor or worker said so; worker = a timer is running. */
+  source: 'sap' | 'person' | 'worker' | null;
+  reason: string | null;
+  remaining_hours: number | null;
+  can_close: boolean;
+}
+
+export interface DayCloseBoard {
+  available: boolean;
+  date: string;
+  jobs: DayCloseJob[];
+  counts: Partial<Record<DayCloseTruth, number>>;
+  reasons?: string[];
+  is_future?: boolean;
+}
+
+export interface DayCloseAnswer {
+  outcome: 'done' | 'not_done';
+  reason?: string;
+  remaining_hours?: number | null;
+  notes?: string;
+}
+
 /** One time the AI planner worked (2026-12-10), with its report in the reader's language. */
 export interface PlanAgentRun {
   id: number;
@@ -974,6 +1009,19 @@ export const workPlansApi = {
   /** Admin only. The server refuses 'ai' while its master switch is off. */
   setAgentMode(mode: 'manual' | 'ai') {
     return getApiClient().put<{ status: string; data: PlanAgentSettings }>('/api/work-plans/agent/settings', { mode });
+  },
+
+  /** Close the day (2026-12-11): the jobs of one day the signed-in person may answer for. */
+  getDayClose(date: string, berth?: 'east' | 'west') {
+    return getApiClient().get<{ status: string; data: DayCloseBoard }>('/api/work-plans/day-close', {
+      params: { date, ...(berth ? { berth } : {}) },
+    });
+  },
+
+  /** Done, or not done + reason + hours left. The server decides who may answer. */
+  closeDayJob(jobId: number, body: DayCloseAnswer) {
+    return getApiClient().post<{ status: string; data: { job_id: number; truth: DayCloseTruth } }>(
+      `/api/work-plans/day-close/jobs/${jobId}`, body);
   },
 
   /** Admin, AI mode only: plan this week now (weekStart = its Sunday). Answers at once. */

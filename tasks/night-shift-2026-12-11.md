@@ -26,3 +26,14 @@
   - Decision: only a PUBLISHED exact-Sunday week has a day to close, and only a day that has come.
   - `day_truth`: SAP closed > a person's answer > a running timer; a row the 19:00 auto-flag wrote by
     itself (`auto_flagged`) is still `no_report`. 13 tests `tests/test_day_close.py`.
+- **Step 3b (web screen) — done.** `frontend/apps/web/src/pages/shared/DayClosePage.tsx`, route
+  `/day-close`, menu entry "Close the Day / إغلاق اليوم" for admin, engineer, specialist, maintenance.
+  Shared API `getDayClose` / `closeDayJob` + types. EN/AR `day_close.*`.
+  - Decision: one page for everyone; the SERVER decides what each person sees (a worker who supervises
+    nothing gets an empty list and the page says so). The menu shows it to the four roles a supervisor
+    can have (`SUPERVISOR_ROLES`), not to inspectors.
+  - Decision: "Done" is ONE tap; "Not done" opens a small window (reason required, hours left prefilled
+    with the job's estimate, optional note). Future dates are disabled in the date picker.
+  - Not built tonight: the PHONE screen (needs an OTA = a deploy, held).
+  - Not verified: never opened in a real browser. tsc clean (web, shared, mobile), vitest 168.
+  - Full backend suite after step 3: **1932 passed, 1 skipped**.

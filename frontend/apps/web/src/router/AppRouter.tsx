@@ -14,6 +14,7 @@ const LeaderboardPage = lazy(() => import('../pages/shared/LeaderboardPage'));
 const LeavesPage = lazy(() => import('../pages/shared/LeavesPage'));
 const ProfilePage = lazy(() => import('../pages/shared/ProfilePage'));
 const MyWorkPlanPage = lazy(() => import('../pages/shared/MyWorkPlanPage'));
+const DayClosePage = lazy(() => import('../pages/shared/DayClosePage'));
 
 // Admin pages
 const UsersPage = lazy(() => import('../pages/admin/UsersPage'));
@@ -106,6 +107,7 @@ export default function AppRouter() {
           <Route path="equipment-dashboard" element={<EquipmentDashboardPage />} />
           <Route path="equipment/:id" element={<EquipmentDetailPage />} />
           <Route path="my-work-plan" element={<MyWorkPlanPage />} />
+          <Route path="day-close" element={<DayClosePage />} />
 
           {/* Admin routes */}
           <Route path="admin">
