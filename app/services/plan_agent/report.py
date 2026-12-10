@@ -91,6 +91,14 @@ def weekly_report(week_start, facts):
         )
         ar.append(f"{facts['kept_by_hand']} أعمال وُضعت يدوياً بقيت في مكانها كما هي.")
 
+    for risk in facts.get("fleet_risks") or []:
+        en.append(f"FLEET WARNING {risk['date']}: only {risk['left']} {risk['type']} left working "
+                  f"(minimum {risk['minimum']}; {risk['planned']} planned for maintenance, "
+                  f"{risk['down']} already down). Move one of them.")
+        ar.append(f"تحذير الأسطول {risk['date']}: يبقى {risk['left']} فقط من {risk['type']} في العمل "
+                  f"(الحد الأدنى {risk['minimum']}؛ {risk['planned']} مخطط لها صيانة، "
+                  f"{risk['down']} متوقفة أصلاً). انقل إحداها.")
+
     seen = (facts.get("head") or {})
     if facts.get("head_used") and seen.get("total") and seen.get("seen", 0) < seen["total"]:
         en.append(f"The AI head read the top {seen['seen']} of {seen['total']} open jobs.")

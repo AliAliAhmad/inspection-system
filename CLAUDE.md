@@ -1592,6 +1592,12 @@
   supervisor. Timer `plan_agent_daily_tick` (from 05:40 Baghdad, once a day). Undo: moves back, carried
   copies removed. **Two copies of the carry rule now exist** (route + `_carry_answered`) — a later knot.
   NOT yet: urgent orders, a man on leave today, parts arrived. 12 tests `tests/test_plan_agent_daily.py`.
+- **Step 5 BUILT (night branch): fleet knowledge.** Migration `c9d0e1f2a3b4`: `fleet_availability_days`
+  (append-only daily history per machine type, from the availability mail, timer 09:10 + 15:10 Baghdad,
+  runs in Manual mode too) + `plan_agent_fleet_rules` (min available + importance rank per type; source
+  ai|human; a person's rule is final). `plan_agent/fleet.py`; head tool `propose_fleet_rule`; weekly report
+  "FLEET WARNING" when planned maintenance + machines down leave a type below its minimum (reported, not
+  enforced). Routes `GET /agent/fleet`, `PUT /agent/fleet/<type>` (admin). 9 tests `test_plan_agent_fleet.py`.
 - **For step 1 (decisions + debts):** the agent's user; "Run now" + Undo routes; refuse Generate / Clear /
   Telegram `/generate` on the SERVER in AI mode (today only the web hides them); **a published week refuses
   hand moves (`move_job`, PUT job), and the agent publishes — so on an AI week a planner cannot drag at

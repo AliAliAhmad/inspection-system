@@ -230,6 +230,9 @@ def execute_weekly(run_id):
             db.session.commit()
             facts["published"] = True
 
+        from app.services.plan_agent.fleet import week_risks
+
+        facts["fleet_risks"] = week_risks(plan)
         report_en, report_ar = weekly_report(plan.week_start, facts)
         if advice["note_en"]:
             report_en += "\n\nPlanner's note (written by the AI, not checked by a person):\n" + advice["note_en"]

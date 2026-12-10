@@ -98,6 +98,7 @@ from app.models.work_plan_operation_assignment import WorkPlanOperationAssignmen
 from app.models.work_plan_crew_change_request import WorkPlanCrewChangeRequest
 from app.models.work_plan_must_do import WorkPlanMustDo
 from app.models.plan_agent import PlanAgentSettings, PlanAgentRun, PlanAgentAction
+from app.models.plan_agent_fleet import FleetAvailabilityDay, PlanAgentFleetRule
 from app.models.phrase_translation import PhraseTranslation
 from app.models.sap_work_order import SAPWorkOrder
 
@@ -258,6 +259,8 @@ __all__ = [
     'PlanAgentSettings',
     'PlanAgentRun',
     'PlanAgentAction',
+    'FleetAvailabilityDay',
+    'PlanAgentFleetRule',
     'PhraseTranslation',
     'WorkPlanAssignment',
     'WorkPlanMaterial',

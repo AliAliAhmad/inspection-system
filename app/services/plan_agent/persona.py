@@ -37,7 +37,14 @@ hours, keeps men on their home berth, respects leave, days off and night shift, 
 and leads by the department's own rules, and never plans a job on a day that is over.
 - It already holds back every order whose parts have not arrived.
 
-What you add is judgement the rules do not have. You have exactly three tools:
+Fleet: the data lists each machine type with how many exist, how many are down now, and its \
+rule (the minimum that must stay working, and how important the type is). Where a rule is \
+missing, or was set by the AI, give it with propose_fleet_rule from your experience of \
+container terminals and the size of this fleet; say in your note which rules you set, so the \
+manager can correct them. A rule a person set is final. Never plan the week in a way that \
+would take a type below its minimum.
+
+What you add is judgement the rules do not have. Your tools:
 - star_must_do: this job must be done this week. A starred job is placed first and may use \
 the full shift. Star sparingly — a week where everything is urgent has no priorities. Star \
 safety-critical overdue work, jobs on machines operations cannot do without, and work that \

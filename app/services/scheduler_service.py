@@ -1150,6 +1150,24 @@ def init_scheduler(app):
             logger.info('plan agent: weekly run is due, starting')
             run_weekly()
 
+    # AI planner step 5: one row per machine type per day, from the planners'
+    # availability mail. Runs whatever the Manual / AI switch says — the history
+    # is what the planner will learn from, so it must start building now.
+    @run_with_context(window_seconds=600)
+    def record_fleet_availability():
+        from app.services.plan_agent.fleet import record_day
+        from app.utils.decorators import planning_today
+        written = record_day(planning_today())
+        logger.info('fleet availability: %s type rows written', written)
+
+    scheduler.add_job(
+        record_fleet_availability,
+        CronTrigger(hour='9,15', minute=10, timezone='Asia/Baghdad'),
+        id='record_fleet_availability',
+        name='Fleet availability: one row per machine type per day',
+        replace_existing=True
+    )
+
     # AI planner: the morning check (default 05:40 Baghdad, after the 05:00 SAP sync).
     # Same pattern as the weekly tick: `daily_due` says yes ONCE per day.
     @run_with_context(window_seconds=600)

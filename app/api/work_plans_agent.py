@@ -187,3 +187,38 @@ def undo_agent_run(run_id):
         raise ValidationError("A newer run stands on this week. Undo that one first.")
     result = ledger.undo_run(run)
     return jsonify({'status': 'success', 'data': result}), 200
+
+
+# ── Step 5: the fleet rules ──────────────────────────────────────────────────
+
+@bp.route('/agent/fleet', methods=['GET'])
+@jwt_required()
+def get_fleet():
+    """Per machine type: how many exist, how many are down, and its rule."""
+    from app.services.plan_agent import fleet
+
+    engineer_or_admin_required()
+    known = fleet.rules()
+    rows = [{"equipment_type": kind, "total": slot["total"], "down_now": slot["down"],
+             "rule": known[kind].to_dict() if kind in known else None}
+            for kind, slot in sorted(fleet.fleet_now().items())]
+    return jsonify({'status': 'success', 'data': rows}), 200
+
+
+@bp.route('/agent/fleet/<string:equipment_type>', methods=['PUT'])
+@jwt_required()
+def put_fleet_rule(equipment_type):
+    """A person sets (or corrects) one type's rule. It is then final for the AI."""
+    from app.services.plan_agent import fleet
+
+    user = admin_required()
+    data = request.get_json(silent=True) or {}
+    try:
+        row = fleet.set_rule(equipment_type, data.get('min_available'),
+                             data.get('importance_rank'), 'human',
+                             note=data.get('note'), user_id=user.id)
+    except ValueError as error:
+        db.session.rollback()
+        raise ValidationError(str(error))
+    db.session.commit()
+    return jsonify({'status': 'success', 'data': row.to_dict()}), 200

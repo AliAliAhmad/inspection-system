@@ -216,7 +216,27 @@ def _undo_carry(action, plan, result):
     _undo_ripple(after.get("ripple"), plan, result)
 
 
-_UNDO = {"publish": _undo_publish, "generate": _undo_generate, "star": _undo_star,
+def _undo_fleet_rule(action, plan, result):
+    """Put a fleet rule back as it was before the AI set it — unless a person has
+    since set it, which always wins."""
+    from app.models.plan_agent_fleet import PlanAgentFleetRule
+
+    after = json.loads(action.after) if action.after else {}
+    before = json.loads(action.before) if action.before else None
+    row = PlanAgentFleetRule.query.filter_by(equipment_type=after.get("equipment_type")).first()
+    if row is None or row.source == "human":
+        return
+    if before is None:
+        db.session.delete(row)
+    else:
+        row.min_available = before.get("min_available")
+        row.importance_rank = before.get("importance_rank")
+        row.source = before.get("source") or "ai"
+        row.note = before.get("note")
+    result["fleet_rules_restored"] = result.get("fleet_rules_restored", 0) + 1
+
+
+_UNDO = {"fleet_rule": _undo_fleet_rule, "publish": _undo_publish, "generate": _undo_generate, "star": _undo_star,
          "move": _undo_move, "carry": _undo_carry}
 
 

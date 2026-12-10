@@ -65,6 +65,7 @@ def strictest(jobs):
         job["may_be_held"] = held_ok[job["order_number"]]
         job["starred_by_a_person"] = starred[job["order_number"]]
     return jobs
+MAX_FLEET_RULES = 40
 MAX_JOBS_SENT = 400  # production had 237 pool orders on 2026-12-09
 NOTE_LIMIT = 1500
 
@@ -75,6 +76,23 @@ _ORDER = {
 _REASON = {"type": "string", "description": "One sentence a supervisor would accept."}
 
 TOOLS = [
+    {
+        "name": "propose_fleet_rule",
+        "description": ("Set, for one machine type, the minimum that must stay working on any day "
+                        "and how important the type is to the terminal (1 = most important). Use it "
+                        "only for types in fleet whose rule is missing or was set by the AI; a rule "
+                        "a person set is final."),
+        "strict": True,
+        "input_schema": {"type": "object", "additionalProperties": False,
+                         "properties": {
+                             "equipment_type": {"type": "string",
+                                                "description": "Exactly as in the fleet data."},
+                             "min_available": {"type": "integer"},
+                             "importance_rank": {"type": "integer"},
+                             "reason": _REASON},
+                         "required": ["equipment_type", "min_available", "importance_rank",
+                                      "reason"]},
+    },
     {
         "name": "star_must_do",
         "description": (
@@ -188,6 +206,20 @@ def fenced(facts):
             .replace("<", "\\u003c").replace(">", "\\u003e"))
 
 
+def fleet_facts():
+    """Per machine type: how many exist, how many are down now, and its rule."""
+    try:
+        from app.services.plan_agent import fleet
+
+        known = fleet.rules()
+        return [{"equipment_type": kind, "total": slot["total"], "down_now": slot["down"],
+                 "rule": known[kind].to_dict() if kind in known else None}
+                for kind, slot in sorted(fleet.fleet_now().items())]
+    except Exception:
+        logger.warning("plan agent: fleet facts unreadable", exc_info=True)
+        return None
+
+
 class _Advice:
     """One run's tool calls, checked one by one."""
 
@@ -195,6 +227,7 @@ class _Advice:
         self.plan, self.run, self.author_id = plan, run, author_id
         self.known = {j["order_number"]: j for j in jobs}
         self.starred, self.holds = {}, {}
+        self.fleet_rules_set = []
         self.star_marks = {}  # order -> must-do row id, so a half answer can be taken back
         self.note_en = self.note_ar = ""
 
@@ -257,6 +290,30 @@ class _Advice:
             self.holds[order] = reason
             return {"ok": True}
 
+        if name == "propose_fleet_rule":
+            from app.services.plan_agent import fleet
+
+            kind = str(data.get("equipment_type") or "").strip()
+            reason = str(data.get("reason") or "").strip()[:300]
+            if not reason:
+                raise brain.ToolRefused("a reason is required")
+            if len(self.fleet_rules_set) >= MAX_FLEET_RULES:
+                raise brain.ToolRefused(f"at most {MAX_FLEET_RULES} fleet rules in one run")
+            before = fleet.rules().get(kind)
+            before = before.to_dict() if before is not None else None
+            try:
+                fleet.set_rule(kind, data.get("min_available"), data.get("importance_rank"),
+                               "ai", note=reason, user_id=self.author_id)
+            except ValueError as error:
+                db.session.rollback()
+                raise brain.ToolRefused(str(error))
+            ledger.record(self.run, "fleet_rule", reason=reason, before=before,
+                          after={"equipment_type": kind, "min_available": data.get("min_available"),
+                                 "importance_rank": data.get("importance_rank")})
+            db.session.commit()
+            self.fleet_rules_set.append(kind)
+            return {"ok": True}
+
         if name == "planner_note":
             self.note_en = str(data.get("english") or "").strip()[:NOTE_LIMIT]
             self.note_ar = str(data.get("arabic") or "").strip()[:NOTE_LIMIT]
@@ -276,14 +333,19 @@ class _Advice:
             mark = db.session.get(WorkPlanMustDo, mark_id)
             if mark is not None:
                 db.session.delete(mark)
+        from app.services.plan_agent.ledger import _undo_fleet_rule
+
         for action in PlanAgentAction.query.filter(
             PlanAgentAction.run_id == self.run.id,
-            PlanAgentAction.tool.in_(("star", "hold")),
+            PlanAgentAction.tool.in_(("star", "hold", "fleet_rule")),
             PlanAgentAction.undone_at.is_(None),
-        ):
+        ).order_by(PlanAgentAction.seq.desc()):
+            if action.tool == "fleet_rule":  # its fleet rules go back too
+                _undo_fleet_rule(action, None, {})
             action.undone_at = datetime.utcnow()
         db.session.commit()
         self.star_marks, self.starred, self.holds = {}, {}, {}
+        self.fleet_rules_set = []
 
 
 def _off(reason):
@@ -316,6 +378,7 @@ def advise_week(plan, run, parts_waiting, author_id, today=None, client=None):
             "today": today.isoformat() if today else None,
             "open_jobs_shown": len(jobs),
             "open_jobs_total": total,  # more than shown = the lowest-scored were left out
+            "fleet": fleet_facts(),
             "machines_not_available": machines_down(),  # null = no fresh availability mail
             "jobs": jobs,
         }

@@ -57,3 +57,18 @@
     the part Ali asked for first ("check, track and align").
   - Tests: 12 `tests/test_plan_agent_daily.py`; 3 rules broken one by one -> each fails.
   - Full backend suite after step 4: **1944 passed, 1 skipped**.
+- **Step 5 (fleet knowledge) — backend done.** Migration `c9d0e1f2a3b4` (2 tables, only if missing),
+  `app/models/plan_agent_fleet.py`, `app/services/plan_agent/fleet.py`, routes `GET /agent/fleet`
+  (planners) + `PUT /agent/fleet/<type>` (admin), AI head tool `propose_fleet_rule`, weekly report
+  "FLEET WARNING" lines, Undo + failed-head take-back for fleet rules, daily history timer.
+  - Decision: machines are matched to the availability mail by the FIRST WORD of their name, upper-case.
+  - Decision: history timer `record_fleet_availability` runs at 09:10 and 15:10 Baghdad WHATEVER the
+    Manual / AI switch says — the history is what the planner learns from, so it must start building as
+    soon as this ships. Append-only, one row per type per day, nothing written without a fresh mail.
+  - Decision: a day that would take a type below its minimum is REPORTED loudly, not enforced by moving
+    jobs. Which job gives way is a judgement call (importance rank, overdue) — left for the head / a person.
+  - Decision: "AI works them out" (Ali) -> the head proposes min + importance per type with a reason; a
+    PERSON's rule (`source` human) is final and the AI cannot change it; max 40 per run.
+  - Not built: a board screen for the fleet rules (the API is there; the AI planner drawer is the natural
+    place — next).
+  - Full backend suite after step 5: **1953 passed, 1 skipped**. `flask db heads` -> one head.
