@@ -149,8 +149,10 @@ def current_stock(now=None):
             "by_code": cache["by_code"],
         }
     except Exception as e:  # noqa: BLE001 — a broken file must not break the page
-        logger.warning("SAP stock unavailable: %s", e)
+        # Full detail stays in the server log: the message can hold a file path,
+        # and this answer goes to any signed-in user (security review, 2026-12-10).
+        logger.warning("SAP stock unavailable", exc_info=True)
         return {
             "available": False,
-            "reason": f"mb52 unreadable: {type(e).__name__}: {e}"[:300],
+            "reason": f"mb52 unreadable ({type(e).__name__})",
         }

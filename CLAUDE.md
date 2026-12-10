@@ -1425,7 +1425,9 @@
 - mb52/mb51 headers confirmed on production 2026-12-10 (exact names `mb52.XLSX`, `mb51 ytd.XLSX`;
   old `mb52 ytd.XLSX` Aug and `MB51 Historie.XLSX` Sep must be ignored). mb51 last arrived 2026-11-27.
 
-### Courier sheets step 2: mb52 -> SAP stock on the Materials page — 2026-12-10, NOT PUSHED
+### Courier sheets step 2: mb52 -> SAP stock on the Materials page — 2026-12-10, ✅ DEPLOYED `e47ec6af`
+- Security review fix: a broken mb52 no longer sends the raw error (could hold a server path) to the
+  page — fixed text `mb52 unreadable (<ErrorType>)`, full detail in the server log only.
 - Ali chose "a": SAP's stock is SHOWN BESIDE the typed `current_stock`, never written over it.
   Production check 2026-12-10: 7,808 mb52 materials, 7,798 match an app material code.
 - `app/services/sap_stock.py`: exact `sap_import/mb52.XLSX` (never the Aug `mb52 ytd.XLSX`);

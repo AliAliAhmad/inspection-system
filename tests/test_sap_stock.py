@@ -121,6 +121,8 @@ def test_a_broken_file_never_breaks_the_page(client, db_session):
     _send(client, b"not a workbook")
     data = current_stock(now=NOW)
     assert data["available"] is False and "unreadable" in data["reason"]
+    assert data["reason"].startswith("mb52 unreadable (") and "/" not in data["reason"], \
+        "no server path or raw error text reaches the page"
 
 
 def test_route_needs_a_login(client, db_session, admin_user):
