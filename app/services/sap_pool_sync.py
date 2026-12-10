@@ -240,16 +240,17 @@ def sync_pool_from_delivered_files(today=None, dry_run=False):
     iw39_frame = load_iw39(iw39)
     del iw39
     memory.mark('iw39 parsed')
-    # Ali, 2026-12-01: a newer sap_import/Backlog.XLSX lays its OPEN orders over
-    # a stale IW39 — adds and refreshes, never closes. See backlog_overlay.py.
-    from app.services.backlog_overlay import apply_backlog
-    iw39_frame, backlog_report = apply_backlog(iw39_frame, iw39_record)
+    # Ali, 2026-12-01: a newer sap_import/Backlog.XLSX is laid over a stale IW39.
+    # Ali, 2026-12-10 ("build B"): when it lists 80% of the box's SAP orders it is
+    # also THE order list — `backlog_orders` is then set. See backlog_overlay.py.
+    from app.services.backlog_overlay import apply_backlog, apply_backlog_operations
+    iw39_frame, backlog_report, backlog_orders = apply_backlog(iw39_frame, iw39_record)
     memory.mark('backlog overlay')
 
     # Each raw workbook is 10-25 MB and is needed only until it is parsed.
     # Holding all four for the whole run added ~50 MB of dead weight to a
     # process with a 512 MB ceiling, so each is released as soon as it is read.
-    iw49, _ = _current_file_bytes(sheet_name='IW49')
+    iw49, iw49_record = _current_file_bytes(sheet_name='IW49')
     had_iw49 = bool(iw49)
     memory.mark('iw49 bytes loaded')
     hours_by_order, _ = parse_operation_hours(iw49) if iw49 else ({}, {})
@@ -268,6 +269,11 @@ def sync_pool_from_delivered_files(today=None, dry_run=False):
         parse_operations(iw49) if iw49 else ({}, {}))
     del iw49
     memory.mark('iw49 operations parsed')
+    # sap_import/Backlog IW49.XLSX: newer lines for the orders it lists.
+    hours_by_order, operations_by_order, backlog_iw49_report = apply_backlog_operations(
+        hours_by_order, operations_by_order, iw49_record)
+    backlog_report['iw49'] = backlog_iw49_report
+    memory.mark('backlog iw49')
 
     ik17, _ = _current_file_bytes(sheet_name='IK17')
     had_ik17 = bool(ik17)
@@ -303,6 +309,13 @@ def sync_pool_from_delivered_files(today=None, dry_run=False):
 
     candidates, parse_report = parse_open_orders(
         iw39_frame, hours_by_order, plan_types, last_completion, today=today)
+    if backlog_orders is not None:
+        # Source mode: an order the backlog does not list is not a candidate, so
+        # the stale sweep below takes it out of the box. Planned jobs and hand
+        # jobs are protected there exactly as before.
+        before = len(candidates)
+        candidates = [c for c in candidates if c['order_number'] in backlog_orders]
+        backlog_report['dropped_not_in_backlog'] = before - len(candidates)
     memory.mark('open orders parsed')
 
     # Cluster count feeds the corrective rule: a machine carrying many open

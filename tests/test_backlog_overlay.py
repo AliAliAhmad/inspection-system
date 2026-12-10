@@ -1,7 +1,12 @@
 """sap_import/Backlog.XLSX as a spare key for a late IW39 (Ali, 2026-12-01).
 
-The rule he approved: a NEWER backlog adds and refreshes OPEN orders; it never
-closes or removes anything, and IW39 stays the boss.
+The rule he approved: a NEWER backlog adds and refreshes orders; a finished row
+closes one; IW39 stays the boss once it is newer.
+
+Option B (2026-12-10, "build B"): when the backlog lists 80% of the box's SAP
+orders it is also THE order list — a box order it does not list leaves the pool.
+See TestTheBacklogIsTheOrderList at the bottom. An empty box falls back to the
+overlay, which is why the older tests here still read as "added, not removed".
 """
 
 import hashlib
@@ -237,3 +242,168 @@ class TestTheGreyNote:
         no = client.get('/api/pool-freshness',
                         headers=get_auth_header(client, 'mech@test.com', 'test123'))
         assert no.status_code == 403
+
+
+# ---------------------------------------------------------------- option B
+
+
+def _iw49(rows):
+    columns = ["Order", "Operation/Activity", "Operation short text",
+               "Work Center", "Work", "Unit for work"]
+    frame = pd.DataFrame(rows, columns=columns)
+    buffer = io.BytesIO()
+    frame.to_excel(buffer, index=False)
+    return buffer.getvalue()
+
+
+FIVE = [f"70000000000{i}" for i in range(1, 6)]
+
+
+def _fill_the_box(client, numbers=FIVE):
+    """Day 1: IW39 alone puts these orders in the box."""
+    _send(client, _iw39([_open_order(n) for n in numbers]), "IW39 YTD.XLSX", "IW39", IW39_AT)
+    sync_pool_from_delivered_files(today="2026-11-30")
+    assert _numbers() == set(numbers)
+
+
+def _backlog(client, numbers, at=NEWER):
+    _send(client, _iw39([_open_order(n) for n in numbers]), "Backlog.XLSX", "OTHER", at)
+
+
+class TestTheBacklogIsTheOrderList:
+    def test_the_guard_needs_80_percent_of_the_pool(self):
+        from app.services.backlog_overlay import guard
+        pool = {str(i) for i in range(100)}
+        assert guard({str(i) for i in range(80)}, pool)["passed"] is True
+        assert guard({str(i) for i in range(79)}, pool)["passed"] is False
+        assert guard({"1"}, set())["passed"] is False, "empty box = no evidence"
+
+    def test_an_order_missing_from_the_backlog_leaves_the_pool(self, client, db_session):
+        _machine(db_session)
+        _fill_the_box(client)
+        _backlog(client, FIVE[:4])  # 4 of 5 = 80%
+
+        report = sync_pool_from_delivered_files(today="2026-11-30")
+
+        assert _numbers() == set(FIVE[:4])
+        assert report["backlog"]["mode"] == "source"
+        assert report["backlog"]["dropped_not_in_backlog"] == 1
+
+    def test_a_thin_backlog_removes_nothing_and_warns(self, client, db_session):
+        _machine(db_session)
+        _fill_the_box(client)
+        _backlog(client, FIVE[:3])  # 3 of 5 = 60%
+
+        report = sync_pool_from_delivered_files(today="2026-11-30")
+
+        assert _numbers() == set(FIVE)
+        assert report["backlog"]["mode"] == "overlay"
+        assert "3 of 5" in report["backlog"]["warning"]
+
+    def test_an_empty_pool_falls_back_to_the_overlay(self, client, db_session):
+        _machine(db_session)
+        _deliver_pair(client, [_open_order(FIVE[0])], [_open_order(FIVE[1])])
+
+        report = sync_pool_from_delivered_files(today="2026-11-30")
+
+        assert _numbers() == {FIVE[0], FIVE[1]}
+        assert report["backlog"]["mode"] == "overlay"
+        assert "warning" not in report["backlog"]
+
+    def test_a_job_on_a_plan_day_is_never_removed_for_absence(self, client, db_session, admin_user):
+        from datetime import date, timedelta
+        from app.models import WorkPlan, WorkPlanDay, WorkPlanJob
+        _machine(db_session)
+        _fill_the_box(client)
+        start = date(2026, 11, 29)
+        plan = WorkPlan(week_start=start, week_end=start + timedelta(days=6),
+                        status="draft", created_by_id=admin_user.id)
+        db_session.session.add(plan)
+        db_session.session.flush()
+        day = WorkPlanDay(work_plan_id=plan.id, date=start + timedelta(days=1))
+        db_session.session.add(day)
+        db_session.session.flush()
+        row = SAPWorkOrder.query.filter_by(order_number=FIVE[4]).one()
+        row.work_plan_id, row.status = plan.id, "scheduled"
+        db_session.session.add(WorkPlanJob(
+            work_plan_day_id=day.id, job_type="corrective", equipment_id=row.equipment_id,
+            sap_order_number=FIVE[4], estimated_hours=2.0, position=1))
+        db_session.session.commit()
+        _backlog(client, FIVE[:4])  # the planned order is missing
+
+        report = sync_pool_from_delivered_files(today="2026-11-30")
+
+        assert report["backlog"]["mode"] == "source"
+        kept = SAPWorkOrder.query.filter_by(order_number=FIVE[4]).one()
+        assert kept.work_plan_id == plan.id
+        assert WorkPlanJob.query.filter_by(sap_order_number=FIVE[4]).count() == 1
+
+    def test_a_hand_job_is_never_touched(self, client, db_session):
+        _machine(db_session)
+        _fill_the_box(client)
+        eq = Equipment.query.filter_by(name="TT001").one()
+        db_session.session.add(SAPWorkOrder(
+            work_plan_id=None, order_number="MAN-1-Habc12345", order_type="MANUAL",
+            job_type="corrective", equipment_id=eq.id, description="Hand job",
+            estimated_hours=2, status="pending"))
+        db_session.session.commit()
+        _backlog(client, FIVE[:4])
+
+        report = sync_pool_from_delivered_files(today="2026-11-30")
+
+        assert report["backlog"]["mode"] == "source"
+        assert report["backlog"]["guard"]["pool_orders"] == 5, "hand job not counted"
+        assert "MAN-1-Habc12345" in _numbers()
+
+
+class TestBacklogIW49:
+    def _ops(self, order):
+        from app.models.work_plan_job_task import WorkPlanJobTask
+        return {r.operation_number for r in WorkPlanJobTask.query.filter_by(
+            anchor_kind="sap", anchor_key=order, source="sap")}
+
+    def test_a_newer_backlog_iw49_gives_an_order_its_lines(self, client, db_session, admin_user):
+        _machine(db_session)
+        _send(client, _iw49([[FIVE[0], "0010", "Old line", "MES-MECH", "2", "H"]]),
+              "IW49 YTD.XLSX", "IW49", IW39_AT)
+        _send(client, _iw49([[FIVE[0], "0020", "New line", "MES-MECH", "3", "H"],
+                             [FIVE[1], "0010", "Added order", "MES-ELEC", "1", "H"]]),
+              "Backlog IW49.XLSX", "OTHER", NEWER)
+        _fill_the_box(client, FIVE[:2])
+
+        report = sync_pool_from_delivered_files(today="2026-11-30")
+
+        assert report["backlog"]["iw49"]["used"] is True
+        assert self._ops(FIVE[1]) == {"0010"}, "an order the big IW49 never had"
+        assert "0020" in self._ops(FIVE[0]), "the backlog's lines win for its orders"
+
+    def test_an_older_backlog_iw49_is_ignored(self, client, db_session, admin_user):
+        _machine(db_session)
+        _send(client, _iw49([[FIVE[0], "0010", "Big", "MES-MECH", "2", "H"]]),
+              "IW49 YTD.XLSX", "IW49", NEWER)
+        _send(client, _iw49([[FIVE[0], "0099", "Old", "MES-MECH", "2", "H"]]),
+              "Backlog IW49.XLSX", "OTHER", OLDER)
+        _fill_the_box(client, FIVE[:1])
+
+        report = sync_pool_from_delivered_files(today="2026-11-30")
+
+        assert report["backlog"]["iw49"]["used"] is False
+        assert self._ops(FIVE[0]) == {"0010"}
+
+    def test_a_broken_backlog_iw49_does_not_stop_the_sync(self, client, db_session):
+        _machine(db_session)
+        _send(client, b"not a workbook", "Backlog IW49.XLSX", "OTHER", NEWER)
+        _fill_the_box(client, FIVE[:1])
+
+        report = sync_pool_from_delivered_files(today="2026-11-30")
+
+        assert report["status"] == "ok"
+        assert report["backlog"]["iw49"]["used"] is False
+        assert "unreadable" in report["backlog"]["iw49"]["reason"]
+
+
+def test_backlog_iw49_arrival_starts_a_rebuild():
+    from app.api.sap_sync import feeds_the_rebuild
+
+    assert feeds_the_rebuild("OTHER", "Backlog IW49.XLSX")
+    assert not feeds_the_rebuild("OTHER", "Backlog IW49-old.XLSX")

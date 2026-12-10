@@ -1026,6 +1026,16 @@
   pool header: "Updated from Backlog … · IW39 from …" or "From IW39 …" (Baghdad time).
 - 12 tests `tests/test_backlog_overlay.py` (finished-row closing + freshness gate verified by breaking
   them), 4 `utils/pool-freshness.test.ts`. 1581 backend, 107 web, 98 shared.
+- **Option B — the Backlog IS the order list (Ali, 2026-12-10: "build B"), NOT PUSHED.** The
+  "few weeks" belief was wrong: 2026-12-09 it held all 237 pool orders back to 2025-01-18. When newer
+  than IW39 AND it lists >= 80% of the box's SAP orders (`guard()`, overlap not count, finished rows
+  count, MAN- left out), a box order it does not list leaves the pool via the stale sweep. Below 80%
+  or empty box -> old overlay + warning (log + grey pool line). Planned jobs: only CNF/TECO/CLSD
+  closes them, as before. IW39 frame is NEVER cut (last PM, breakdowns, removal index) — only the
+  candidates. `sap_import/Backlog IW49.XLSX` (exact name) newer than IW49 replaces lines + hours per
+  order it lists; parts feed gets the merged lines; its arrival starts a rebuild.
+  Report keys `backlog.mode` / `guard` / `warning` / `dropped_not_in_backlog` / `iw49`.
+  Plan `tasks/backlog-as-source.md`. 10 new tests (each rule broken -> a test fails). 1827 backend.
 
 ### Roster SD / SN = standby + Day pills on the team pool — 2026-12-02, NOT PUSHED
 - Ali: the courier's roster has `SD` (stand by day) and `SN` (stand by night). Before, both were

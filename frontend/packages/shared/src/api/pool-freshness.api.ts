@@ -13,6 +13,13 @@ export interface PoolBacklogInfo {
   iw39_file_at: string | null;
   orders_added?: number;
   orders_refreshed?: number;
+  /** 'source' = the Backlog is the order list (Ali, 2026-12-10, option B). */
+  mode?: 'source' | 'overlay';
+  /** Set when the 80% guard kept the old list. */
+  warning?: string;
+  guard?: { passed: boolean; covered: number; pool_orders: number; why: string };
+  /** sap_import/Backlog IW49.XLSX */
+  iw49?: { used: boolean; file_at: string | null; reason?: string };
 }
 
 export interface PoolFreshness {
