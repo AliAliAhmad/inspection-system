@@ -2112,6 +2112,7 @@ def _create_jobs_for_bundle(
         # filler (Ali, 2026-12-04). The lock is what _clear_generated_jobs obeys.
         if member.get('must_do') and _has_column(WorkPlanJob, 'locked'):
             job.locked = True
+            job.lock_source = 'must_do'
 
         db.session.add(job)
         created.append(job)

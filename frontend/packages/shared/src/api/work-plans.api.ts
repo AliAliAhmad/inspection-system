@@ -92,6 +92,22 @@ export interface SAPImportResponse {
 /** ⭐ must-do: exactly one of these. */
 export type MustDoTarget = { sap_order_number: string } | { defect_id: number };
 
+/** The AI planner's standing switch (2026-12-10). `effective_mode` is what is really in force. */
+export interface PlanAgentSettings {
+  mode: 'manual' | 'ai';
+  effective_mode: 'manual' | 'ai';
+  /** The server's master switch (PLAN_AGENT_ENABLED). */
+  enabled: boolean;
+  auto_publish: boolean;
+  weekly_weekday: number;
+  weekly_hour: number;
+  daily_hour: number;
+  daily_minute: number;
+  roster_level: number;
+  changed_by_id: number | null;
+  changed_at: string | null;
+}
+
 /** One crew's day on the board (2026-12-10): booked man-hours vs men x 6 h. */
 export interface DayGaugeRow {
   team: 'all' | 'pm' | 'spec';
@@ -930,6 +946,16 @@ export const workPlansApi = {
   previewClearAllJobs(weekStart: string) {
     return getApiClient().post<{ status: string; would_delete: number; sap_orders_back_to_pool: number;
       kept_worked: number; kept_locked: number }>(`/api/work-plans/clear-jobs/${weekStart}?preview=1`);
+  },
+
+  /** AI planner (2026-12-10): the standing Manual / AI switch. */
+  getAgentSettings() {
+    return getApiClient().get<{ status: string; data: PlanAgentSettings }>('/api/work-plans/agent/settings');
+  },
+
+  /** Admin only. The server refuses 'ai' while its master switch is off. */
+  setAgentMode(mode: 'manual' | 'ai') {
+    return getApiClient().put<{ status: string; data: PlanAgentSettings }>('/api/work-plans/agent/settings', { mode });
   },
 
   /** Crew fuel gauge (2026-12-10): how full each crew is on each day. */

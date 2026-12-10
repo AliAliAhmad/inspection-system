@@ -15,6 +15,7 @@ from datetime import datetime, date
 from flask import request, jsonify
 from flask_jwt_extended import jwt_required
 from app.extensions import db
+from app.services.plan_agent.mode import note_hand_edit
 from app.models import (Defect, Equipment, InspectionAssignment, JobDependency, Material,
                         MaterialKit, PMTemplate, SAPWorkOrder, WorkPlan, WorkPlanAssignment,
                         WorkPlanDay, WorkPlanJob, WorkPlanMaterial)
@@ -234,6 +235,7 @@ def add_job(plan_id):
     except Exception as e:
         logger.warning(f'Auto-group defects failed: {e}')
 
+    note_hand_edit(job)  # AI mode: a hand edit locks the job (plan_agent/mode.py)
     db.session.commit()
 
     msg = 'Job added to plan'
@@ -417,6 +419,7 @@ def schedule_sap_order(plan_id):
     except Exception as e:
         logger.warning(f'Auto-group jobs failed: {e}')
 
+    note_hand_edit(job)  # AI mode: a hand edit locks the job (plan_agent/mode.py)
     db.session.commit()
 
     msg = 'SAP order scheduled'
@@ -496,6 +499,7 @@ def update_job(plan_id, job_id):
         _validate_supervisor(engineer_id)
         job.engineer_id = engineer_id
 
+    note_hand_edit(job)  # AI mode: a hand edit locks the job (plan_agent/mode.py)
     db.session.commit()
 
     # On a live week the change is news to both men; in a draft nobody has
@@ -1040,6 +1044,7 @@ def move_job(plan_id, job_id):
         except ValueError:
             pass  # Ignore invalid time format
 
+    note_hand_edit(job)  # AI mode: a hand edit locks the job (plan_agent/mode.py)
     db.session.commit()
 
     return jsonify({

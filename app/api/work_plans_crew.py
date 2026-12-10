@@ -10,6 +10,7 @@ app/services/crew_change.py imports them from there.
 """
 
 from flask import request, jsonify
+from app.services.plan_agent.mode import note_hand_edit
 from flask_jwt_extended import jwt_required
 from app.extensions import db
 from app.models import User, WorkPlan, WorkPlanAssignment, WorkPlanDay, WorkPlanJob
@@ -68,6 +69,7 @@ def assign_user(plan_id, job_id):
     ).first() is None
 
     assignment = _assign_user_to_job(job_id, data['user_id'], data.get('is_lead'))
+    note_hand_edit(job)  # AI mode: a hand edit locks the job (plan_agent/mode.py)
     db.session.commit()
     if was_new and plan.status == 'published':
         notify_crew_moved(job, added_id=assigned_user.id)
@@ -115,6 +117,7 @@ def unassign_user(plan_id, job_id, assignment_id):
     removed_operations = _clear_operation_assignments(job_id, assignment.user_id)
 
     db.session.delete(assignment)
+    note_hand_edit(job)  # AI mode: a hand edit locks the job (plan_agent/mode.py)
     db.session.commit()
     if plan.status == 'published':
         notify_crew_moved(job, removed_id=removed_user_id)
@@ -281,6 +284,7 @@ def make_lead(plan_id, job_id):
         raise ValidationError("That person is not on this job")
     for r in rows:
         r.is_lead = r.user_id == data['user_id']
+    note_hand_edit(job)  # AI mode: a hand edit locks the job (plan_agent/mode.py)
     db.session.commit()
     return jsonify({'status': 'success',
                     'assignments': [r.to_dict() for r in rows]}), 200
@@ -310,6 +314,7 @@ def replace_member(plan_id, job_id):
     if plan.status == 'published':
         validate_new_member(add_id, job)
     apply_change(job, remove_user_id=remove_id, add_user_id=add_id)
+    note_hand_edit(job)  # AI mode: a hand edit locks the job (plan_agent/mode.py)
     db.session.commit()
     if plan.status == 'published':
         notify_crew_moved(job, added_id=add_id, removed_id=remove_id)

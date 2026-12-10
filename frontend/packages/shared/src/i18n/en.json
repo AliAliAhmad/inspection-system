@@ -2374,5 +2374,20 @@
     "tip_room": "{{men}} men working × 6 h = {{plannable}} h to plan. Booked: {{used}} h. There is still room.",
     "tip_full": "{{men}} men working × 6 h = {{plannable}} h to plan. Booked: {{used}} h. This crew is full — only their spare time is left (whole shift {{full}} h).",
     "tip_over": "{{men}} men working, whole shift {{full}} h. Booked: {{used}} h. More than this crew can do in the day."
+  },
+  "plan_agent": {
+    "manual": "Manual",
+    "ai": "AI",
+    "hints": "AI hints",
+    "tooltip": "Who makes the plan: you (Manual) or the AI planner (AI). Only an admin can change it.",
+    "server_off": "The AI planner is switched off on the server. An admin must switch it on there first.",
+    "banner": "The AI planner runs this board",
+    "overruled": "Set to AI, but switched off on the server",
+    "confirm_title": "Hand the planning to the AI planner?",
+    "confirm_body": "From now on the AI planner makes each week's plan, sends it to the crews, and re-aligns it every morning, with nobody pressing anything. A job you move or edit by hand is locked and the AI never touches it again. You can switch back to Manual at any time.",
+    "confirm_ok": "Yes, switch to AI",
+    "now_ai": "The AI planner now runs the board.",
+    "now_manual": "Back to Manual. The AI planner does nothing until you switch it on again.",
+    "switch_failed": "Could not change the planning mode."
   }
 }

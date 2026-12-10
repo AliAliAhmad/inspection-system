@@ -489,6 +489,7 @@ def validate_plan(plan_id):
 def _set_locked(jobs, locked):
     for job in jobs:
         job.locked = locked
+        job.lock_source = 'human' if locked else None
     db.session.commit()
     return len(jobs)
 

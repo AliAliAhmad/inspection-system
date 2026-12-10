@@ -97,6 +97,7 @@ from app.models.work_plan_job_task import WorkPlanJobTask
 from app.models.work_plan_operation_assignment import WorkPlanOperationAssignment
 from app.models.work_plan_crew_change_request import WorkPlanCrewChangeRequest
 from app.models.work_plan_must_do import WorkPlanMustDo
+from app.models.plan_agent import PlanAgentSettings, PlanAgentRun, PlanAgentAction
 from app.models.phrase_translation import PhraseTranslation
 from app.models.sap_work_order import SAPWorkOrder
 
@@ -254,6 +255,9 @@ __all__ = [
     'WorkPlanOperationAssignment',
     'WorkPlanCrewChangeRequest',
     'WorkPlanMustDo',
+    'PlanAgentSettings',
+    'PlanAgentRun',
+    'PlanAgentAction',
     'PhraseTranslation',
     'WorkPlanAssignment',
     'WorkPlanMaterial',

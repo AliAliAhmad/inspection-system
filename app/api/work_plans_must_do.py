@@ -20,6 +20,7 @@ from sqlalchemy.exc import IntegrityError
 from app.api.work_plans import bp, engineer_or_admin_required
 from app.exceptions.api_exceptions import NotFoundError, ValidationError
 from app.extensions import db
+from app.services.plan_agent.mode import note_hand_edit
 from app.models import Defect, WorkPlan, WorkPlanMustDo
 
 
@@ -208,6 +209,7 @@ def auto_crew(plan_id, job_id):
     picked = staff_one_job(job, day)
     ensure_week_supervisors(plan)
     fill_missing_supervisors(plan, [job])
+    note_hand_edit(job)  # AI mode: a hand edit locks the job (plan_agent/mode.py)
     db.session.commit()
     db.session.refresh(job)
     return jsonify({'status': 'success', 'picked': len(picked), 'crew': _crew_payload(job),

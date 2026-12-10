@@ -9,6 +9,7 @@ tasks/split-work-plans.md). Same blueprint, same URLs, same function names.
 from flask import request, jsonify
 from flask_jwt_extended import jwt_required
 from app.extensions import db
+from app.services.plan_agent.mode import note_hand_edit
 from app.models import User, WorkPlan, WorkPlanDay, WorkPlanJob
 from app.exceptions.api_exceptions import ValidationError, NotFoundError, ForbiddenError
 from app.api.work_plans import (bp, engineer_or_admin_required, _assign_user_to_job,
@@ -81,6 +82,7 @@ def bulk_move_jobs(plan_id):
         max_position += 1
         job.position = max_position
         moved += 1
+        note_hand_edit(job)  # AI mode: a hand edit locks the job (plan_agent/mode.py)
 
     db.session.commit()
 
@@ -193,6 +195,7 @@ def bulk_update_priority(plan_id):
     for job in jobs:
         job.priority = priority
 
+    note_hand_edit(*jobs)  # AI mode: a hand edit locks the job (plan_agent/mode.py)
     db.session.commit()
 
     return jsonify({
@@ -256,6 +259,7 @@ def bulk_assign_users(plan_id):
             _assign_user_to_job(job.id, assigned_user.id, is_lead)
             assigned += 1
 
+    note_hand_edit(*jobs)  # AI mode: a hand edit locks the job (plan_agent/mode.py)
     db.session.commit()
 
     return jsonify({
@@ -361,6 +365,7 @@ def bulk_spread_jobs(plan_id):
     placed, unplaced = spread_jobs(plan, jobs, start)
     for job, day in placed:
         job.work_plan_day_id = day.id
+    note_hand_edit(*[job for job, _ in placed])  # AI mode: a hand edit locks the job (plan_agent/mode.py)
     db.session.commit()
     return jsonify({
         'status': 'success',

@@ -194,6 +194,7 @@ export type {
   MustDoResponse,
   WeekSupervisorsResponse,
   DayGaugeRow,
+  PlanAgentSettings,
   DayGaugesResponse,
   PickerMachine,
   MachinePickerResponse,

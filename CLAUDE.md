@@ -1466,6 +1466,50 @@
   (`app/api/work_plans_day_gauges.py`, planners only). Web `DayGauge.tsx`, `utils/day-gauge.ts`,
   EN/AR `day_gauge.*`. 6 backend tests `tests/test_day_gauges.py`, 5 web. Not seen in a real browser.
 
+### TO DO — one real week on the board (Ali, 2026-12-10: "keep this in the to do list ... i need to be more active in it")
+- **Production facts 2026-12-10:** every plan since August is DRAFT (none published); weeks 22 + 29 Nov hold
+  0 jobs; no plan exists for 6 Dec; 561 of 566 tracked jobs `not_started`; 3 jobs + 19 operations have a
+  believable real duration. Ali: a, b, c, d all true (paper/Excel still used; plan feels wrong/slow; crews
+  and supervisors do not use the phone). **So real-hours learning (idea 3) and the weekly score (idea 4)
+  have no data — do not build them until a week really runs.**
+- Proposed, NOT approved, waiting for Ali: (1) started week always visible to crews (publish option C);
+  (2) supervisor "Close the day" screen: each job Done / Not done + reason; paper via the existing
+  supervisor sheet PDF; Ali reports each wrong Generate result as an exact case.
+- Parked behind it: parts hold in Generate (idea 1), "Can't start" button (idea 2).
+- **A second session is building a Manual / AI planning agent on a DEMO COPY** at
+  `~/Documents/Busniss/H@nd/product/maintenance-hub-ai/` (copied at `f3c36ab2`, no .git, no .env, no
+  CLAUDE.md). Plan `~/.claude/plans/fluffy-giggling-nova.md`. Never edit the copy from here; moving it
+  into this repo is a separate decision and must follow this file's rules.
+
+### The AI Planner — Manual / AI switch (Ali, 2026-12-10) — plan + progress: `tasks/ai-planner.md`
+- Ali: "a button that i make manul or ai ... he make the plan and everything by himself"; an expert of
+  30 years in terminal equipment maintenance; **goal: move to PREDICTIVE maintenance** (to add as step 9).
+  His answers (fully alone; daily truth = SAP + supervisor day close + workers, never assumed; a job nobody
+  reports on moves to the next day; hand edit in AI mode = never touched again; real names may go to
+  Claude; weekly run Friday evening; emails as a person; chat on board + Telegram) are in the plan file.
+- Design: HANDS = existing planning tools only; HEAD = Claude picking from allowed moves; GUARD = hard
+  rules in code; LEDGER = before/after per action (Undo). 9 steps, one commit each.
+- **Step 0 BUILT 2026-12-10, NOT PUSHED (no behaviour yet):** tables `plan_agent_settings` / `_runs` /
+  `_actions` + `work_plan_jobs.lock_source` (human | must_do | agent, NULL = human) — migration
+  `b8c9d0e1f2a3` + start.sh. `PLAN_AGENT_ENABLED` (env, default OFF) is the server master switch; the
+  board button does nothing while it is off. `app/services/plan_agent/mode.py` (`ai_mode_on`,
+  `note_hand_edit`), `app/api/work_plans_agent.py` (`GET/PUT /agent/settings` — PUT admin only,
+  `GET /<plan>/agent-runs`). In AI mode a hand edit locks the job — `note_hand_edit` in: add job,
+  schedule SAP order, PUT job, move, bulk-move (moved jobs only), bulk-priority, bulk-assign,
+  bulk-spread, assign, unassign, make lead, replace, auto-crew. NOT hooked: delete, tasks/notes,
+  must-do stars, supervisors strip. Web:
+  `PlanModeToggle.tsx` beside the view toggle; AI mode hides Generate + Auto-Schedule, disables Clear;
+  old "AI" button renamed "AI hints". 11 tests `tests/test_plan_agent_foundations.py`, 3 web.
+- **Changed from the plan:** the agent's system user moves to step 1 — `users.role` has a DB CHECK of six
+  roles, so a new `system` role would mean altering that rule on production. Decide the safe way there.
+- **Deploy needs:** push (restart creates the tables; check the log for `Added work_plan_jobs.lock_source`
+  and `AI planner tables ensured`). **Do NOT set `PLAN_AGENT_ENABLED=true` yet:** until step 1 ships the
+  button would say "The AI planner runs this board" and hide Generate while nothing plans.
+- **For step 1 (decisions + debts):** the agent's user; "Run now" + Undo routes; refuse Generate / Clear /
+  Telegram `/generate` on the SERVER in AI mode (today only the web hides them); **a published week refuses
+  hand moves (`move_job`, PUT job), and the agent publishes — so on an AI week a planner cannot drag at
+  all: ask Ali how he wants to override a published AI week.**
+
 ### Still open
 - **SAP sync is at 97% of server memory (2026-11-27).** Render Starter = 512 MB (limit 537 MB).
   The 14:06 UTC in-process sync peaked at 519 MB. `flask rebuild-pool` in the shell starts a SECOND

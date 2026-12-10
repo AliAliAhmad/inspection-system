@@ -114,6 +114,9 @@ class WorkPlanJob(db.Model):
     plan_reason = db.Column(db.Text, nullable=True)
     # 🔒 Generate, Re-generate and Reject never move, re-crew or delete it.
     locked = db.Column(db.Boolean, nullable=False, default=False, server_default='false')
+    # Who locked it (2026-12-10): human | must_do | agent. NULL = a person (old rows).
+    # The AI planner may move its own locks, never a person's. See plan_agent/mode.py.
+    lock_source = db.Column(db.String(10), nullable=True)
 
     # Work center: ELEC (electrical), MECH (mechanical), ELME (both)
     # Used by the bundle card view to split jobs into mech/elec sub-teams
@@ -216,6 +219,7 @@ class WorkPlanJob(db.Model):
                 'is_generated': self.ai_confidence is not None,
                 'plan_reason': self.plan_reason,
                 'locked': bool(self.locked),
+                'lock_source': self.lock_source,
                 'equipment_id': self.equipment_id,
                 'equipment_name': _eq_name,
                 'equipment_serial': _eq_serial,
@@ -267,6 +271,7 @@ class WorkPlanJob(db.Model):
             'is_generated': self.ai_confidence is not None,
             'plan_reason': self.plan_reason,
             'locked': bool(self.locked),
+            'lock_source': self.lock_source,
             'equipment_id': self.equipment_id,
             'equipment': self.equipment.to_dict() if self.equipment else None,
             'defect_id': self.defect_id,

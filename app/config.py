@@ -46,6 +46,12 @@ class Config:
     # row for the rule to protect and "0" was honest.
     SAP_CARRY_OVER_ENABLED = os.getenv('SAP_CARRY_OVER_ENABLED', 'true').lower() == 'true'
 
+    # --- AI planner (2026-12-10) -------------------------------------------------
+    # Master switch, OFF unless the env says true. The board's Manual / AI button
+    # does nothing while this is off, so the agent can be stopped with an env var
+    # and a restart, with nobody logged in. See app/services/plan_agent/mode.py.
+    PLAN_AGENT_ENABLED = os.getenv('PLAN_AGENT_ENABLED', 'false').lower() == 'true'
+
     # --- Telegram planning bot -------------------------------------------------
     # Kill switch. False skips blueprint registration entirely, so a misbehaving
     # bot can be turned off with an env var and a restart rather than a deploy.

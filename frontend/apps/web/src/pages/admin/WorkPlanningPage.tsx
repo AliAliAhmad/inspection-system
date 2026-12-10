@@ -126,6 +126,7 @@ import { dayChoices, matchesHomeBerth, matchesName, workingOn } from '../../util
 import { isGroupOpen, loadOpenGroups, nightCount, saveOpenGroups, toggleGroup } from '../../utils/team-pool-folds';
 import { DayPills } from '../../components/work-planning/DayPills';
 import { DayGauge } from '../../components/work-planning/DayGauge';
+import { PlanModeToggle, usePlanAgentSettings } from '../../components/work-planning/PlanModeToggle';
 import type { PillRoster } from '../../utils/day-pills';
 import { useLanguage } from '../../providers/LanguageProvider';
 import { defaultBundleJobIds, isPrmJob, subTeamForJob } from '../../components/work-planning/bundleAssignRule';
@@ -883,6 +884,8 @@ export default function WorkPlanningPage() {
     placeholderData: (previous) => previous,
   });
   const isDraft = currentPlan?.status === 'draft';
+  // AI planner (2026-12-10): while the agent plans, the buttons that would fight it are off.
+  const aiPlanning = usePlanAgentSettings().data?.effective_mode === 'ai';
   // Local date, not toISOString() — that converts to UTC first, so between
   // 00:00 and 03:00 Baghdad it reports yesterday.
   const todayISO = dayjs().format('YYYY-MM-DD');
@@ -2869,13 +2872,14 @@ export default function WorkPlanningPage() {
               {weekOffset !== 0 && <Button type="link" size="small" onClick={() => setWeekOffset(0)}>Today</Button>}
             </Space>
             <div className="wp-view-toggle"><ViewToggle value={viewMode} onChange={setViewMode} /></div>
+            <PlanModeToggle />
           </div>
 
           {/* Right side: primary actions only */}
           <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
 
             {/* Smart Plan Generator */}
-            {currentPlan && isDraft && (
+            {currentPlan && isDraft && !aiPlanning && (
               <GeneratePlanButton
                 planId={currentPlan.id}
                 planStatus={currentPlan.status}
@@ -2956,6 +2960,7 @@ export default function WorkPlanningPage() {
                 <Button
                   size="small"
                   danger
+                  disabled={aiPlanning}
                   icon={<DeleteOutlined />}
                   style={{ fontWeight: 500 }}
                 >
@@ -2966,7 +2971,7 @@ export default function WorkPlanningPage() {
             )}
 
             {/* Auto-Schedule */}
-            {currentPlan && isDraft && (
+            {currentPlan && isDraft && !aiPlanning && (
               <Button
                 size="small"
                 type="primary"
@@ -3287,7 +3292,7 @@ export default function WorkPlanningPage() {
           {/* Right-aligned controls */}
           <div style={{ display: 'flex', alignItems: 'center', gap: 4, flexShrink: 0 }}>
             <Switch checked={aiAssistanceEnabled} onChange={setAiAssistanceEnabled} checkedChildren={<RobotOutlined />} unCheckedChildren={<RobotOutlined />} size="small" />
-            <Button size="small" icon={<BulbOutlined />} onClick={() => setAiDrawerOpen(true)} disabled={!aiAssistanceEnabled}>AI</Button>
+            <Button size="small" icon={<BulbOutlined />} onClick={() => setAiDrawerOpen(true)} disabled={!aiAssistanceEnabled}>{t('plan_agent.hints')}</Button>
             <Button size="small" icon={<AlertOutlined />} onClick={() => setConflictPanelOpen(true)}>Conflicts</Button>
             {expandedDay && (
               <Button type="text" size="small" onClick={() => setExpandedDay(null)} style={{ fontSize: 11, color: '#8c8c8c' }}>
