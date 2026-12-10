@@ -331,3 +331,65 @@ def test_a_failed_morning_check_says_what_it_could_not_put_back(client, db_sessi
     run = daily.run_daily(today=TODAY)
     assert run.status == "failed" and "What it could put back was put back" in run.report_en
     assert {j.work_plan_day_id for j in WorkPlanJob.query.all()} == {days[0].id}, "the first move undone"
+
+
+# ── Step 4 leftover: a man away today (2026-12-11 night) ───────────────────
+
+def _team_week(db_session, admin_user, members):
+    from tests.test_generator_assignment import _rule
+    _rule(db_session, "west", "regular_pm", members)
+    return _week(admin_user)
+
+
+def _off_today(user, kind="leave"):
+    from app.models.roster import RosterEntry
+    db.session.add(RosterEntry(user_id=user.id, date=TODAY, shift=kind))
+    db.session.commit()
+
+
+def test_a_man_on_leave_today_is_swapped_for_a_free_man_of_his_team(client, db_session, admin_user,
+                                                                    ai_on):
+    from app.models import Notification
+    ali, zaid, omar = (_user(db_session, n) for n in ("Ali", "Zaid", "Omar"))
+    plan, days = _team_week(db_session, admin_user, [ali, zaid, omar])
+    job = _job(days[1])
+    db.session.add_all([WorkPlanAssignment(work_plan_job_id=job.id, user_id=ali.id, is_lead=True),
+                        WorkPlanAssignment(work_plan_job_id=job.id, user_id=zaid.id)])
+    db.session.commit()
+    _off_today(ali)
+    run = daily.run_daily(today=TODAY)
+    crew = {(a.user_id, a.is_lead) for a in WorkPlanAssignment.query.filter_by(work_plan_job_id=job.id)}
+    assert crew == {(zaid.id, False), (omar.id, True)}, "Omar in, and he takes the lead role"
+    assert "Ali is away today — Omar takes his place" in run.report_en
+    assert Notification.query.filter_by(user_id=omar.id).count() == 1
+    r = client.post(f"/api/work-plans/agent-runs/{run.id}/undo", headers=_admin(client))
+    assert r.status_code == 200, r.get_json()
+    crew = {(a.user_id, a.is_lead) for a in WorkPlanAssignment.query.filter_by(work_plan_job_id=job.id)}
+    assert crew == {(zaid.id, False), (ali.id, True)}, "Undo puts the crew back as it was"
+
+
+def test_with_no_free_man_he_is_taken_off_and_the_job_is_named(client, db_session, admin_user,
+                                                               ai_on):
+    ali, zaid = _user(db_session, "Ali"), _user(db_session, "Zaid")
+    plan, days = _team_week(db_session, admin_user, [ali, zaid])
+    job = _job(days[1])
+    db.session.add_all([WorkPlanAssignment(work_plan_job_id=job.id, user_id=ali.id),
+                        WorkPlanAssignment(work_plan_job_id=job.id, user_id=zaid.id)])
+    db.session.commit()
+    _off_today(ali, "night")
+    run = daily.run_daily(today=TODAY)
+    crew = [a.user_id for a in WorkPlanAssignment.query.filter_by(work_plan_job_id=job.id)]
+    assert crew == [zaid.id]
+    assert "NO free man of the team was found" in run.report_en
+
+
+def test_a_started_job_keeps_its_crew(client, db_session, admin_user, ai_on):
+    ali, omar = _user(db_session, "Ali"), _user(db_session, "Omar")
+    plan, days = _team_week(db_session, admin_user, [ali, omar])
+    job = _job(days[1])
+    db.session.add(WorkPlanAssignment(work_plan_job_id=job.id, user_id=ali.id))
+    db.session.commit()
+    _track(job, "in_progress", started_at=datetime.utcnow())
+    _off_today(ali)
+    daily.run_daily(today=TODAY)
+    assert [a.user_id for a in WorkPlanAssignment.query.filter_by(work_plan_job_id=job.id)] == [ali.id]

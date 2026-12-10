@@ -236,7 +236,26 @@ def _undo_fleet_rule(action, plan, result):
     result["fleet_rules_restored"] = result.get("fleet_rules_restored", 0) + 1
 
 
-_UNDO = {"fleet_rule": _undo_fleet_rule, "publish": _undo_publish, "generate": _undo_generate, "star": _undo_star,
+def _undo_swap(action, plan, result):
+    """Put the away man back and take his replacement off — unless the job has
+    started since, which keeps whoever did the work."""
+    from app.models import WorkPlanJob
+    from app.services.crew_change import apply_change, job_has_started
+
+    job = db.session.get(WorkPlanJob, action.job_id) if action.job_id else None
+    if job is None or job_has_started(job):
+        return
+    before = json.loads(action.before) if action.before else {}
+    after = json.loads(action.after) if action.after else {}
+    if after.get("user_id"):
+        apply_change(job, remove_user_id=after["user_id"])
+        db.session.flush()
+    from app.api.work_plans import _assign_user_to_job
+    _assign_user_to_job(job.id, before.get("user_id"), True if before.get("is_lead") else None)
+    result["swaps_undone"] = result.get("swaps_undone", 0) + 1
+
+
+_UNDO = {"swap": _undo_swap, "fleet_rule": _undo_fleet_rule, "publish": _undo_publish, "generate": _undo_generate, "star": _undo_star,
          "move": _undo_move, "carry": _undo_carry}
 
 

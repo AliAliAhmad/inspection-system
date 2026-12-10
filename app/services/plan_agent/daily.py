@@ -270,6 +270,78 @@ def _tell_crews(job_ids, target_day):
     return len(people)
 
 
+def _team_pool(job):
+    """The men of the team that staffs this job (the same rule match Generate
+    and `staff_one_job` use), in a fixed order."""
+    from app.models import WorkerAssignmentRule
+    from app.services.day_budget import _rule_member_ids
+    from app.services.work_plan_generator_service import (_determine_team_type, _get_category,
+                                                          _normalize_berth)
+
+    berth = _normalize_berth(job.berth) or "both"
+    team_type = _determine_team_type(job)
+    machine = job.equipment
+    category = _get_category(machine.equipment_type) if machine and machine.equipment_type else "all"
+    rules = WorkerAssignmentRule.query.filter_by(is_active=True).all()
+    match = ([r for r in rules if (r.berth, r.team_type, r.equipment_category) == (berth, team_type, category)]
+             or [r for r in rules if (r.berth, r.team_type, r.equipment_category) == (berth, team_type, "all")])
+    pool = set()
+    for rule in match:
+        pool |= _rule_member_ids(rule)
+    return sorted(pool)
+
+
+def swap_away_men(run, target_day, shield):
+    """A man planned on today's job who is off, on leave or on nights today is
+    taken off; a free man of the same team takes his place (and his lead role).
+    No free man -> he is still taken off and the job is named for a person.
+
+    Never touches a job somebody has started or a person's lock. Returns
+    (swapped, left_short) as lists of plain dicts for the report.
+    """
+    from app.models import User
+    from app.services.crew_change import apply_change, job_has_started, notify_crew_moved
+    from app.services.day_budget import unavailable_by_date
+    from app.utils.home_berth import home_berth_allows
+
+    plan = target_day.work_plan
+    away = set(unavailable_by_date(plan.week_start, plan.week_end).get(target_day.date, set()))
+    busy = {a.user_id for j in target_day.jobs for a in j.assignments}
+    swapped, short = [], []
+    for job in sorted(target_day.jobs, key=lambda j: j.id):
+        if job.job_type == "inspection" or job.id in shield and _is_hand_locked(job):
+            continue
+        gone = [a for a in job.assignments if a.user_id in away]
+        if not gone or job_has_started(job):
+            continue
+        label = (job.equipment.name if job.equipment else None) or job.sap_order_number or f"#{job.id}"
+        for row in gone:
+            removed, was_lead = row.user_id, bool(row.is_lead)
+            spec = getattr(db.session.get(User, removed), "specialization", None)
+            pool = [db.session.get(User, uid) for uid in _team_pool(job)]
+            free = [u for u in pool if u is not None and u.is_active and u.id not in away
+                    and u.id not in busy and home_berth_allows(u, job.berth)]
+            free.sort(key=lambda u: (u.specialization != spec, u.id))
+            added = free[0].id if free else None
+            apply_change(job, remove_user_id=removed, add_user_id=added)
+            db.session.flush()
+            if added:
+                busy.add(added)
+            ledger.record(run, "swap", job_id=job.id, order=job.sap_order_number,
+                          reason="Off, on leave or on nights today",
+                          before={"user_id": removed, "is_lead": was_lead},
+                          after={"user_id": added})
+            db.session.commit()
+            notify_crew_moved(job, added_id=added, removed_id=removed)
+            names = {u.id: u.full_name for u in pool if u is not None}
+            gone_name = getattr(db.session.get(User, removed), "full_name", str(removed))
+            if added:
+                swapped.append({"job": label, "out": gone_name, "in": names.get(added, str(added))})
+            else:
+                short.append({"job": label, "out": gone_name})
+    return swapped, short
+
+
 def _already_planned(job, target_plan, from_date):
     """True when today's week already holds this order (or defect) on another
     job from today on — e.g. Friday's weekly run collected it as last week's
@@ -362,6 +434,13 @@ def daily_report(for_date, facts):
             f"{facts['locked']} unfinished jobs were set by hand, so I did not move them."
         )
         ar.append(f"{facts['locked']} أعمال غير مكتملة وُضعت يدوياً فلم أنقلها.")
+    for swap in facts.get("swapped") or []:
+        en.append(f"{swap['job']}: {swap['out']} is away today — {swap['in']} takes his place.")
+        ar.append(f"{swap['job']}: {swap['out']} غائب اليوم — {swap['in']} يأخذ مكانه.")
+    for gap in facts.get("left_short") or []:
+        en.append(f"{gap['job']}: {gap['out']} is away today and NO free man of the team was found "
+                  "— add someone.")
+        ar.append(f"{gap['job']}: {gap['out']} غائب اليوم ولم يوجد رجل متاح من الفريق — أضف أحداً.")
     if facts.get("sent_to_pool"):
         en.append(f"{facts['sent_to_pool']} of those went back to the POOL (no day had room) — "
                   "their crews were told.")
@@ -473,6 +552,7 @@ def run_daily(today=None, triggered_by_id=None):
             rippled.extend(chain)
 
         if target_day is not None:
+            facts["swapped"], facts["left_short"] = swap_away_men(run, target_day, shield)
             facts["told"] = _tell_crews(placed, target_day)
             facts["told"] += _tell_rippled(rippled, crews_before, target_plan)
             facts["sent_to_pool"] = sum(1 for step in rippled if step.get("to") == "box")
@@ -481,7 +561,7 @@ def run_daily(today=None, triggered_by_id=None):
         ledger.finish(
             run, "done", report_en=report_en, report_ar=report_ar, summary=facts
         )
-        if placed or facts["no_target"]:
+        if placed or facts["no_target"] or facts.get("swapped") or facts.get("left_short"):
             from app.services.plan_agent.report import send_to_planners
 
             send_to_planners(

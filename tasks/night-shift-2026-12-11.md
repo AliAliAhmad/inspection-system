@@ -116,3 +116,13 @@
      waits for `PLAN_AGENT_ENABLED` (question 1 at the top).
   - Noted, not changed: "Done" in Close the Day stores the ESTIMATE as actual hours (as admin-complete
     does). Any future real-hours learning must leave out rows whose log says `closed_by: day_close`.
+- **Step 4 leftover 1 of 3 — a man away today — done.** `swap_away_men()` in the morning check: a man on
+  today's job who is off / on leave / on nights today (`day_budget.unavailable_by_date`, the generator's
+  own rule) is taken off; a free man of the SAME team (rule match like `staff_one_job`), working today,
+  home berth allowed, with no other job today, takes his place and his lead role (same trade preferred).
+  No free man -> he is still taken off and the job is named "add someone". Started jobs and a person's
+  locked jobs are not touched. Both men are told (published week). Undo restores the crew. 3 tests.
+  - Decision: a person's hand-locked job with a man away is left alone and NOT reported (his lock = his
+    call). Could be reported later if Ali wants.
+  - Not done: leftovers 2 (urgent orders with no day) and 3 (parts arrived). Both PLACE new work on a
+    live week; they need the same care as tonight's review. Left for the next session.
