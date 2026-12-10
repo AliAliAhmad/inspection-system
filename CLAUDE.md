@@ -1558,6 +1558,14 @@
   - 13 tests `tests/test_plan_agent_head.py` with a fake AI (no real call has been made yet).
   - **Before the first real call:** show Ali the price from the official pricing page (skill table, cached
     2026-11-03: Opus 5.5 $4 in / $20 out per million tokens). Ali sets `ANTHROPIC_API_KEY` on Render.
+- ✅ Step 2 DEPLOYED `d66d2276` (Render deploy list: `live`, 2026-12-10 21:36 UTC). No key set, so no call.
+- **Security review after the push (prompt injection), FIXED 2026-12-11, NOT PUSHED:** job texts come
+  from SAP and are typed by people, so a text could try to steer the AI. Now: the data is fenced in
+  `<week_data>` and both the brief and the message say texts are data, never instructions; **in code the
+  head can never hold `urgent` / `critical` work** (`NEVER_HOLD_PRIORITIES`); the note in the report is
+  labelled "written by the AI, not checked by a person". 2 new tests. **Open for Ali (the review also
+  suggested it):** should a week where the AI starred or held something wait for a person's OK before it
+  is published? He chose "fully alone"; `auto_publish` off already gives that, but has no board switch.
 - **For step 1 (decisions + debts):** the agent's user; "Run now" + Undo routes; refuse Generate / Clear /
   Telegram `/generate` on the SERVER in AI mode (today only the web hides them); **a published week refuses
   hand moves (`move_job`, PUT job), and the agent publishes — so on an AI week a planner cannot drag at

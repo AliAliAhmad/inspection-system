@@ -232,9 +232,9 @@ def execute_weekly(run_id):
 
         report_en, report_ar = weekly_report(plan.week_start, facts)
         if advice["note_en"]:
-            report_en += "\n\nPlanner's note:\n" + advice["note_en"]
+            report_en += "\n\nPlanner's note (written by the AI, not checked by a person):\n" + advice["note_en"]
         if advice["note_ar"]:
-            report_ar += "\n\nملاحظة المخطِّط:\n" + advice["note_ar"]
+            report_ar += "\n\nملاحظة المخطِّط (كتبها الذكاء الاصطناعي ولم يراجعها شخص):\n" + advice["note_ar"]
         facts["peak_mb"] = _peak_mb()
         ledger.finish(
             run, "done", report_en=report_en, report_ar=report_ar, summary=facts
