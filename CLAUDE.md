@@ -1454,6 +1454,18 @@
 - 6 backend tests (`TestMb51` + stale split), 3 web. Each rule broken -> a test fails. 1853 backend,
   web/shared tsc clean. Web + backend only, no OTA. mb51 last delivered 2026-11-27 -> grey until fresh.
 
+### Planning made easier — list agreed 2026-12-10 (Ali: "make the planing eaiser and effective")
+- Order: 5 gauge -> 3 real-hours count -> 1 parts hold in Generate -> 4 weekly plan score -> 2 "Can't start"
+  button (needs OTA). **6 (publish: reminder / auto-publish / started week always visible) PARKED by Ali
+  until the others are done — ask A/B/C again then.**
+- **5 Crew fuel gauge — BUILT 2026-12-10, NOT PUSHED.** The board had NO day-vs-budget display (only a
+  ">10 h" warning blind to head-count). Now under each day header, per crew of the open berth:
+  "PM crew 9 / 12 h" + bar; green < men x 6 h, orange up to men x 8 h, red past it. Same wallets as
+  Generate/Spread (`app/services/day_gauges.py` on `build_week_wallets`); one-team berth = one row;
+  a 'both' job counts on east; no team rules -> nothing drawn. `GET /<plan>/day-gauges`
+  (`app/api/work_plans_day_gauges.py`, planners only). Web `DayGauge.tsx`, `utils/day-gauge.ts`,
+  EN/AR `day_gauge.*`. 6 backend tests `tests/test_day_gauges.py`, 5 web. Not seen in a real browser.
+
 ### Still open
 - **SAP sync is at 97% of server memory (2026-11-27).** Render Starter = 512 MB (limit 537 MB).
   The 14:06 UTC in-process sync peaked at 519 MB. `flask rebuild-pool` in the shell starts a SECOND

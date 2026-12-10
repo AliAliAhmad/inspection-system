@@ -125,6 +125,7 @@ import { hoursByUserAndDate } from '../../utils/crew-hours';
 import { dayChoices, matchesHomeBerth, matchesName, workingOn } from '../../utils/team-pool-filter';
 import { isGroupOpen, loadOpenGroups, nightCount, saveOpenGroups, toggleGroup } from '../../utils/team-pool-folds';
 import { DayPills } from '../../components/work-planning/DayPills';
+import { DayGauge } from '../../components/work-planning/DayGauge';
 import type { PillRoster } from '../../utils/day-pills';
 import { useLanguage } from '../../providers/LanguageProvider';
 import { defaultBundleJobIds, isPrmJob, subTeamForJob } from '../../components/work-planning/bundleAssignRule';
@@ -839,7 +840,7 @@ export default function WorkPlanningPage() {
   const planQueryKey = useMemo(() => ['work-plans', weekStartStr], [weekStartStr]);
 
   // Fetch work plan for current week with full details
-  const { data: plansData, isLoading, refetch, error, isError } = useQuery({
+  const { data: plansData, isLoading, refetch, error, isError, dataUpdatedAt: planUpdatedAt } = useQuery({
     queryKey: planQueryKey,
     queryFn: () => workPlansApi.list({ week_start: weekStartStr, include_days: true }).then((r) => r.data),
     staleTime: 30000, // Cache for 30 seconds to prevent excessive refetches
@@ -871,6 +872,16 @@ export default function WorkPlanningPage() {
   }, [isError, error]);
 
   const currentPlan = plansData?.work_plans?.[0];
+
+  // Crew fuel gauge (2026-12-10): re-read whenever the plan itself was re-read.
+  const { data: dayGauges } = useQuery({
+    queryKey: ['work-plans', 'day-gauges', currentPlan?.id, planUpdatedAt],
+    queryFn: () => workPlansApi.getDayGauges(currentPlan!.id).then((r) => r.data.data),
+    enabled: !!currentPlan?.id,
+    staleTime: 30000,
+    refetchOnWindowFocus: false,
+    placeholderData: (previous) => previous,
+  });
   const isDraft = currentPlan?.status === 'draft';
   // Local date, not toISOString() — that converts to UTC first, so between
   // 00:00 and 03:00 Baghdad it reports yesterday.
@@ -3839,6 +3850,7 @@ export default function WorkPlanningPage() {
                                         </div>
                                       </div>
                                       {/* Stats shown without judgment colors */}
+                                      <DayGauge rows={dayGauges?.days?.[String(day.id)]?.[berth as 'east' | 'west']} />
                                     </div>
 
                                     {/* Jobs List — grouped into bundles by equipment_id */}

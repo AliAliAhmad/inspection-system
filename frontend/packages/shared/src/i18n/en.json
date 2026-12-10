@@ -2365,5 +2365,14 @@
     "tooltip": "Free stock in SAP (mb52), added over {{lines}} storage line(s). The typed stock is not changed.",
     "line": "SAP stock from mb52 of {{date}} · {{count}} SAP materials are not in the app",
     "line_stale": "SAP stock is old (mb52 of {{date}}, more than 3 days) — shown grey"
+  },
+  "day_gauge": {
+    "team_all": "Crew",
+    "team_pm": "PM crew",
+    "team_spec": "Defect crew",
+    "h": "h",
+    "tip_room": "{{men}} men working × 6 h = {{plannable}} h to plan. Booked: {{used}} h. There is still room.",
+    "tip_full": "{{men}} men working × 6 h = {{plannable}} h to plan. Booked: {{used}} h. This crew is full — only their spare time is left (whole shift {{full}} h).",
+    "tip_over": "{{men}} men working, whole shift {{full}} h. Booked: {{used}} h. More than this crew can do in the day."
   }
 }

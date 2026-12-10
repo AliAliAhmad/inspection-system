@@ -193,6 +193,8 @@ export type {
   MustDoTarget,
   MustDoResponse,
   WeekSupervisorsResponse,
+  DayGaugeRow,
+  DayGaugesResponse,
   PickerMachine,
   MachinePickerResponse,
   ManualMustDoInput,

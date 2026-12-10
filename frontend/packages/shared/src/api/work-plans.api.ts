@@ -92,6 +92,22 @@ export interface SAPImportResponse {
 /** ⭐ must-do: exactly one of these. */
 export type MustDoTarget = { sap_order_number: string } | { defect_id: number };
 
+/** One crew's day on the board (2026-12-10): booked man-hours vs men x 6 h. */
+export interface DayGaugeRow {
+  team: 'all' | 'pm' | 'spec';
+  men: number;
+  /** men x 6 h — what ordinary planning fills to. */
+  plannable: number;
+  /** men x 8 h — the whole shift. */
+  full: number;
+  used: number;
+}
+
+export interface DayGaugesResponse {
+  status: string;
+  data: { available: boolean; days: Record<string, { east?: DayGaugeRow[]; west?: DayGaugeRow[] }> };
+}
+
 export interface WeekSupervisorsResponse {
   status: string;
   supervisors: Record<'east' | 'west' | 'night', { id: number; name: string } | null>;
@@ -914,6 +930,11 @@ export const workPlansApi = {
   previewClearAllJobs(weekStart: string) {
     return getApiClient().post<{ status: string; would_delete: number; sap_orders_back_to_pool: number;
       kept_worked: number; kept_locked: number }>(`/api/work-plans/clear-jobs/${weekStart}?preview=1`);
+  },
+
+  /** Crew fuel gauge (2026-12-10): how full each crew is on each day. */
+  getDayGauges(planId: number) {
+    return getApiClient().get<DayGaugesResponse>(`/api/work-plans/${planId}/day-gauges`);
   },
 
   /** Admin B (2026-12-04): duplicates, unstarted past-day jobs, crewless jobs. */
