@@ -1481,7 +1481,9 @@ def get_readings_history(equipment_id):
             for r in rhr_readings:
                 values.append(r.hours)
                 recorder = None
-                if r.recorded_by_id:
+                if r.notes == 'SAP IK17':
+                    recorder = 'SAP IK17'  # not the admin whose id it carries
+                elif r.recorded_by_id:
                     u = db.session.get(User, r.recorded_by_id)
                     recorder = u.full_name if u else None
                 data_points.append({

@@ -1397,6 +1397,23 @@
 - A hand job typed by mistake: no pool delete button — drag it to a day, then delete "typed by
   mistake". Stars are per week: a kept hand job is unstarred next week.
 
+### Courier sheets fill the pages — step 1: IK17 -> Running hours — 2026-12-10, NOT PUSHED
+- Ali: "can the sheets from courier update what it is applicable ... so it become the tools data".
+  His rules: (2b) a sheet fills only what is EMPTY, a person's entry is kept; (3b) typing stays
+  allowed, but **history is never changed**. Order chosen for reliability: IK17 -> mb52 stock (Ali:
+  "a" = show SAP and typed side by side) -> mb51 movements -> Close Orders Bulk.xlsx (Ali: it IS the
+  robot's order-closing sheet; men + hours per order).
+- `app/services/ik17_readings.py`, called by the nightly rebuild after the parts step: adds IK17
+  readings to `running_hours_readings` ONLY dated after the machine's newest reading (any source),
+  never edits/deletes. Backward meter (swap) -> skipped + named (`running_hours.backward`). Future
+  dates skipped; last reading of a day wins. Never raises. Stored `source='meter'` +
+  `notes='SAP IK17'` (CHECK constraint allows only manual/meter/estimated — no schema change);
+  screens show "SAP IK17", not the admin whose id it carries. 8 tests `tests/test_ik17_readings.py`.
+- **Known, not fixed (outside task):** `POST /running-hours` refuses a reading lower than the last,
+  so after a meter swap NOBODY can enter the new lower value — SAP's is skipped too.
+- mb52/mb51 headers confirmed on production 2026-12-10 (exact names `mb52.XLSX`, `mb51 ytd.XLSX`;
+  old `mb52 ytd.XLSX` Aug and `MB51 Historie.XLSX` Sep must be ignored). mb51 last arrived 2026-11-27.
+
 ### Still open
 - **SAP sync is at 97% of server memory (2026-11-27).** Render Starter = 512 MB (limit 537 MB).
   The 14:06 UTC in-process sync peaked at 519 MB. `flask rebuild-pool` in the shell starts a SECOND

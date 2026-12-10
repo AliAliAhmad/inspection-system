@@ -40,7 +40,10 @@ class RunningHoursReading(db.Model):
             'hours': self.hours,
             'recorded_at': self.recorded_at.isoformat() if self.recorded_at else None,
             'recorded_by_id': self.recorded_by_id,
-            'recorded_by': {
+            # A SAP reading is stamped with an admin's id (the column is NOT
+            # NULL); the screen must say SAP, not that admin's name.
+            'recorded_by': {'id': None, 'full_name': 'SAP IK17', 'role_id': None}
+            if self.notes == 'SAP IK17' else {
                 'id': self.recorded_by.id,
                 'full_name': self.recorded_by.full_name,
                 'role_id': self.recorded_by.role_id,

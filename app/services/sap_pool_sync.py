@@ -616,6 +616,13 @@ def sync_pool_from_delivered_files(today=None, dry_run=False):
     parts_report = parts_feed.run(operations_by_order, _orders_the_app_knows(),
                                   dry_run=dry_run)
     memory.mark('parts status built')
+    # Ali, 2026-12-10: IK17's readings also fill the Running hours page — only
+    # empty dates, never before a machine's newest reading. Never raises.
+    from app.services.ik17_readings import import_ik17_readings
+    from app.services.sap_carry_over import as_planning_date
+    running_hours_report = import_ik17_readings(
+        meters, _sync_author_id(), today=as_planning_date(today), dry_run=dry_run)
+    memory.mark('ik17 readings stored')
     # Counted directly rather than by subtraction: `codes` also holds the
     # retired machines, so `len(codes) - len(unmatched_codes)` would quietly
     # count a sold machine as successfully matched.
@@ -657,6 +664,7 @@ def sync_pool_from_delivered_files(today=None, dry_run=False):
         'last_pm': last_pm.summary(last_pm_by_machine),
         'parts': parts_report,
         'backlog': backlog_report,
+        'running_hours': running_hours_report,
         # Step 0 of tasks/bites-reader-plan.md. 'operations' (above) has already
         # stored the IW49 lines when this list is read, so its last mark covers it.
         'memory_steps': memory.steps,
