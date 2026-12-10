@@ -2353,5 +2353,12 @@
     "checkbox": "Meter replaced (new meter starts lower)",
     "help": "Tick only if the meter was changed. The old reading stays in the history.",
     "too_low": "Hours cannot be less than the last reading ({{hours}} hrs). If the meter was replaced, tick \"Meter replaced\"."
+  },
+  "sap_stock": {
+    "column": "SAP stock",
+    "differs": "≠ typed",
+    "tooltip": "Free stock in SAP (mb52), added over {{lines}} storage line(s). The typed stock is not changed.",
+    "line": "SAP stock from mb52 of {{date}} · {{count}} SAP materials are not in the app",
+    "line_stale": "SAP stock is old (mb52 of {{date}}, more than 3 days) — shown grey"
   }
 }

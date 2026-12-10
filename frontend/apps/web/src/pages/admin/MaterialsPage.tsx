@@ -9,6 +9,7 @@ import {
   Input,
   Select,
   Tag,
+  Tooltip,
   Space,
   message,
   Typography,
@@ -48,7 +49,9 @@ import {
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import type { ColumnsType } from 'antd/es/table';
-import { materialsApi, type Material, type CreateMaterialPayload } from '@inspection/shared';
+import { materialsApi, sapStockApi, type Material, type CreateMaterialPayload } from '@inspection/shared';
+import { sapStockCell } from '../../utils/sap-stock';
+import { shortBaghdadTime } from '../../utils/pool-freshness';
 
 // Import new components
 import {
@@ -103,7 +106,7 @@ const categoryColorMap: Record<string, string> = {
 };
 
 export default function MaterialsPage() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const queryClient = useQueryClient();
 
   // Filters
@@ -148,6 +151,13 @@ export default function MaterialsPage() {
         low_stock: showLowStock,
         active_only: !showInactive,
       }),
+  });
+
+  // SAP stock on hand (mb52), shown BESIDE the typed stock (Ali, 2026-12-10).
+  const { data: sapStock } = useQuery({
+    queryKey: ['sap-stock'],
+    queryFn: () => sapStockApi.get().then((r) => r.data?.data),
+    staleTime: 10 * 60 * 1000,
   });
 
   // Fetch low stock summary
@@ -347,6 +357,23 @@ export default function MaterialsPage() {
       ),
     },
     {
+      title: t('sap_stock.column', 'SAP stock'),
+      key: 'sap_stock',
+      width: 130,
+      render: (_: any, record: Material) => {
+        const cell = sapStockCell(sapStock, record);
+        if (cell.text === '–') return <Text type="secondary">–</Text>;
+        return (
+          <Tooltip title={t('sap_stock.tooltip', { lines: cell.lines })}>
+            <Space size={4}>
+              <Text type={cell.stale ? 'secondary' : undefined} strong={!cell.stale}>{cell.text}</Text>
+              {cell.differs && !cell.stale && <Tag color="orange">{t('sap_stock.differs', '≠ typed')}</Tag>}
+            </Space>
+          </Tooltip>
+        );
+      },
+    },
+    {
       title: t('materials.monthly_usage', 'Monthly Usage'),
       dataIndex: 'monthly_consumption',
       key: 'monthly_consumption',
@@ -526,6 +553,16 @@ export default function MaterialsPage() {
               </Space>
             </Col>
           </Row>
+
+          {sapStock?.available && (
+            <Text type="secondary" style={{ display: 'block', marginBottom: 8 }}>
+              {sapStock.stale ? '⚠ ' : ''}
+              {t(sapStock.stale ? 'sap_stock.line_stale' : 'sap_stock.line', {
+                date: shortBaghdadTime(sapStock.file_at, i18n.language === 'ar'),
+                count: sapStock.not_in_app ?? 0,
+              })}
+            </Text>
+          )}
 
           {/* Table */}
           <Table

@@ -169,6 +169,7 @@ def create_app(config_name='development'):
         unplanned_jobs,
         # The planner's PRM overdue list (courier file PRM_Overdue.xlsx)
         prm_overdue,
+        sap_stock,
         last_pm,
         eqt_availability,
         parts_status,
@@ -314,6 +315,7 @@ def create_app(config_name='development'):
 
     # The planner's PRM overdue list
     app.register_blueprint(prm_overdue.bp, url_prefix='/api/prm-overdue')
+    app.register_blueprint(sap_stock.bp, url_prefix='/api/sap-stock')
     app.register_blueprint(last_pm.bp, url_prefix='/api/last-pm')
     app.register_blueprint(eqt_availability.bp, url_prefix='/api/eqt-availability')
     app.register_blueprint(parts_status.bp, url_prefix='/api/parts-status')

@@ -1410,7 +1410,7 @@
   `notes='SAP IK17'` (CHECK constraint allows only manual/meter/estimated — no schema change);
   screens show "SAP IK17", not the admin whose id it carries. 8 tests `tests/test_ik17_readings.py`.
 - ✅ DEPLOYED `bb9a18d6`.
-- **Meter swap FIXED (Ali: "fix meter swap"), NOT PUSHED.** A lower reading was refused for everyone,
+- **Meter swap FIXED (Ali: "fix meter swap"), ✅ DEPLOYED `dd616784` + OTA `ccdb857d-6f39-4ede-842b-acf4dcd47065` (preview).** A lower reading was refused for everyone,
   so a replaced meter froze the machine. Now accepted ONLY with `meter_replaced: true`: note
   "Meter replaced (old meter X h)", no spike alert, `ServiceInterval` next/last shifted by the drop so
   "hours to service" is unchanged. Without the tick: still refused, message says how. Web: tick box on
@@ -1424,6 +1424,19 @@
   flake, 154 web, web/mobile/shared tsc clean.
 - mb52/mb51 headers confirmed on production 2026-12-10 (exact names `mb52.XLSX`, `mb51 ytd.XLSX`;
   old `mb52 ytd.XLSX` Aug and `MB51 Historie.XLSX` Sep must be ignored). mb51 last arrived 2026-11-27.
+
+### Courier sheets step 2: mb52 -> SAP stock on the Materials page — 2026-12-10, NOT PUSHED
+- Ali chose "a": SAP's stock is SHOWN BESIDE the typed `current_stock`, never written over it.
+  Production check 2026-12-10: 7,808 mb52 materials, 7,798 match an app material code.
+- `app/services/sap_stock.py`: exact `sap_import/mb52.XLSX` (never the Aug `mb52 ytd.XLSX`);
+  `Unrestricted` summed over storage lines/batches; read once per delivered file (keyed by stored
+  path) into `uploads/sap_sync/sap_stock.json`, so mb52 never starts a pool rebuild; stale > 3 days;
+  never raises. `GET /api/sap-stock` (own file, any signed-in user, like /api/materials).
+- Web Materials page: "SAP stock" column (orange "≠ typed" when they differ, grey when stale, "–"
+  when SAP says nothing — never a fake 0) + grey line with the file date and SAP materials not in the
+  app. EN/AR `sap_stock.*`. `utils/sap-stock.ts`. Materials NOT in the app are not created.
+- 7 tests `tests/test_sap_stock.py`, 3 `sap-stock.test.ts` (each rule broken -> a test fails).
+  1847 backend, 157 web, web/shared tsc clean. Web only, no OTA.
 
 ### Still open
 - **SAP sync is at 97% of server memory (2026-11-27).** Render Starter = 512 MB (limit 537 MB).
