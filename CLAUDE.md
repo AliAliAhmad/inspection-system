@@ -1566,6 +1566,11 @@
   labelled "written by the AI, not checked by a person". 2 new tests. **Open for Ali (the review also
   suggested it):** should a week where the AI starred or held something wait for a person's OK before it
   is published? He chose "fully alone"; `auto_publish` off already gives that, but has no board switch.
+- ✅ First security fix DEPLOYED `afcc39d0`. **Second security review, FIXED 2026-12-11, NOT PUSHED:**
+  (1) "urgent" was read from the score's label only — now `may_be_held()` reads THREE fields (score label,
+  SAP priority, defect severity; any one says no); (2) one order on two rows (split service) let the last
+  row decide — `strictest()` gives every row the strictest answer, over ALL rows before the cut; (3) a job
+  text could close the `<week_data>` fence — `fenced()` escapes every `<` and `>`. 3 new tests.
 - **For step 1 (decisions + debts):** the agent's user; "Run now" + Undo routes; refuse Generate / Clear /
   Telegram `/generate` on the SERVER in AI mode (today only the web hides them); **a published week refuses
   hand moves (`move_job`, PUT job), and the agent publishes — so on an AI week a planner cannot drag at
