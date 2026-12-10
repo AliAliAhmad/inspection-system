@@ -232,7 +232,12 @@ def execute_weekly(run_id):
 
         from app.services.plan_agent.fleet import week_risks
 
-        facts["fleet_risks"] = week_risks(plan)
+        try:  # a warning must never be the reason a published week is withdrawn
+            facts["fleet_risks"] = week_risks(plan)
+        except Exception:
+            logger.warning("plan agent: fleet check failed", exc_info=True)
+            db.session.rollback()
+            facts["fleet_risks"] = []
         report_en, report_ar = weekly_report(plan.week_start, facts)
         if advice["note_en"]:
             report_en += "\n\nPlanner's note (written by the AI, not checked by a person):\n" + advice["note_en"]

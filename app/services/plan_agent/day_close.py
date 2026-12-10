@@ -65,41 +65,59 @@ def sap_closed_orders(order_numbers):
     return {row[0] for row in rows}
 
 
+def lines_touched(job):
+    """True when a worker ran or ticked one of this job's OPERATION lines on or
+    after the job's day. A line's timer never touches the job's own tracking
+    row (see job_task_timer), so the tracking alone cannot say a man worked."""
+    from datetime import datetime as _dt, time as _time
+
+    from app.models import WorkPlanDay
+    from app.models.work_plan_job_task import WorkPlanJobTask, anchor_for
+
+    kind, key = anchor_for(job)
+    day = db.session.get(WorkPlanDay, job.work_plan_day_id)
+    since = _dt.combine(day.date, _time.min) if day and day.date else None
+    for op in WorkPlanJobTask.query.filter_by(anchor_kind=kind, anchor_key=key).all():
+        if not ((op.source or "manual") == "sap" or op.operation_number):
+            continue
+        if (op.status or "") in ("in_progress", "paused"):
+            return True
+        if since is not None and ((op.started_at and op.started_at >= since)
+                                  or (op.is_done and op.done_at and op.done_at >= since)):
+            return True
+    return False
+
+
 def day_truth(job, sap_closed=frozenset()):
-    """{'truth', 'source', 'reason', 'remaining_hours'} for one job. Pure on its inputs."""
+    """{'truth', 'source', 'reason', 'remaining_hours'} for one job.
+
+    The 19:00 auto-flag turns EVERY unfinished job into `incomplete` /
+    `not_started` by itself — a running timer included. So a machine-written
+    row is read by what really happened: a worker who pressed Start (or worked
+    a line) means PARTLY done; nobody touching it means NO REPORT.
+    """
     tracking = getattr(job, "tracking", None)
     status = tracking.status if tracking else None
     machine_guess = bool(tracking and tracking.auto_flagged)
+    started = bool(tracking and tracking.started_at)
 
     if job.sap_order_number and str(job.sap_order_number) in sap_closed:
         return {"truth": DONE, "source": "sap", "reason": None, "remaining_hours": None}
     if status == "completed":
-        return {
-            "truth": DONE,
-            "source": "person",
-            "reason": None,
-            "remaining_hours": None,
-        }
-    if status == "incomplete" and not machine_guess:
-        remaining = (
-            float(tracking.remaining_hours)
-            if tracking.remaining_hours is not None
-            else None
-        )
-        worked = bool(tracking.started_at) and (remaining is None or remaining > 0)
-        return {
-            "truth": PARTLY if worked and tracking.actual_hours else NOT_DONE,
-            "source": "person",
-            "reason": tracking.incomplete_reason_category,
-            "remaining_hours": remaining,
-        }
+        return {"truth": DONE, "source": "person", "reason": None, "remaining_hours": None}
     if status in ("in_progress", "paused"):
-        return {
-            "truth": PARTLY,
-            "source": "worker",
-            "reason": "still_running",
-            "remaining_hours": None,
-        }
+        return {"truth": PARTLY, "source": "worker", "reason": "still_running",
+                "remaining_hours": None}
+    if status == "incomplete" and not machine_guess:
+        remaining = float(tracking.remaining_hours) if tracking.remaining_hours is not None else None
+        worked = started and (remaining is None or remaining > 0)
+        return {"truth": PARTLY if worked and tracking.actual_hours else NOT_DONE,
+                "source": "person", "reason": tracking.incomplete_reason_category,
+                "remaining_hours": remaining}
+    if started or lines_touched(job):
+        # Worked on, then the day ended (the machine flagged it): partly done.
+        return {"truth": PARTLY, "source": "worker", "reason": "time_ran_out",
+                "remaining_hours": None}
     return {"truth": NO_REPORT, "source": None, "reason": None, "remaining_hours": None}
 
 
@@ -235,7 +253,8 @@ def day_board(day, user, berth=None):
                 "source": truth["source"],
                 "reason": truth["reason"],
                 "remaining_hours": truth["remaining_hours"],
-                "can_close": truth["source"] not in ("sap", "worker")
+                "can_close": truth["source"] != "sap"
+                and truth["reason"] != "still_running"
                 and truth["truth"] != DONE,
             }
         )

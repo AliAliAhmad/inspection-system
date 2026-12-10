@@ -221,3 +221,113 @@ def test_run_now_can_ask_for_the_morning_check(client, db_session, admin_user, a
     assert r.status_code == 200, r.get_json()
     run = db.session.get(PlanAgentRun, r.get_json()["data"]["run_id"])
     assert run.kind == "daily" and run.status == "done"
+
+
+# ── Review fixes (2026-12-11 night) ─────────────────────────────────────────
+
+def test_a_job_a_worker_started_is_never_wiped_back_to_not_started(client, db_session, admin_user,
+                                                                   ai_on):
+    """What the 19:00 auto-flag REALLY leaves on a started job: incomplete,
+    time_ran_out, auto_flagged — with started_at set. That is partly done, not
+    "no report", so the worker's start is kept and only what is left moves."""
+    plan, days = _week(admin_user)
+    job = _job(days[0], hours=6)
+    _track(job, "incomplete", started_at=datetime(2026, 8, 23, 7, 0), actual_hours=2,
+           incomplete_reason_category="time_ran_out", auto_flagged=True,
+           auto_flag_type="not_completed")
+    run = daily.run_daily(today=TODAY)
+    db.session.refresh(job)
+    tracking = WorkPlanJobTracking.query.filter_by(work_plan_job_id=job.id).one()
+    assert job.work_plan_day_id == days[0].id and tracking.started_at is not None
+    assert tracking.status == "incomplete", "the worker's record stays as it was"
+    carried = WorkPlanJob.query.filter(WorkPlanJob.id != job.id).one()
+    assert float(carried.estimated_hours) == 4.0, "6 planned - 2 worked"
+    assert run.report_en.count("no report (moved to today)") == 1 and "0 with no report" in run.report_en
+
+
+def test_a_job_whose_line_timer_ran_is_not_no_report(client, db_session, admin_user, ai_on):
+    from app.models.work_plan_job_task import WorkPlanJobTask, anchor_for
+    from app.services.plan_agent.day_close import PARTLY, day_truth
+    plan, days = _week(admin_user)
+    job = _job(days[0])
+    kind, key = anchor_for(job)
+    db.session.add(WorkPlanJobTask(anchor_kind=kind, anchor_key=key, source="sap",
+                                   operation_number="0010", content="Change oil",
+                                   status="pending", started_at=datetime(2026, 8, 23, 8, 0),
+                                   created_by_id=admin_user.id))
+    db.session.commit()
+    assert day_truth(job)["truth"] == PARTLY
+
+
+def test_a_starred_job_on_today_is_never_pushed_out_to_make_room(client, db_session, admin_user,
+                                                                 ai_on, monkeypatch):
+    plan, days = _week(admin_user)
+    starred = _job(days[1], "7009", locked=True, lock_source="must_do")
+    _job(days[0], "7001")
+    seen = {}
+
+    def fake_make_room(plan_, day, needed, berth, key, protect_job_ids=None, **kw):
+        seen["protected"] = set(protect_job_ids or ())
+        return []
+
+    monkeypatch.setattr("app.services.day_ripple.make_room", fake_make_room)
+    daily.run_daily(today=TODAY)
+    assert starred.id in seen["protected"]
+
+
+def test_a_crew_whose_job_slid_away_is_told(client, db_session, admin_user, ai_on, monkeypatch):
+    from app.models import Notification
+    plan, days = _week(admin_user)
+    man = _user(db_session, "Omar")
+    victim = _job(days[1], "7050")
+    db.session.add(WorkPlanAssignment(work_plan_job_id=victim.id, user_id=man.id))
+    db.session.commit()
+    _job(days[0], "7001")
+    monkeypatch.setattr("app.services.day_ripple.make_room",
+                        lambda *a, **k: [{"job_id": victim.id, "from": days[1].date.isoformat(),
+                                          "to": "box"}])
+    run = daily.run_daily(today=TODAY)
+    told = Notification.query.filter_by(user_id=man.id).all()
+    assert len(told) == 1 and "taken off" in told[0].message
+    assert "went back to the POOL" in run.report_en
+
+
+def test_an_order_already_on_this_weeks_plan_is_not_moved_twice(client, db_session, admin_user,
+                                                                ai_on):
+    """Week A's last day -> week B's first day. Friday's weekly run already put
+    the order on week B, so the morning check must not move the old one too."""
+    week_a = WorkPlan(week_start=SUNDAY - timedelta(days=7), week_end=SUNDAY - timedelta(days=1),
+                      status="published", created_by_id=admin_user.id)
+    db.session.add(week_a)
+    db.session.flush()
+    saturday = WorkPlanDay(work_plan_id=week_a.id, date=SUNDAY - timedelta(days=1))
+    db.session.add(saturday)
+    db.session.commit()
+    plan_b, days_b = _week(admin_user)
+    old = _job(saturday, "7001")
+    _job(days_b[1], "7001")                          # Friday's weekly run carried it already
+    run = daily.run_daily(today=SUNDAY)
+    db.session.refresh(old)
+    assert old.work_plan_day_id == saturday.id
+    assert WorkPlanJob.query.filter_by(sap_order_number="7001").count() == 2
+    assert "already on this week's plan" in run.report_en
+
+
+def test_a_failed_morning_check_says_what_it_could_not_put_back(client, db_session, admin_user,
+                                                                ai_on, monkeypatch):
+    plan, days = _week(admin_user)
+    _job(days[0], "7001")
+    _job(days[0], "7002")
+    calls = {"n": 0}
+    real = daily._move_untouched
+
+    def second_one_dies(*args, **kwargs):
+        calls["n"] += 1
+        if calls["n"] == 2:
+            raise RuntimeError("boom")
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(daily, "_move_untouched", second_one_dies)
+    run = daily.run_daily(today=TODAY)
+    assert run.status == "failed" and "What it could put back was put back" in run.report_en
+    assert {j.work_plan_day_id for j in WorkPlanJob.query.all()} == {days[0].id}, "the first move undone"

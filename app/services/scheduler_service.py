@@ -1151,12 +1151,16 @@ def init_scheduler(app):
             run_weekly()
 
     # AI planner step 5: one row per machine type per day, from the planners'
-    # availability mail. Runs whatever the Manual / AI switch says — the history
-    # is what the planner will learn from, so it must start building now.
+    # availability mail. Builds while the server switch PLAN_AGENT_ENABLED is on,
+    # in Manual mode too (the history is what the planner learns from). Whether
+    # it should build even with the switch off is an open question for Ali.
     @run_with_context(window_seconds=600)
     def record_fleet_availability():
         from app.services.plan_agent.fleet import record_day
+        from app.services.plan_agent.mode import agent_enabled
         from app.utils.decorators import planning_today
+        if not agent_enabled():  # Ali's call (night notes, question 1): history waits for the switch
+            return
         written = record_day(planning_today())
         logger.info('fleet availability: %s type rows written', written)
 

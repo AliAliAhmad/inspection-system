@@ -152,6 +152,7 @@ def week_risks(plan):
     leave fewer than the minimum of a type working. Read-only."""
     fleet = fleet_now()
     known = rules()
+    down_now = down_keys() or set()
     risks = []
     for day in sorted(plan.days, key=lambda d: d.date):
         stopped = {}
@@ -163,6 +164,8 @@ def week_risks(plan):
                 or not machine.equipment_type
             ):
                 continue
+            if _key(machine.name) in down_now:
+                continue  # already counted as down: its repair stops nothing more
             stopped.setdefault(machine.equipment_type, set()).add(machine.id)
         for kind, machines in stopped.items():
             rule = known.get(kind)

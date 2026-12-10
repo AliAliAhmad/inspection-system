@@ -152,6 +152,8 @@ def _carry_answered(run, job, target_day, shield, author_id):
             None,
         )
 
+    if merged is None and _already_planned(job, target_day.work_plan, target_day.date):
+        return None, []  # the order is on this week's plan already: never a second copy
     if merged is not None:
         old_hours = float(merged.estimated_hours or 0)
         extra = max(0.0, (remaining or 0) - old_hours)
@@ -268,6 +270,52 @@ def _tell_crews(job_ids, target_day):
     return len(people)
 
 
+def _already_planned(job, target_plan, from_date):
+    """True when today's week already holds this order (or defect) on another
+    job from today on — e.g. Friday's weekly run collected it as last week's
+    unfinished work. Moving it as well would put one order on two jobs."""
+    if target_plan is None:
+        return False
+    for day in target_plan.days:
+        if day.date < from_date:
+            continue
+        for other in day.jobs:
+            if other.id == job.id:
+                continue
+            if job.sap_order_number and other.sap_order_number == job.sap_order_number:
+                return True
+            if job.defect_id and other.defect_id == job.defect_id:
+                return True
+    return False
+
+
+def _tell_rippled(chain, crews_before, target_plan):
+    """Tell the crew of every job make_room slid to a later day or back to the pool."""
+    from app.services.notification_service import NotificationService
+
+    told = set()
+    for step in chain or []:
+        dropped = step.get("to") == "box"
+        when = step.get("to")
+        for uid in crews_before.get(step.get("job_id"), []):
+            if uid in told:
+                continue
+            told.add(uid)
+            try:
+                NotificationService.create_notification(
+                    user_id=uid, type="work_plan", related_type="work_plan",
+                    related_id=target_plan.id if target_plan else None,
+                    title="Your plan changed",
+                    message=("A job of yours was taken off this week's plan to make room."
+                             if dropped else f"A job of yours moved to {when} to make room."),
+                    title_ar="تغيّرت خطتك",
+                    message_ar=("أُزيل عمل من أعمالك من خطة هذا الأسبوع لإفساح المجال."
+                                if dropped else f"نُقل عمل من أعمالك إلى {when} لإفساح المجال."))
+            except Exception:
+                logger.warning("plan agent daily: notice to user %s failed", uid, exc_info=True)
+    return len(told)
+
+
 def daily_report(for_date, facts):
     """(english, arabic). Pure."""
     day = for_date.strftime("%d %b %Y")
@@ -314,6 +362,16 @@ def daily_report(for_date, facts):
             f"{facts['locked']} unfinished jobs were set by hand, so I did not move them."
         )
         ar.append(f"{facts['locked']} أعمال غير مكتملة وُضعت يدوياً فلم أنقلها.")
+    if facts.get("sent_to_pool"):
+        en.append(f"{facts['sent_to_pool']} of those went back to the POOL (no day had room) — "
+                  "their crews were told.")
+        ar.append(f"{facts['sent_to_pool']} منها عادت إلى قائمة الانتظار (لم يتسع لها يوم) — "
+                  "وأُبلغت فرقها.")
+    if facts.get("already_planned"):
+        en.append(f"{facts['already_planned']} unfinished jobs are already on this week's plan, "
+                  "so they were not moved twice.")
+        ar.append(f"{facts['already_planned']} أعمال غير مكتملة موجودة أصلاً في خطة هذا الأسبوع، "
+                  "فلم تُنقل مرتين.")
     if facts.get("no_target"):
         en.append("Today has no published plan, so nothing could be moved.")
         ar.append("لا توجد خطة منشورة لليوم، فلم يُنقل شيء.")
@@ -346,6 +404,8 @@ def run_daily(today=None, triggered_by_id=None):
         "told": 0,
         "no_report_by_supervisor": {},
         "no_target": False,
+        "already_planned": 0,
+        "sent_to_pool": 0,
     }
     try:
         if source_day is None:
@@ -359,20 +419,23 @@ def run_daily(today=None, triggered_by_id=None):
         author_id = agent_author_id()
         jobs = [j for j in source_day.jobs if j.job_type != "inspection"]
         closed = sap_closed_orders(j.sap_order_number for j in jobs)
-        shield = {
-            j.id
-            for d in (target_day.work_plan.days if target_day else [])
-            for j in d.jobs
-            if _is_hand_locked(j)
-        }
-        placed = []
+        target_plan = target_day.work_plan if target_day else None
+        # make_room never pushes a LOCKED job — a person's, a ⭐ must-do, or one
+        # the agent pinned. Only unlocked, untouched work may slide.
+        shield = {j.id for d in (target_plan.days if target_plan else []) for j in d.jobs
+                  if j.locked}
+        # Who is on each job of today's week BEFORE anything slides: a job pushed
+        # back to the pool is deleted, and its crew must still be told.
+        crews_before = {j.id: [a.user_id for a in j.assignments]
+                        for d in (target_plan.days if target_plan else []) for j in d.jobs}
+        placed, rippled = [], []
         for job in sorted(jobs, key=lambda j: j.id):
             facts["looked_at"] += 1
             truth = day_truth(job, closed)
             if truth["truth"] == DONE:
                 facts["done"] += 1
                 continue
-            if truth["source"] == "worker":
+            if truth["reason"] == "still_running":
                 facts["running"] += 1
                 continue
             if WorkPlanCarryOver.query.filter_by(original_job_id=job.id).first():
@@ -385,6 +448,9 @@ def run_daily(today=None, triggered_by_id=None):
                 facts["no_target"] = True
                 continue
             if truth["truth"] == NO_REPORT:
+                if _already_planned(job, target_plan, target_day.date):
+                    facts["already_planned"] += 1
+                    continue
                 name = job.engineer.full_name if job.engineer else "no supervisor"
                 facts["no_report_by_supervisor"][name] = (
                     facts["no_report_by_supervisor"].get(name, 0) + 1
@@ -396,14 +462,20 @@ def run_daily(today=None, triggered_by_id=None):
                 new_job, chain = _carry_answered(
                     run, job, target_day, shield, author_id
                 )
+                if new_job is None:  # already planned this week, nothing to merge into
+                    facts["already_planned"] += 1
+                    continue
                 facts["carried"] += 1
                 placed.append(new_job.id)
             else:
                 continue
             facts["pushed"] += len(chain)
+            rippled.extend(chain)
 
         if target_day is not None:
             facts["told"] = _tell_crews(placed, target_day)
+            facts["told"] += _tell_rippled(rippled, crews_before, target_plan)
+            facts["sent_to_pool"] = sum(1 for step in rippled if step.get("to") == "box")
         report_en, report_ar = daily_report(today, facts)
         run = db.session.get(PlanAgentRun, run_id)
         ledger.finish(
@@ -425,19 +497,30 @@ def run_daily(today=None, triggered_by_id=None):
         logger.exception("plan agent daily run %s failed", run_id)
         db.session.rollback()
         run = db.session.get(PlanAgentRun, run_id)
+        undone, undo_ok = {}, True
         try:
-            ledger.undo_run(run)
+            undone = ledger.undo_run(run)
         except Exception:
             logger.exception("plan agent daily: undo after failure also failed")
             db.session.rollback()
             run = db.session.get(PlanAgentRun, run_id)
+            undo_ok = False
+        stuck_en, stuck_ar = "", ""
+        if not undo_ok:
+            stuck_en = " Putting things back ALSO failed — check today's plan by hand."
+            stuck_ar = " وفشلت أيضاً إعادة الأمور — راجع خطة اليوم يدوياً."
+        elif undone.get("back_in_pool"):
+            stuck_en = (f" {undone['back_in_pool']} jobs it had pushed back to the pool stay "
+                        "there — plan them again by hand.")
+            stuck_ar = (f" {undone['back_in_pool']} أعمال دفعها إلى قائمة الانتظار بقيت هناك — "
+                        "خطِّطها يدوياً من جديد.")
         return ledger.finish(
             run,
             "failed",
-            summary={**facts, "error": type(error).__name__},
+            summary={**facts, "error": type(error).__name__, "undo": undone},
             report_en=f"The morning check failed ({type(error).__name__}). "
-            "What it had moved was put back.",
-            report_ar="فشل فحص الصباح. أُعيد ما كان قد نُقل.",
+            "What it could put back was put back." + stuck_en,
+            report_ar="فشل فحص الصباح. أُعيد ما أمكن إعادته." + stuck_ar,
         )
 
 

@@ -201,3 +201,73 @@ def test_a_head_that_fails_half_way_takes_its_fleet_rules_back(client, db_sessio
         assert PlanAgentFleetRule.query.count() == 0, '"AI head: off" must be true'
     finally:
         app.config["PLAN_AGENT_ENABLED"] = False
+
+
+def test_a_machine_that_is_down_and_planned_for_repair_is_counted_once(client, db_session, mail,
+                                                                       admin_user):
+    machines = _fleet("RS", 4)
+    mail["down"] = {"RS100"}
+    fleet.set_rule("RS", 2, 1, "human")
+    db.session.commit()
+    plan = _week_with_jobs(admin_user, [[machines[0], machines[1]]])   # RS100's repair + RS101
+    assert fleet.week_risks(plan) == [], "4 - 1 down - 1 more = 2 left: at the minimum, fine"
+
+
+def test_a_broken_fleet_check_never_withdraws_a_published_week(client, db_session, admin_user, app,
+                                                               monkeypatch, mail):
+    from app.models import WorkPlan as Plan
+    _fleet("RS", 2)
+    _rule(db_session, "west", "regular_pm", [_user(db_session, "Ali"), _user(db_session, "Zaid")])
+    _order(db_session, Equipment.query.filter_by(name="RS100").one(), "7001")
+    app.config["PLAN_AGENT_ENABLED"] = True
+    try:
+        set_mode("ai", admin_user.id)
+        db.session.commit()
+        monkeypatch.setattr(weekly, "orders_waiting_for_parts", lambda now=None: (set(), True))
+        monkeypatch.setattr("app.services.plan_publish.threading.Thread",
+                            lambda target=None, daemon=None: NS(start=lambda: None))
+
+        def boom(plan):
+            raise RuntimeError("fleet data broken")
+
+        monkeypatch.setattr(fleet, "week_risks", boom)
+        run = weekly.run_weekly(week_start=SUNDAY)
+        assert run.status == "done"
+        assert Plan.query.filter_by(week_start=SUNDAY).one().status == "published"
+    finally:
+        app.config["PLAN_AGENT_ENABLED"] = False
+
+
+def test_the_fleet_migration_adds_only_what_is_missing_and_can_run_twice():
+    import importlib.util
+    import pathlib
+
+    import sqlalchemy as sa
+    from alembic.migration import MigrationContext
+    from alembic.operations import Operations
+
+    path = (pathlib.Path(__file__).resolve().parents[1]
+            / "migrations/versions/f4e3d2c1b0a9_fleet_knowledge.py")
+    spec = importlib.util.spec_from_file_location("m_fleet", path)
+    migration = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(migration)
+    engine = sa.create_engine("sqlite://")
+    for _ in range(2):
+        with engine.begin() as conn:
+            with Operations.context(MigrationContext.configure(conn)):
+                migration.upgrade()
+    inspector = sa.inspect(engine)
+    assert inspector.has_table("fleet_availability_days") and inspector.has_table("plan_agent_fleet_rules")
+
+
+def test_the_history_timer_waits_for_the_server_switch(client, db_session, mail, app):
+    import pathlib
+    from app.services.plan_agent.mode import agent_enabled
+    _fleet("RS", 2)
+    mail["down"] = {"RS100"}
+    assert agent_enabled() is False
+    source = (pathlib.Path(__file__).resolve().parents[1]
+              / "app/services/scheduler_service.py").read_text(encoding="utf-8")
+    block = source[source.index("def record_fleet_availability"):]
+    block = block[:block.index("scheduler.add_job")]
+    assert "if not agent_enabled():" in block

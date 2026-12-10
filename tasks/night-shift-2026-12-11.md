@@ -98,3 +98,21 @@
   by AI" tag, Save per row. Shared `getFleet` / `setFleetRule`. EN/AR `fleet_rules.*`. tsc clean, vitest 168.
   Decision: the panel lives in the AI drawer because the rules only matter to the AI planner; the drawer
   shows only in AI mode, so in Manual mode nobody sees it (fine — the API is still there).
+- **Review fixes (independent review at ~01:40) — done, 1963 passed, 1 skipped.**
+  1. The 19:00 auto-flag turns EVERY unfinished job into `incomplete` + `auto_flagged` — a started one
+     too. `day_truth` now reads it by what happened: `started_at` set, or an operation line run / ticked
+     on or after the job's day -> PARTLY (carried, the worker's record kept); nothing touched -> NO
+     REPORT. A running timer is recognised by its reason, not by "source = worker". Before the fix the
+     morning check would have wiped a started job back to `pending`.
+  2. `make_room` now shields EVERY locked job (a person's, a ⭐ must-do, the agent's); every crew whose
+     job slid to a later day or back to the pool is told (crews read BEFORE the slide, because a pooled
+     job is deleted); the report counts what went to the pool; a failed check says what it could NOT
+     put back instead of "everything was put back".
+  3. No order on two jobs: a no-report job whose order is already on today's week (Friday's weekly run
+     collects last week's unfinished work) is not moved; a person's carry merges into a continuation,
+     or is skipped when the order is already planned and nothing can be merged into.
+  4. `week_risks` can no longer withdraw a published week (own try); a machine that is down AND has its
+     repair planned is counted once; the fleet migration has a run-twice test; the history timer now
+     waits for `PLAN_AGENT_ENABLED` (question 1 at the top).
+  - Noted, not changed: "Done" in Close the Day stores the ESTIMATE as actual hours (as admin-complete
+    does). Any future real-hours learning must leave out rows whose log says `closed_by: day_close`.

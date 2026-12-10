@@ -1598,6 +1598,11 @@
   ai|human; a person's rule is final). `plan_agent/fleet.py`; head tool `propose_fleet_rule`; weekly report
   "FLEET WARNING" when planned maintenance + machines down leave a type below its minimum (reported, not
   enforced). Routes `GET /agent/fleet`, `PUT /agent/fleet/<type>` (admin). 9 tests `test_plan_agent_fleet.py`.
+- Night review fixes: the 19:00 auto-flag marks started jobs too — `day_truth` reads `started_at` + line
+  timers, so a started job is PARTLY (carried), never wiped; make_room shields every locked job; crews of
+  slid / pooled jobs are told; no order planned twice across the week boundary; a fleet-check error can
+  never withdraw a published week. **Real-hours learning must leave out `closed_by: day_close` rows**
+  ("Done" stores the estimate as actual hours).
 - **For step 1 (decisions + debts):** the agent's user; "Run now" + Undo routes; refuse Generate / Clear /
   Telegram `/generate` on the SERVER in AI mode (today only the web hides them); **a published week refuses
   hand moves (`move_job`, PUT job), and the agent publishes — so on an AI week a planner cannot drag at
