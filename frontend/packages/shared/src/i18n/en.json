@@ -2442,5 +2442,20 @@
     "reason_time_ran_out": "Not enough time",
     "reason_safety_concern": "Safety concern",
     "reason_other": "Other"
+  },
+  "fleet_rules": {
+    "title": "Fleet rules",
+    "help": "For each machine type: the minimum that must stay working on any day, and how important it is (1 = most). The AI proposes; what you save here is final.",
+    "type": "Type",
+    "fleet": "Machines",
+    "down": "{{count}} down",
+    "minimum": "Minimum",
+    "rank": "Rank",
+    "by_person": "Set by a person",
+    "by_ai": "Proposed by AI",
+    "save": "Save",
+    "saved": "Rule for {{type}} saved. The AI will not change it.",
+    "failed": "Could not save the rule.",
+    "empty": "No machines found."
   }
 }

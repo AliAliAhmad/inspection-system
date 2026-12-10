@@ -108,6 +108,25 @@ export interface PlanAgentSettings {
   changed_at: string | null;
 }
 
+/** Fleet rules (2026-12-11): one machine type, its size, how many are down, and its rule. */
+export interface FleetRule {
+  equipment_type: string;
+  min_available: number | null;
+  importance_rank: number | null;
+  /** 'human' = final; the AI may not change it. */
+  source: 'ai' | 'human';
+  note: string | null;
+  updated_at: string | null;
+}
+
+export interface FleetType {
+  equipment_type: string;
+  total: number;
+  /** null = no fresh availability mail. */
+  down_now: number | null;
+  rule: FleetRule | null;
+}
+
 /** Close the day (2026-12-11): what is known about one job, and from whom. */
 export type DayCloseTruth = 'done' | 'partly' | 'not_done' | 'no_report';
 
@@ -1009,6 +1028,17 @@ export const workPlansApi = {
   /** Admin only. The server refuses 'ai' while its master switch is off. */
   setAgentMode(mode: 'manual' | 'ai') {
     return getApiClient().put<{ status: string; data: PlanAgentSettings }>('/api/work-plans/agent/settings', { mode });
+  },
+
+  /** Fleet rules (2026-12-11): every machine type with its size and rule. */
+  getFleet() {
+    return getApiClient().get<{ status: string; data: FleetType[] }>('/api/work-plans/agent/fleet');
+  },
+
+  /** Admin: set one type's rule. A person's rule is final for the AI. */
+  setFleetRule(equipmentType: string, body: { min_available: number | null; importance_rank: number | null; note?: string }) {
+    return getApiClient().put<{ status: string; data: FleetRule }>(
+      `/api/work-plans/agent/fleet/${encodeURIComponent(equipmentType)}`, body);
   },
 
   /** Close the day (2026-12-11): the jobs of one day the signed-in person may answer for. */

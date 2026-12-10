@@ -197,6 +197,8 @@ export type {
   PlanAgentSettings,
   PlanAgentRun,
   DayCloseTruth,
+  FleetRule,
+  FleetType,
   DayCloseJob,
   DayCloseBoard,
   DayCloseAnswer,

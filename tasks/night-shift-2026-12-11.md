@@ -76,3 +76,8 @@
   (`a1b2c3d4e5f6_add_checklist_item_equipment_types.py`), so `flask db heads` reported a loop. I had
   committed (78910d89) before reading it. Renamed to `f4e3d2c1b0a9` in the next commit; never pushed, so
   production never saw it. Lesson written to `lessons.md`.
+- **Step 5 screen — done.** `FleetRulesPanel.tsx` inside the AI planner drawer (shown only in AI mode):
+  each machine type with its size, machines down, minimum + rank to edit, "Set by a person" / "Proposed
+  by AI" tag, Save per row. Shared `getFleet` / `setFleetRule`. EN/AR `fleet_rules.*`. tsc clean, vitest 168.
+  Decision: the panel lives in the AI drawer because the rules only matter to the AI planner; the drawer
+  shows only in AI mode, so in Manual mode nobody sees it (fine — the API is still there).

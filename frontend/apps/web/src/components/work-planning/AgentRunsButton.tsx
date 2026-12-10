@@ -5,6 +5,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { workPlansApi, type PlanAgentRun } from '@inspection/shared';
 import { shortBaghdadTime } from '../../utils/pool-freshness';
+import { FleetRulesPanel } from './FleetRulesPanel';
 
 const { Text } = Typography;
 
@@ -117,6 +118,7 @@ export const AgentRunsButton: React.FC<{ planId?: number; weekStart: string }> =
             </div>
           ))}
         </div>
+        <FleetRulesPanel />
       </Drawer>
     </>
   );
