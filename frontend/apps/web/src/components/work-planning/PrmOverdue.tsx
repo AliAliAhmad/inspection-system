@@ -15,6 +15,8 @@
 import React, { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
+import { ClockCircleOutlined } from '@ant-design/icons';
+import { RailButton, useRail } from './BoardRail';
 import { Alert, Badge, Button, Modal, Table, Tag, Tooltip, Typography } from 'antd';
 import { prmOverdueApi, type PrmOverdueList, type PrmOverdueRow } from '@inspection/shared';
 
@@ -77,6 +79,7 @@ export const PrmOverdueButton: React.FC = () => {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const { data, isLoading, isError } = usePrmOverdue();
+  const rail = useRail();
   if (isError) return null;   // not a planner, or the server is down — no button
   const count = data?.overdue_count ?? 0;   // the badge counts LATE machines only
 
@@ -100,11 +103,16 @@ export const PrmOverdueButton: React.FC = () => {
 
   return (
     <>
+      {rail ? (
+        <RailButton icon={<ClockCircleOutlined />} label={t('board_rail.prm')} count={count} tone="red"
+          onClick={() => setOpen(true)} />
+      ) : (
       <Badge count={count} size="small" offset={[-4, 2]}>
         <Button size="small" danger={count > 0} loading={isLoading} onClick={() => setOpen(true)}>
           {t('prm_overdue.button')}
         </Button>
       </Badge>
+      )}
       <Modal open={open} onCancel={() => setOpen(false)} footer={null} width={720}
              title={t('prm_overdue.title')}>
         {data && !data.available && <Alert type="info" showIcon message={t('prm_overdue.not_delivered')} />}

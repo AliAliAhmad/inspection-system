@@ -12,6 +12,8 @@
 import React, { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
+import { StopOutlined } from '@ant-design/icons';
+import { RailButton, useRail } from './BoardRail';
 import { Alert, Badge, Button, Modal, Table, Tooltip, Typography } from 'antd';
 import {
   eqtAvailabilityApi, type EqtAvailabilityList, type EqtAvailabilityRow,
@@ -61,6 +63,7 @@ export const EqtAvailabilityButton: React.FC = () => {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const { data, isLoading, isError } = useEqtAvailability();
+  const rail = useRail();
   if (isError) return null;   // not a planner, or the server is down — no button
   const count = data?.not_available_count ?? 0;
   const stoppedRows = (data?.rows || []).filter((r) => !r.available);
@@ -74,11 +77,16 @@ export const EqtAvailabilityButton: React.FC = () => {
 
   return (
     <>
+      {rail ? (
+        <RailButton icon={<StopOutlined />} label={t('board_rail.down')} count={count} tone="amber"
+          onClick={() => setOpen(true)} />
+      ) : (
       <Badge count={count} size="small" offset={[-4, 2]} color="#434343">
         <Button size="small" loading={isLoading} onClick={() => setOpen(true)}>
           {t('eqt_availability.button')}
         </Button>
       </Badge>
+      )}
       <Modal open={open} onCancel={() => setOpen(false)} footer={null} width={520}
              title={t('eqt_availability.title')}>
         {data && !data.available && (

@@ -2468,5 +2468,22 @@
     "confirm": "Close this defect as checked and found OK?",
     "done": "Defect closed: checked, found OK",
     "failed": "Could not close the defect"
+  },
+  "board_rail": {
+    "label": "Board tools",
+    "prm": "PRM",
+    "down": "Down",
+    "defects": "Defects",
+    "machines": "Machines",
+    "check": "Check",
+    "clear": "Clear",
+    "hints": "Hints",
+    "conflicts": "Conflicts",
+    "stats": "Stats",
+    "draft": "Draft",
+    "draft_hidden": "Draft · team can't see it",
+    "published": "Published",
+    "jobs": "{{count}} jobs",
+    "more": "More"
   }
 }

@@ -1,5 +1,7 @@
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { MedicineBoxOutlined } from '@ant-design/icons';
+import { RailButton, useRail } from './BoardRail';
 import { Button, Empty, List, Modal, Typography } from 'antd';
 import { workPlansApi } from '@inspection/shared';
 
@@ -15,6 +17,7 @@ export const WeekHealthButton: React.FC<{ planId: number; onOpenJob: (jobId: num
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
+  const rail = useRail();
   const [data, setData] = useState<{ duplicates: { order_number: string; jobs: Row[] }[];
     past_unstarted: Row[]; crewless: Row[] } | null>(null);
 
@@ -36,7 +39,9 @@ export const WeekHealthButton: React.FC<{ planId: number; onOpenJob: (jobId: num
   const total = data ? data.duplicates.length + data.past_unstarted.length + data.crewless.length : 0;
   return (
     <>
-      <Button size="small" onClick={check}>🩺 {t('week_health.button')}</Button>
+      {rail
+        ? <RailButton icon={<MedicineBoxOutlined />} label={t('board_rail.check')} onClick={check} />
+        : <Button size="small" onClick={check}>🩺 {t('week_health.button')}</Button>}
       <Modal open={open} onCancel={() => setOpen(false)} footer={null} width={600}
         title={t('week_health.title')} confirmLoading={loading}>
         {data && total === 0 && <Empty description={t('week_health.all_good')} />}

@@ -10,6 +10,7 @@
  */
 import React, { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { RailButton, useRail } from './BoardRail';
 import {
   Button, Checkbox, Empty, Input, InputNumber, Modal, Segmented, Select, Spin, Tag, Tooltip,
   Typography, message,
@@ -47,6 +48,7 @@ const MachinePicker: React.FC<{ planId: number }> = ({ planId }) => {
   const isAr = i18n.language?.startsWith('ar');
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
+  const rail = useRail();
   const [step, setStep] = useState<Step>('types');
   const [typeKey, setTypeKey] = useState<string | null>(null);
   const [machineId, setMachineId] = useState<number | null>(null);
@@ -372,10 +374,14 @@ const MachinePicker: React.FC<{ planId: number }> = ({ planId }) => {
   const stepText = t(`machine_picker.step_${step}`);
   return (
     <>
+      {rail ? (
+        <RailButton icon={<AppstoreOutlined />} label={t('board_rail.machines')} onClick={() => setOpen(true)} />
+      ) : (
       <Button size="small" icon={<AppstoreOutlined />} onClick={() => setOpen(true)}
         style={{ fontSize: 11, color: '#0958d9', borderColor: '#91caff' }}>
         {t('machine_picker.button')}
       </Button>
+      )}
       <Modal
         open={open}
         onCancel={close}

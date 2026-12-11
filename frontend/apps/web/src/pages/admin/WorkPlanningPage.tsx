@@ -54,7 +54,8 @@ import {
   RobotOutlined,
   WarningFilled,
   UpOutlined,
-  DownOutlined, SearchOutlined
+  DownOutlined, SearchOutlined,
+  BarChartOutlined,
 } from '@ant-design/icons';
 import {
   DndContext,
@@ -129,6 +130,7 @@ import { DayGauge } from '../../components/work-planning/DayGauge';
 import { PlanModeToggle, usePlanAgentSettings } from '../../components/work-planning/PlanModeToggle';
 import { AgentRunsButton } from '../../components/work-planning/AgentRunsButton';
 import { FoundOkButton } from '../../components/work-planning/FoundOkButton';
+import { BoardRail, RailButton, RailDivider } from '../../components/work-planning/BoardRail';
 import type { PillRoster } from '../../utils/day-pills';
 import { useLanguage } from '../../providers/LanguageProvider';
 import { defaultBundleJobIds, isPrmJob, subTeamForJob } from '../../components/work-planning/bundleAssignRule';
@@ -2852,55 +2854,10 @@ export default function WorkPlanningPage() {
       `}</style>
       <div style={{ minWidth: 1024, width: '100%', overflowX: 'auto' }}>
       <div style={{ display: 'flex', flexDirection: 'row', height: 'calc(100vh - 52px)', overflow: 'hidden', minWidth: 1024 }}>
-        {/* ── LEFT COLUMN: toolbar, bars, calendar ── */}
-        <div style={{ flex: 1, display: 'flex', flexDirection: 'column', overflow: 'hidden', minWidth: 0 }}>
-
-        {/* COMPACT TOOLBAR */}
-        {/* flexWrap is load-bearing on an iPad.
-            This row sits in the left column (flex:1, minWidth:0, overflow:hidden)
-            beside the 300px pool panel, so on a 1024-wide board it gets ~724px.
-            Both button groups were flexShrink:0 with no wrap, so the right-hand
-            group ran past the column edge and was clipped exactly at the panel —
-            which is Ali seeing Publish "hiding under the pool". Wrapping puts it
-            on a second line instead of nowhere. */}
-        <div style={{ padding: '8px 16px', borderBottom: '1px solid #f0f0f0', background: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexShrink: 0, gap: 12, flexWrap: 'wrap', rowGap: 8 }}>
-
-          {/* Left side: Week Nav + View Toggle */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
-            <Space size={4}>
-              <Button size="small" icon={<LeftOutlined />} onClick={() => setWeekOffset(o => o - 1)} />
-              <Text strong style={{ fontSize: 13, minWidth: 170, textAlign: 'center', display: 'inline-block' }}>
-                {currentWeekStart.format('MMM D')} - {currentWeekStart.add(6, 'day').format('MMM D, YYYY')}
-              </Text>
-              <Button size="small" icon={<RightOutlined />} onClick={() => setWeekOffset(o => o + 1)} />
-              {weekOffset !== 0 && <Button type="link" size="small" onClick={() => setWeekOffset(0)}>Today</Button>}
-            </Space>
-            <div className="wp-view-toggle"><ViewToggle value={viewMode} onChange={setViewMode} /></div>
-            <PlanModeToggle />
-            {aiPlanning && <AgentRunsButton planId={currentPlan?.id} weekStart={weekStartStr} />}
-          </div>
-
-          {/* Right side: primary actions only */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
-
-            {/* Smart Plan Generator */}
-            {currentPlan && isDraft && !aiPlanning && (
-              <GeneratePlanButton
-                planId={currentPlan.id}
-                planStatus={currentPlan.status}
-                onGenerated={(result) => {
-                  setGenerationResult(result);
-                  setSmartPlanScore(result.score);
-                  setShowActionBar(true);
-                  // Refresh BOTH the plan AND the pool so newly scheduled jobs leave the pool
-                  queryClient.invalidateQueries({ queryKey: ['available-jobs'] });
-                  queryClient.invalidateQueries({ queryKey: ['defects'] });
-                  refetch();
-                }}
-              />
-            )}
-
-            {/* Clear All Jobs (admin + engineer) */}
+        {/* ── TOOL RAIL (Ali, 2026-12-12: header "B + C", fewer buttons on the bars) ── */}
+        <BoardRail label={t('board_rail.label')}>
+          {currentPlan && <MachinePicker planId={currentPlan.id} />}
+            {/* Week check + Clear All (admin + engineer) — in the rail since 2026-12-12 */}
             {currentPlan && isDraft && (<>
               <WeekHealthButton planId={currentPlan.id} onOpenJob={(jobId) => {
                 const job = (currentPlan?.days || []).flatMap((d: any) =>
@@ -2962,49 +2919,80 @@ export default function WorkPlanningPage() {
                   }
                 }}
               >
-                <Button
-                  size="small"
-                  danger
-                  disabled={aiPlanning}
-                  icon={<DeleteOutlined />}
-                  style={{ fontWeight: 500 }}
-                >
-                  Clear All
-                </Button>
+                <RailButton icon={<DeleteOutlined />} label={t('board_rail.clear')} danger disabled={aiPlanning} />
               </Popconfirm>
               </>
             )}
 
-            {/* Auto-Schedule */}
+          <RailButton icon={<BulbOutlined />} label={t('board_rail.hints')}
+            onClick={() => { setAiAssistanceEnabled(true); setAiDrawerOpen(true); }} />
+          <RailButton icon={<AlertOutlined />} label={t('board_rail.conflicts')} onClick={() => setConflictPanelOpen(true)} />
+          <RailDivider />
+          <PrmOverdueButton />
+          <EqtAvailabilityButton />
+          <InspectionDefectsButton />
+          <div style={{ flex: 1 }} />
+          <RailButton icon={<BarChartOutlined />} label={t('board_rail.stats')} aria-pressed={statsExpanded}
+            onClick={() => setStatsExpanded((v) => !v)} />
+        </BoardRail>
+        {/* ── LEFT COLUMN: toolbar, bars, calendar ── */}
+        <div style={{ flex: 1, display: 'flex', flexDirection: 'column', overflow: 'hidden', minWidth: 0 }}>
+
+        {/* COMPACT TOOLBAR */}
+        {/* flexWrap is load-bearing on an iPad.
+            This row sits in the left column (flex:1, minWidth:0, overflow:hidden)
+            beside the 300px pool panel, so on a 1024-wide board it gets ~724px.
+            Both button groups were flexShrink:0 with no wrap, so the right-hand
+            group ran past the column edge and was clipped exactly at the panel —
+            which is Ali seeing Publish "hiding under the pool". Wrapping puts it
+            on a second line instead of nowhere. */}
+        <div style={{ padding: '8px 16px', borderBottom: '1px solid #f0f0f0', background: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexShrink: 0, gap: 12, flexWrap: 'wrap', rowGap: 8 }}>
+
+          {/* Left side: Week Nav + View Toggle */}
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
+            <Space size={4}>
+              <Button size="small" icon={<LeftOutlined />} onClick={() => setWeekOffset(o => o - 1)} />
+              <Text strong style={{ fontSize: 13, minWidth: 170, textAlign: 'center', display: 'inline-block' }}>
+                {currentWeekStart.format('MMM D')} - {currentWeekStart.add(6, 'day').format('MMM D, YYYY')}
+              </Text>
+              <Button size="small" icon={<RightOutlined />} onClick={() => setWeekOffset(o => o + 1)} />
+              {weekOffset !== 0 && <Button type="link" size="small" onClick={() => setWeekOffset(0)}>Today</Button>}
+            </Space>
+            <div className="wp-view-toggle"><ViewToggle value={viewMode} onChange={setViewMode} /></div>
+            <PlanModeToggle />
+            {aiPlanning && <AgentRunsButton planId={currentPlan?.id} weekStart={weekStartStr} />}
+            {/* ONE status pill that never wraps (2026-12-12: "draft become vertical").
+                Red only for a draft week that has begun — the crews see nothing. */}
+            {currentPlan && (() => {
+              const hidden = isDraft && currentPlan.week_start <= todayISO;
+              const text = `${hidden ? t('board_rail.draft_hidden') : isDraft ? t('board_rail.draft') : t('board_rail.published')} · ${t('board_rail.jobs', { count: currentPlan.total_jobs })}`;
+              return (
+                <Tooltip title={hidden ? 'Workers see only published plans. Until you publish, every one of them opens an empty day.' : undefined}>
+                  <Tag color={hidden ? 'error' : isDraft ? 'default' : 'success'}
+                    style={{ margin: 0, whiteSpace: 'nowrap', fontWeight: 700, fontSize: 11, flexShrink: 0 }}>{text}</Tag>
+                </Tooltip>
+              );
+            })()}
+          </div>
+
+          {/* Right side: primary actions only */}
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
+
+            {/* Smart Plan Generator */}
             {currentPlan && isDraft && !aiPlanning && (
-              <Button
-                size="small"
-                type="primary"
-                style={{ background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)', borderColor: '#667eea' }}
-                onClick={() => {
-                  Modal.confirm({
-                    title: 'Auto-Schedule Jobs',
-                    content: (
-                      <div>
-                        <p>This will automatically distribute all jobs from the pool to the calendar based on:</p>
-                        <ul>
-                          <li>Critical jobs first (overdue {'>'} 100h or {'>'} 7 days)</li>
-                          <li>Then overdue jobs</li>
-                          <li>Then by priority (urgent &rarr; high &rarr; normal &rarr; low)</li>
-                          <li>Balanced across days (max ~8h/day per berth)</li>
-                        </ul>
-                        <p style={{ marginTop: 12, color: '#8c8c8c' }}>Weekends will be skipped.</p>
-                      </div>
-                    ),
-                    okText: 'Auto-Schedule',
-                    cancelText: 'Cancel',
-                    onOk: () => autoScheduleMutation.mutate({ include_weekends: false, max_hours_per_day: 8 }),
-                  });
+              <GeneratePlanButton
+                planId={currentPlan.id}
+                planStatus={currentPlan.status}
+                onGenerated={(result) => {
+                  setGenerationResult(result);
+                  setSmartPlanScore(result.score);
+                  setShowActionBar(true);
+                  // Refresh BOTH the plan AND the pool so newly scheduled jobs leave the pool
+                  queryClient.invalidateQueries({ queryKey: ['available-jobs'] });
+                  queryClient.invalidateQueries({ queryKey: ['defects'] });
+                  refetch();
                 }}
-                loading={autoScheduleMutation.isPending}
-              >
-                <span className="wp-autoschedule-label">Auto-Schedule</span>
-              </Button>
+              />
             )}
 
             {/* Actions Dropdown */}
@@ -3033,6 +3021,32 @@ export default function WorkPlanningPage() {
                     icon: <CopyOutlined />,
                     onClick: () => setCopyWeekModalOpen(true),
                     disabled: !currentPlan || !isDraft,
+                  },
+                  {
+                    key: 'auto-schedule',
+                    label: 'Auto-Schedule',
+                    icon: <CalendarOutlined />,
+                    onClick: () => {
+                  Modal.confirm({
+                    title: 'Auto-Schedule Jobs',
+                    content: (
+                      <div>
+                        <p>This will automatically distribute all jobs from the pool to the calendar based on:</p>
+                        <ul>
+                          <li>Critical jobs first (overdue {'>'} 100h or {'>'} 7 days)</li>
+                          <li>Then overdue jobs</li>
+                          <li>Then by priority (urgent &rarr; high &rarr; normal &rarr; low)</li>
+                          <li>Balanced across days (max ~8h/day per berth)</li>
+                        </ul>
+                        <p style={{ marginTop: 12, color: '#8c8c8c' }}>Weekends will be skipped.</p>
+                      </div>
+                    ),
+                    okText: 'Auto-Schedule',
+                    cancelText: 'Cancel',
+                    onOk: () => autoScheduleMutation.mutate({ include_weekends: false, max_hours_per_day: 8 }),
+                  });
+                },
+                    disabled: !currentPlan || !isDraft || aiPlanning,
                   },
                   {
                     key: 'auto-schedule-weekends',
@@ -3083,6 +3097,13 @@ export default function WorkPlanningPage() {
                     disabled: !currentPlan || isDraft,
                   },
                   {
+                    key: 'generate-pdf',
+                    label: currentPlan?.pdf_url ? 'Regenerate PDF' : 'Generate PDF',
+                    icon: <FilePdfOutlined />,
+                    onClick: () => setPdfFilterModalOpen(true),
+                    disabled: !currentPlan,
+                  },
+                  {
                     key: 'pdf',
                     label: 'Download PDF',
                     icon: <FilePdfOutlined />,
@@ -3117,48 +3138,6 @@ export default function WorkPlanningPage() {
             >
               <Button size="small" icon={<SettingOutlined />}>Actions</Button>
             </Dropdown>
-
-            {currentPlan && (
-              <>
-                {currentPlan.pdf_url && (
-                  <Button
-                    size="small"
-                    icon={<FilePdfOutlined />}
-                    onClick={async () => {
-                      try {
-                        const lang = (i18n.language || 'en').startsWith('ar') ? 'ar' : 'en';
-                        const resp = await getApiClient().get(
-                          `/api/work-plans/${currentPlan.id}/download-pdf`,
-                          { responseType: 'blob', params: { lang } },
-                        );
-                        const blob = new Blob([resp.data], { type: 'application/pdf' });
-                        const url = URL.createObjectURL(blob);
-                        const a = document.createElement('a');
-                        a.href = url;
-                        a.download = `work-plan-${currentPlan.id}.pdf`;
-                        a.target = '_blank';
-                        a.rel = 'noopener noreferrer';
-                        document.body.appendChild(a);
-                        a.click();
-                        document.body.removeChild(a);
-                        setTimeout(() => URL.revokeObjectURL(url), 10000);
-                      } catch { message.error('Failed to download PDF'); }
-                    }}
-                    style={{ color: '#ff4d4f', borderColor: '#ff4d4f' }}
-                  >
-                    PDF
-                  </Button>
-                )}
-                <Button
-                  size="small"
-                  icon={<FilePdfOutlined />}
-                  loading={generatePdfMutation.isPending}
-                  onClick={() => setPdfFilterModalOpen(true)}
-                >
-                  {currentPlan.pdf_url ? 'Regenerate PDF' : 'Generate PDF'}
-                </Button>
-              </>
-            )}
 
             {currentPlan && isDraft && (
               <Popconfirm
@@ -3251,12 +3230,9 @@ export default function WorkPlanningPage() {
           {/* The planner's PRM list (PRM_Overdue.xlsx) and the planners' availability
               mail (EQT_Availability.xlsx). Moved here from the top header — Ali,
               2026-11-29: "move them to the bar that has the east and west berth". */}
-          <PrmOverdueButton />
-          <EqtAvailabilityButton />
-          <InspectionDefectsButton />
+          {/* PRM / Not available / New defects / Pick by machine moved to the tool rail (2026-12-12). */}
           {/* 👁 This week's supervisors — East / West day, Night (Ali, 2026-12-04). */}
           {currentPlan && <WeekSupervisorsButton planId={currentPlan.id} people={engineersList} />}
-          {currentPlan && <MachinePicker planId={currentPlan.id} />}
 
           {/* Critical alert — always visible */}
           {currentPlan && weekStats && weekStats.unassigned > 0 && (
@@ -3265,54 +3241,16 @@ export default function WorkPlanningPage() {
             </Tag>
           )}
 
-          {/* Status badge */}
-          {currentPlan && (
-            <Badge status={currentPlan.status === 'published' ? 'success' : 'warning'} text={<Text type="secondary" style={{ fontSize: 11 }}>{currentPlan.status.toUpperCase()} &bull; {currentPlan.total_jobs} jobs</Text>} />
-          )}
-
-          {/* A draft week that has already started is invisible to the crews.
-              /my-plan matches published plans only, so every worker opens his
-              phone to an empty day and has no way to tell why. On 2026-09-09
-              that cost a morning: a man was reported as seeing nothing, and the
-              plan simply had not been published.
-
-              The badge beside this already says DRAFT, in 11px grey — it was
-              there and it was missed, because nothing about it says "your team
-              cannot see this". Only shown once the week has actually begun; a
-              draft for next week is just work in progress. */}
-          {currentPlan && isDraft && currentPlan.week_start <= todayISO && (
-            <Tooltip title="Workers see only published plans. Until you publish, every one of them opens an empty day.">
-              <Tag
-                color="error"
-                style={{ fontSize: 10, margin: 0, fontWeight: 700, cursor: 'default' }}
-              >
-                🔒 NOT VISIBLE TO THE TEAM
-              </Tag>
-            </Tooltip>
-          )}
-
           {/* Spacer */}
           <div style={{ flex: 1 }} />
 
           {/* Right-aligned controls */}
           <div style={{ display: 'flex', alignItems: 'center', gap: 4, flexShrink: 0 }}>
-            <Switch checked={aiAssistanceEnabled} onChange={setAiAssistanceEnabled} checkedChildren={<RobotOutlined />} unCheckedChildren={<RobotOutlined />} size="small" />
-            <Button size="small" icon={<BulbOutlined />} onClick={() => setAiDrawerOpen(true)} disabled={!aiAssistanceEnabled}>{t('plan_agent.hints')}</Button>
-            <Button size="small" icon={<AlertOutlined />} onClick={() => setConflictPanelOpen(true)}>Conflicts</Button>
             {expandedDay && (
               <Button type="text" size="small" onClick={() => setExpandedDay(null)} style={{ fontSize: 11, color: '#8c8c8c' }}>
                 ✕ Collapse
               </Button>
             )}
-            <Button
-              type="text"
-              size="small"
-              icon={statsExpanded ? <UpOutlined /> : <DownOutlined />}
-              onClick={() => setStatsExpanded(v => !v)}
-              style={{ fontSize: 11, color: '#8c8c8c' }}
-            >
-              Stats
-            </Button>
           </div>
         </div>
 
@@ -3372,8 +3310,8 @@ export default function WorkPlanningPage() {
           <PlanScoreCard score={smartPlanScore} />
         )}
 
-        {/* ── Smart Week Health Strip ─────────────────────────────── */}
-        {weekStats && (() => {
+        {/* ── Smart Week Health Strip — behind the rail's Stats since 2026-12-12 (it took 52 px always) ── */}
+        {weekStats && statsExpanded && (() => {
           const assigned = weekStats.totalJobs - weekStats.unassigned;
           const assignedPct = weekStats.totalJobs > 0 ? Math.round((assigned / weekStats.totalJobs) * 100) : 100;
           const sapPct = weekStats.totalJobs > 0 ? Math.round(((weekStats.totalJobs - weekStats.noSAP) / weekStats.totalJobs) * 100) : 100;

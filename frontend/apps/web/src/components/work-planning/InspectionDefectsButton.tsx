@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
+import { SearchOutlined } from '@ant-design/icons';
+import { RailButton, useRail } from './BoardRail';
 import { Badge, Button, List, Modal, Tag, Typography } from 'antd';
 import { workPlansApi } from '@inspection/shared';
 
@@ -22,12 +24,18 @@ export const InspectionDefectsButton: React.FC = () => {
     retry: false,
   });
   const rows = data?.data || [];
+  const rail = useRail();
   if (isError || rows.length === 0) return null;
   return (
     <>
+      {rail ? (
+        <RailButton icon={<SearchOutlined />} label={t('board_rail.defects')} count={rows.length} tone="amber"
+          onClick={() => setOpen(true)} />
+      ) : (
       <Badge count={rows.length} size="small" offset={[-4, 2]}>
         <Button size="small" onClick={() => setOpen(true)}>🔍 {t('insp_more.new_defects')}</Button>
       </Badge>
+      )}
       <Modal open={open} onCancel={() => setOpen(false)} footer={null} width={520}
         title={t('insp_more.new_defects_title', { count: rows.length })}>
         <Text type="secondary" style={{ fontSize: 12 }}>{t('insp_more.new_defects_help')}</Text>

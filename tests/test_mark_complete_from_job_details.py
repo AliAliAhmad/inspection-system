@@ -83,3 +83,5 @@ def test_a_busy_day_still_carries_materials_and_done_status(client, db_session, 
     rows = day.get("jobs_east") or day.get("jobs")
     assert len(rows) == 12
     assert all("materials" in r and "tracking_status" in r for r in rows)
+    # Job Details treats a job WITHOUT a day id as a pool item (read-only): every day job needs it.
+    assert all(r["work_plan_day_id"] == job.work_plan_day_id for r in rows)
