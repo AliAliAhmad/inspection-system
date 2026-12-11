@@ -232,7 +232,7 @@ export const GeneratePlanButton: React.FC<GeneratePlanButtonProps> = ({
           ) : (
             <>
               <ThunderboltOutlined />
-              <span>Generate Plan</span>
+              <span>Generate</span>
             </>
           )}
         </Button>

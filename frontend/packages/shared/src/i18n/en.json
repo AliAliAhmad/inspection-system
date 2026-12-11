@@ -2481,7 +2481,7 @@
     "conflicts": "Conflicts",
     "stats": "Stats",
     "draft": "Draft",
-    "draft_hidden": "Draft · team can't see it",
+    "draft_hidden": "Draft · hidden",
     "published": "Published",
     "jobs": "{{count}} jobs",
     "more": "More"
@@ -2497,5 +2497,15 @@
     "day": "day",
     "night": "night",
     "change_engineers": "Change this week's engineers"
+  },
+  "pool_card": {
+    "hours_late": "h late",
+    "days_late": "days late",
+    "new": "NEW",
+    "today": "new",
+    "p_urgent": "Urgent",
+    "p_high": "High",
+    "p_normal": "Normal",
+    "p_low": "Low"
   }
 }

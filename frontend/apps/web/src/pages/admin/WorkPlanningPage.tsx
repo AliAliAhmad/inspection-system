@@ -53,6 +53,8 @@ import {
   WarningFilled,
   SearchOutlined,
   BarChartOutlined,
+  RobotOutlined,
+  UserOutlined,
 } from '@ant-design/icons';
 import {
   DndContext,
@@ -2853,6 +2855,12 @@ export default function WorkPlanningPage() {
       <div style={{ display: 'flex', flexDirection: 'row', height: 'calc(100vh - 52px)', overflow: 'hidden', minWidth: 1024 }}>
         {/* ── TOOL RAIL (Ali, 2026-12-12: header "B + C", fewer buttons on the bars) ── */}
         <BoardRail label={t('board_rail.label')}>
+          {/* Manual / AI (was in the top row; moved so that row fits on one line at 1024 px). */}
+          <Popover trigger="click" placement="right" content={<PlanModeToggle />}>
+            <RailButton icon={aiPlanning ? <RobotOutlined /> : <UserOutlined />}
+              label={aiPlanning ? t('plan_agent.ai') : t('plan_agent.manual')} />
+          </Popover>
+          <RailDivider />
           {currentPlan && <MachinePicker planId={currentPlan.id} />}
             {/* Week check + Clear All (admin + engineer) — in the rail since 2026-12-12 */}
             {currentPlan && isDraft && (<>
@@ -2949,20 +2957,23 @@ export default function WorkPlanningPage() {
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
             <Space size={4}>
               <Button size="small" icon={<LeftOutlined />} onClick={() => setWeekOffset(o => o - 1)} />
-              <Text strong style={{ fontSize: 13, minWidth: 170, textAlign: 'center', display: 'inline-block' }}>
-                {currentWeekStart.format('MMM D')} - {currentWeekStart.add(6, 'day').format('MMM D, YYYY')}
-              </Text>
+              {/* Short on purpose (2026-12-12): the long form pushed this row onto two lines at 1024 px. */}
+              <Tooltip title={`${currentWeekStart.format('MMM D')} - ${currentWeekStart.add(6, 'day').format('MMM D, YYYY')}`}>
+                <Text strong style={{ fontSize: 13, whiteSpace: 'nowrap', padding: '0 2px' }}>
+                  {currentWeekStart.format('MMM D')} – {currentWeekStart.add(6, 'day').format(currentWeekStart.month() === currentWeekStart.add(6, 'day').month() ? 'D' : 'MMM D')}
+                </Text>
+              </Tooltip>
               <Button size="small" icon={<RightOutlined />} onClick={() => setWeekOffset(o => o + 1)} />
               {weekOffset !== 0 && <Button type="link" size="small" onClick={() => setWeekOffset(0)}>Today</Button>}
             </Space>
             <div className="wp-view-toggle"><ViewToggle value={viewMode} onChange={setViewMode} /></div>
-            <PlanModeToggle />
             {aiPlanning && <AgentRunsButton planId={currentPlan?.id} weekStart={weekStartStr} />}
             {/* ONE status pill that never wraps (2026-12-12: "draft become vertical").
                 Red only for a draft week that has begun — the crews see nothing. */}
             {currentPlan && (() => {
               const hidden = isDraft && currentPlan.week_start <= todayISO;
-              const text = `${hidden ? t('board_rail.draft_hidden') : isDraft ? t('board_rail.draft') : t('board_rail.published')} · ${t('board_rail.jobs', { count: currentPlan.total_jobs })}`;
+              // No job count here: the berth cards carry it, and the extra words made this row wrap at 1024 px.
+              const text = hidden ? t('board_rail.draft_hidden') : isDraft ? t('board_rail.draft') : t('board_rail.published');
               return (
                 <Tooltip title={hidden ? 'Workers see only published plans. Until you publish, every one of them opens an empty day.' : undefined}>
                   <Tag color={hidden ? 'error' : isDraft ? 'default' : 'success'}
@@ -3138,7 +3149,7 @@ export default function WorkPlanningPage() {
                 ],
               }}
             >
-              <Button size="small" icon={<SettingOutlined />}>Actions</Button>
+              <Button size="small" icon={<SettingOutlined />} aria-label="Actions" title="Actions" />
             </Dropdown>
 
             {currentPlan && isDraft && (

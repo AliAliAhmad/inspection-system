@@ -2283,7 +2283,7 @@
     "conflicts": "تعارض",
     "stats": "إحصاء",
     "draft": "مسودة",
-    "draft_hidden": "مسودة · الفريق لا يراها",
+    "draft_hidden": "مسودة · مخفية",
     "published": "منشورة",
     "jobs": "{{count}} عمل",
     "more": "المزيد"
@@ -2299,5 +2299,15 @@
     "day": "نهار",
     "night": "ليل",
     "change_engineers": "تغيير مهندسي هذا الأسبوع"
+  },
+  "pool_card": {
+    "hours_late": "ساعة تأخير",
+    "days_late": "يوم تأخير",
+    "new": "جديد",
+    "today": "وصل حديثاً",
+    "p_urgent": "عاجل",
+    "p_high": "عالية",
+    "p_normal": "عادية",
+    "p_low": "منخفضة"
   }
 }

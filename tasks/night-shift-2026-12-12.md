@@ -44,3 +44,27 @@ Ali's rules tonight: one step at a time, checks after each, commit as I go, NO p
 - "✕ Collapse" (an expanded day) moved to the top row.
 - Height: days now start ~ 52 (app bar) + 44 (top row) + 74 (cards) = ~170 px (was ~244). The rail
   takes 56 px of width.
+
+## Step 3 — pool card option 2 ("late block"): DONE (commit below)
+- Left block: how late (`getOverdueHeat` colours, 🔥 for the worst), else NEW, else the priority word.
+  Late AND new: the block shows the lateness, a small NEW chip says it arrived (decision).
+- Name alone on line 1 (+ ⭐, same pointer/mouse/touch stops), description line 2, `#order · cycle · trade`
+  line 3, status line 4 that WRAPS: STARTED, NEW, ✎ by hand, the planner's PRM tag, Not available,
+  Parts (all the SAME tag components, so stale-grey / amber "due +x h" / arrived / issued all stay).
+- Nothing dropped: the mockup's icons were NOT used — the existing tags carry rules (stale grey etc.)
+  that a bare icon would lose. Drag and right-click quick-schedule unchanged.
+
+## Step 4 — real browser check (headless Chrome, private copy): DONE
+- How: `scratchpad/localrun/serve.py` = the app in TESTING config (no scheduler, no outside calls),
+  a throwaway SQLite file, made-up data; web dev server proxied to it. Production never touched.
+- Found and fixed in the browser (tests could not see any of these):
+  1. Top row still wrapped (81 px) at 1024 → shorter date ("Dec 6 – 12"), Manual/AI moved to the rail
+     (opens the same switch), Actions icon-only, "Generate", pill "Draft · hidden" → ONE row (49 px).
+  2. "8 no crew" slid under the engineers on the berth card → moved under the numbers.
+  3. Day cards broke machine names inside words ("Termin al", "RS11 2") → one line, the CODE never cut,
+     the rest ends in "…", full name on hover.
+  4. Arabic: an English name on the pool card was cut at its START, hiding RS109 → `dir="auto"`.
+- Result at 1024×768: days start ~30 px higher than before tonight's steps, nothing overlaps, Publish
+  visible. 1440×900 and Arabic (rail on the right) checked too. Screenshots: `.playwright-mcp/*.png`
+  (untracked, not committed).
+- NOT changed, noticed: the existing "Engineers" strip (week pills) under the berth cards takes ~56 px.

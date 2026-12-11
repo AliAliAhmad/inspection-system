@@ -515,11 +515,24 @@ const BundleCardInner: React.FC<BundleCardProps> = ({
                 padding: '0 4px',
                 borderRadius: 2,
                 lineHeight: 1.25,
-                wordBreak: 'break-word',
+                // One line, cut with "…" (2026-12-12): in a ~95 px day column the
+                // name broke INSIDE words ("Termin al Tractor", "RS11 2"). The code
+                // (TT058) stays readable; the whole name is on hover.
+                whiteSpace: 'nowrap',
+                overflow: 'hidden',
+                minWidth: 0,
                 flex: 1,
+                display: 'flex',
               }}
+              title={equipmentName}
             >
-              {equipmentName}
+              {/* The code (TT058) is never cut; only the words after it are. */}
+              <span style={{ flexShrink: 0 }}>{equipmentName.split(' ')[0]}</span>
+              {equipmentName.includes(' ') && (
+                <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontWeight: 600, marginInlineStart: 3 }}>
+                  {equipmentName.slice(equipmentName.indexOf(' ') + 1)}
+                </span>
+              )}
             </Text>
             <span style={{ fontSize: 10, color: '#8c8c8c', flexShrink: 0 }}>
               {expanded ? '▲' : '▼'}

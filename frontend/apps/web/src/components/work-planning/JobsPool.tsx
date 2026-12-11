@@ -185,23 +185,56 @@ const DraggableJobItemInner: React.FC<DraggableJobItemProps> = ({ job, jobType, 
     })),
   ] : [];
 
+  // Card option 2, "late block" (Ali, 2026-12-12; mockup Cards board). The old
+  // first line held up to 8 things — star, name, STARTED, NEW, overdue, PRM,
+  // availability, parts — none allowed to shrink, so the name became "R…" and
+  // the tags ran past the card. Now: how late it is in a block on the side, the
+  // name alone on its line, and every status on a row of its own that WRAPS.
+  // Nothing is dropped: the same tags (planner's PRM number, availability,
+  // parts with their stale grey) just get room.
+  const lateBlock = isOverdue
+    ? { bg: heat.badgeBg, fg: heat.badgeText, big: `${heat.isWorst ? '🔥' : ''}${overdue.amount}`,
+        small: t(overdue.shortUnit === 'h' ? 'pool_card.hours_late' : 'pool_card.days_late') }
+    : isNewlyArrived(job)
+      ? { bg: '#e6f4ff', fg: '#0958d9', big: t('pool_card.new'), small: t('pool_card.today') }
+      : { bg: '#f5f5f5', fg: priorityColors[priority] === '#8c8c8c' ? '#595959' : priorityColors[priority] || '#1677ff',
+          big: priority.charAt(0).toUpperCase(), small: String(t(`pool_card.p_${priority}`, { defaultValue: priority })) };
+
   const cardContent = (
     <div
       onClick={onClick}
       style={{
-        marginBottom: 4,
-        padding: '5px 8px',
-        borderLeft: `3px solid ${heat.active ? heat.stripe : priorityColors[priority] || '#1890ff'}`,
+        marginBottom: 6,
+        display: 'flex',
         backgroundColor: isDragging ? '#f0f5ff' : heat.active ? heat.cardTint : '#fff',
-        border: `1px solid ${heat.active ? heat.border : '#f0f0f0'}`,
-        borderLeftWidth: 3,
-        borderRadius: 4,
+        border: `1px solid ${heat.active ? heat.border : '#eaecf0'}`,
+        borderRadius: 8,
+        overflow: 'hidden',
         cursor: 'grab',
         userSelect: 'none',
+        minHeight: 72,
       }}
     >
-      {/* Row 1: Equipment name + NEW badge + overdue badge */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: 4, marginBottom: 2 }}>
+      {/* How late — the one number that decides which job goes first. */}
+      <div aria-hidden="true" style={{
+        width: 54, flexShrink: 0, background: lateBlock.bg, color: lateBlock.fg,
+        display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 1, padding: '0 2px',
+      }}>
+        <span style={{ fontSize: 18, fontWeight: 800, lineHeight: '20px', letterSpacing: '-0.02em', whiteSpace: 'nowrap',
+          direction: 'ltr' }}>{lateBlock.big}</span>
+        <span style={{ fontSize: 9, fontWeight: 700, lineHeight: '11px', textAlign: 'center' }}>{lateBlock.small}</span>
+      </div>
+      <div style={{ flex: 1, minWidth: 0, padding: '5px 8px', display: 'flex', flexDirection: 'column', gap: 2 }}>
+        {/* Line 1: the machine, alone, + the ⭐ */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+          {/* dir="auto": an English name in the Arabic board was cut at its START
+              ("… Reach Stacker"), hiding the code RS109 (seen in the browser, 2026-12-12). */}
+          <div dir="auto" style={{
+            fontWeight: 700, fontSize: 15, flex: 1, minWidth: 0, textAlign: 'start',
+            overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: '#262626',
+          }}>
+            {equipmentName}
+          </div>
         {mustDo && mustDoTarget(job) && (
           // ⭐ must-do (Ali, 2026-12-04). The pointer/mouse/touch stops keep a tap
           // from starting a drag — the board listens to Mouse + Touch sensors.
@@ -223,91 +256,26 @@ const DraggableJobItemInner: React.FC<DraggableJobItemProps> = ({ job, jobType, 
             </span>
           </Tooltip>
         )}
-        <div style={{
-          fontWeight: 700, fontSize: 15, flex: 1,
-          overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: '#262626',
-          background: '#fffbe6', borderRadius: 3, padding: '0 4px',
-        }}>
-          {equipmentName}
         </div>
-        {job?.started && (
-          // "Started" comes from the BACKEND, never decided here. The rule is
-          // Ali's — SAP says REL without CNF, or the app recorded a worker
-          // pressing Start — and one copy of it in Python cannot drift from a
-          // second copy written in TypeScript.
-          //
-          // Worth marking because it is the MINORITY: 32 of 200 open orders on
-          // 2026-09-04. And worth marking at all because a half-done job that
-          // returns to the pool otherwise looks exactly like fresh work.
-          <span style={{
-            fontSize: 9, fontWeight: 800, color: '#fff', background: '#fa8c16',
-            padding: '0 5px', borderRadius: 8, whiteSpace: 'nowrap', flexShrink: 0,
-          }}>
-            {isRTL ? 'بدأ' : 'STARTED'}
-          </span>
+        {/* Line 2: what to do */}
+        {description && (
+          <div dir="auto" style={{ fontSize: 12, color: '#262626', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', textAlign: 'start' }}>
+            {description}
+          </div>
         )}
-        {isNewlyArrived(job) && (
-          // The pool sorts most-overdue first, so an order that arrived last
-          // night lands at the BOTTOM — the least overdue thing in the box. On
-          // 2026-09-02 five new orders were due 2026-09-01 while the top of the
-          // list was due 2025-03-25, and they read as missing while sitting in
-          // plain sight. This is the only thing on the card that says "this one
-          // is new", because the sort can never say it.
-          <span style={{
-            fontSize: 9, fontWeight: 800, color: '#fff', background: '#1677ff',
-            padding: '0 5px', borderRadius: 8, whiteSpace: 'nowrap', flexShrink: 0,
-          }}>
-            NEW
-          </span>
-        )}
-        {isOverdue && (
-          <span style={{
-            fontSize: 9, fontWeight: 800, color: heat.badgeText, background: heat.badgeBg,
-            border: `1px solid ${heat.stripe}`, padding: '0 5px', borderRadius: 8,
-            whiteSpace: 'nowrap', flexShrink: 0,
-          }}>
-            {heat.isWorst ? '🔥 ' : ''}{overdue.amount}{overdue.shortUnit}
-          </span>
-        )}
-        {/* The planner's number, beside the app's own (Ali, 2026-11-25). */}
-        <PrmOverdueTag equipmentName={equipmentName} />
-        <EqtAvailabilityTag equipmentName={equipmentName} />
-        <PartsTag orderNumber={job.order_number} />
-      </div>
-      {/* Row 2: Description (single line, truncated) */}
-      {description && (
-        <div style={{ fontSize: 13, fontWeight: 700, fontStyle: 'italic', color: '#262626', marginBottom: 3, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-          {description.substring(0, 60)}{description.length > 60 ? '…' : ''}
-        </div>
-      )}
-      {/* The SAP order number, for PRM and SAP faults alike (Ali, 2026-11-25).
-          It was the card's subtitle until the 2026-02-09 sidebar redesign. */}
-      {sapOrderNumber(job) && (
-        <div title={`SAP ${sapOrderNumber(job)}`} style={{ fontSize: 11, color: '#8c8c8c', fontFamily: 'monospace', direction: 'ltr', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', marginBottom: 3 }}>
-          #{sapOrderNumber(job)}
-        </div>
-      )}
-      {/* Row 3: Tags */}
-      <div style={{ display: 'flex', gap: 3, alignItems: 'center', flexWrap: 'nowrap' }}>
-        <Tag
-          color={priority === 'urgent' ? 'error' : priority === 'high' ? 'warning' : 'default'}
-          style={{ fontSize: 9, margin: 0, padding: '0 4px', lineHeight: '16px' }}
-        >
-          {priority.charAt(0).toUpperCase()}
-        </Tag>
-        {cycleLabel && (
-          <Tag color="blue" style={{ fontSize: 9, margin: 0, padding: '0 4px', lineHeight: '16px' }}>
-            {cycleLabel}
-          </Tag>
-        )}
-        {/* A job the planner typed in and later returned to the pool. The
-            `MAN-<plan>-<job>` it carries is the app's own placeholder, not a
-            SAP order — saying so stops it reading like corrupt SAP data. */}
-        {isHandTypedOrder(job) && (
-          <Tag color="default" style={{ fontSize: 9, margin: 0, padding: '0 4px', lineHeight: '16px' }}>
-            ✎ by hand
-          </Tag>
-        )}
+        {/* Line 3: the quiet facts — SAP order, package, trade */}
+        <div style={{ display: 'flex', gap: 4, alignItems: 'center', minWidth: 0, flexWrap: 'nowrap', overflow: 'hidden' }}>
+          {sapOrderNumber(job) && (
+            <span title={`SAP ${sapOrderNumber(job)}`} style={{ fontSize: 11, color: '#595959', fontFamily: 'monospace',
+              direction: 'ltr', whiteSpace: 'nowrap', flexShrink: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}>
+              #{sapOrderNumber(job)}
+            </span>
+          )}
+          {cycleLabel && (
+            <Tag color="blue" style={{ fontSize: 9, margin: 0, padding: '0 4px', lineHeight: '16px', flexShrink: 0 }}>
+              {cycleLabel}
+            </Tag>
+          )}
         {/* Trade badge — show for defects */}
         {(() => {
           const wc = (job.work_center || '').toUpperCase();
@@ -318,6 +286,31 @@ const DraggableJobItemInner: React.FC<DraggableJobItemProps> = ({ job, jobType, 
           if (trade === 'both') return <Tag color="purple" style={{ fontSize: 9, margin: 0, padding: '0 4px', lineHeight: '16px' }}>⚙️⚡</Tag>;
           return null;
         })()}
+        </div>
+        {/* Line 4: status — its own row, and it WRAPS, so nothing sits on anything */}
+        <div style={{ display: 'flex', gap: 3, alignItems: 'center', flexWrap: 'wrap' }}>
+          {job?.started && (
+            // "Started" comes from the BACKEND (REL without CNF, or a worker pressed Start).
+            <span style={{ fontSize: 9, fontWeight: 800, color: '#fff', background: '#d46b08',
+              padding: '0 5px', borderRadius: 8, whiteSpace: 'nowrap', lineHeight: '16px' }}>
+              {isRTL ? 'بدأ' : 'STARTED'}
+            </span>
+          )}
+          {isOverdue && isNewlyArrived(job) && (
+            // Late AND new: the block shows how late; "NEW" still says it arrived last night.
+            <span style={{ fontSize: 9, fontWeight: 800, color: '#fff', background: '#1677ff',
+              padding: '0 5px', borderRadius: 8, whiteSpace: 'nowrap', lineHeight: '16px' }}>
+              {t('pool_card.new')}
+            </span>
+          )}
+          {isHandTypedOrder(job) && (
+            <Tag color="default" style={{ fontSize: 9, margin: 0, padding: '0 4px', lineHeight: '16px' }}>✎ by hand</Tag>
+          )}
+          {/* The planner's number, beside the app's own (Ali, 2026-11-25). */}
+          <PrmOverdueTag equipmentName={equipmentName} />
+          <EqtAvailabilityTag equipmentName={equipmentName} />
+          <PartsTag orderNumber={job.order_number} />
+        </div>
       </div>
     </div>
   );

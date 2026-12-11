@@ -78,6 +78,12 @@ export const BerthCards: React.FC<{
                 {t('berth_cards.jobs_hours_short', { hours: s.hours })}
               </small>
             </span>
+            {/* Under the numbers, not at the far end: at 1024 px the far end sits under the engineers. */}
+            {s.noCrew > 0 && (
+              <span style={{ fontSize: 11, fontWeight: 700, color: '#b42318', whiteSpace: 'nowrap', lineHeight: '13px' }}>
+                {t('berth_cards.no_crew', { count: s.noCrew })}
+              </span>
+            )}
           </span>
           {s.bars && (
             <span title={t('berth_cards.load')} style={{ display: 'flex', alignItems: 'flex-end', gap: 3, height: 28, flexShrink: 0 }}>
@@ -87,13 +93,6 @@ export const BerthCards: React.FC<{
                   height: `${Math.max(3, Math.round((bar.percent / 100) * 24))}px`,
                 }} />
               ))}
-            </span>
-          )}
-          <span style={{ flex: 1 }} />
-          {s.noCrew > 0 && (
-            <span style={{ fontSize: 11, fontWeight: 700, borderRadius: 10, padding: '1px 8px', whiteSpace: 'nowrap',
-              background: '#fef3f2', color: '#b42318' }}>
-              {t('berth_cards.no_crew', { count: s.noCrew })}
             </span>
           )}
         </button>
