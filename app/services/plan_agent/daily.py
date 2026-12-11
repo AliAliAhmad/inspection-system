@@ -389,7 +389,7 @@ def _tell_rippled(chain, crews_before, target_plan):
     return len(told)
 
 
-def daily_report(for_date, facts):
+def daily_report(for_date, facts, allowed=()):
     """(english, arabic). Pure."""
     day = for_date.strftime("%d %b %Y")
     en = [f"AI planner — morning check for {day}"]
@@ -445,12 +445,12 @@ def daily_report(for_date, facts):
     head = facts.get("head") or {}
     for change in head.get("changes") or []:
         if change["kind"] == "move":
-            why = clean_ai_text(change["reason"], 300, facts.get("_allowed", ()))
+            why = clean_ai_text(change["reason"], 300, allowed)
             en.append(f"AI moved job #{change['job_id']} to {change['date']} — the AI says: {why}")
             ar.append(f"نقل الذكاء الاصطناعي العمل #{change['job_id']} إلى {change['date']} — يقول الذكاء الاصطناعي: {why}")
         else:
             crew_en = "" if change.get("crew") else " — NO CREW could be found, add men"
-            why = clean_ai_text(change["reason"], 300, facts.get("_allowed", ()))
+            why = clean_ai_text(change["reason"], 300, allowed)
             en.append(f"AI planned order {change['order']} on {change['date']}{crew_en} — the AI says: {why}")
             crew_ar = "" if change.get("crew") else " — لم يوجد فريق، أضف رجالاً"
             ar.append(f"خطّط الذكاء الاصطناعي الأمر {change['order']} يوم {change['date']}{crew_ar} — يقول الذكاء الاصطناعي: {why}")
@@ -584,9 +584,7 @@ def run_daily(today=None, triggered_by_id=None):
             facts["told"] += _tell_rippled(rippled, crews_before, target_plan)
             facts["sent_to_pool"] = sum(1 for step in rippled if step.get("to") == "box")
         allowed = known_order_numbers(target_plan) if target_day is not None else set()
-        facts["_allowed"] = allowed  # only while the report is written; never stored
-        report_en, report_ar = daily_report(today, facts)
-        facts.pop("_allowed", None)
+        report_en, report_ar = daily_report(today, facts, allowed)
         note_en = clean_ai_text(note_en, 1500, allowed)
         note_ar = clean_ai_text(note_ar, 1500, allowed)
         if target_day is not None and note_en:

@@ -211,6 +211,9 @@ def test_ai_written_words_lose_links_addresses_and_phone_numbers(client, db_sess
         "any ending, and a look-alike dot"
     assert clean_ai_text("Ring 00964770123456") == "Ring [number removed]"
     assert clean_ai_text("Needs 4.5 h, e.g. tomorrow") == "Needs 4.5 h, e.g. tomorrow"
+    assert clean_ai_text("Call 0770/123/4567 now", allowed_numbers=known) == "Call [number removed] now"
+    assert clean_ai_text("See evil[.]com or evil dot com") == "See [link removed] or [link removed]"
+    assert clean_ai_text("Do it on 2026-12-14") == "Do it on 2026-12-14", "a date is not a phone"
     plan, days = _week(admin_user)
     job = _job(days[3], "7001")
     _use(monkeypatch, FakeAI(

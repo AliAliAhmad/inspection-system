@@ -165,3 +165,8 @@ Answer the two questions at the top of this file (a one-word answer each is enou
   phone number written without spaces passed; now a digit run stays ONLY if it is a real SAP order of this
   plan or the pool (`known_order_numbers`), and `+...` / `00...` always go. Links were caught by a short
   list of endings; now text is NFKC-normalised and ANY host-like word (`x.yy...`) goes. 5 new asserts.
+- **Third security review of the text cleaner, FIXED:** a phone number split by "/" or other marks
+  ("0770/123/4567") passed — now any 7+ digits with anything but letters between them is ONE number,
+  kept only if it is a known order (digits compared) or an ISO date; "[.]", "(.)", " dot " are turned
+  back into dots before the link check; the allowed-numbers list is passed to `daily_report` as an
+  argument and never put into the stored summary. 3 more asserts.

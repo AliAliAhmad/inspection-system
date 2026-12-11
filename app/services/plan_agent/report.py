@@ -158,7 +158,11 @@ _EMAIL = re.compile(r"\S+@\S+")
 # dots and letters are plain ones). "4.5 h" and "e.g." are not touched.
 _HOST = re.compile(r"\S*[\w-]\.[A-Za-z]{2,}\S*")
 _SCHEME = re.compile(r"\S*(https?:|www\.)\S*", re.I)
-_DIGITS = re.compile(r"\+?\d[\d\s().-]{5,}\d")
+# 7+ digits with ANYTHING but letters between them ("0770/123/4567" is one number).
+_DIGITS = re.compile(r"\+?\d(?:[^\w\n]*\d){6,}")
+_ISO_DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+# Disguised dots: "evil[.]com", "evil(.)com", "evil dot com".
+_FAKE_DOT = re.compile(r"\s*(\[\.\]|\(\.\)|\{\.\}|\s+dot\s+)\s*", re.I)
 
 
 def known_order_numbers(plan=None):
@@ -188,6 +192,7 @@ def clean_ai_text(text, limit=400, allowed_numbers=()):
         return ""
     allowed = {str(n) for n in allowed_numbers}
     text = unicodedata.normalize("NFKC", str(text))
+    text = _FAKE_DOT.sub(".", text)
     text = _EMAIL.sub("[address removed]", text)
     text = _SCHEME.sub("[link removed]", text)
     text = _HOST.sub("[link removed]", text)
@@ -195,7 +200,10 @@ def clean_ai_text(text, limit=400, allowed_numbers=()):
     def number(match):
         raw = match.group(0)
         bare = raw.strip()
-        if not bare.startswith(("+", "00")) and bare in allowed:
+        digits = re.sub(r"\D", "", bare)
+        if bare.startswith(("+", "00")):
+            return "[number removed]"
+        if digits in allowed or _ISO_DATE.match(bare):
             return raw
         return "[number removed]"
 
