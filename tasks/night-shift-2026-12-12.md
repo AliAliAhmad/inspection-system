@@ -4,8 +4,37 @@ Branch: `night-shift/board-redesign-2026-12-12` (from `89c5d6d4`, which is on ma
 Plan: `tasks/board-redesign-and-found-ok.md`. Mockup: https://claude.ai/artifact/3SzzADjXRYfEnc5xaNAPzx
 Ali's rules tonight: one step at a time, checks after each, commit as I go, NO push without his words.
 
-## Questions for Ali (top, if any)
-- none yet
+## MORNING HANDOFF (read this first)
+
+**Completed and verified (branch `night-shift/board-redesign-2026-12-12`, 6 commits, NOT pushed):**
+- Header "B + C": tool rail + ONE-line top row + East/West berth cards with engineers. Pool card 2.
+- Measured in headless Chrome at 1024x768 (default state: draft, Manual, default panel): days start at
+  **268 px, was 422 px -> +154 px for the days.** 1440x900 and Arabic (rail on the right) also checked.
+- Every moved control CLICKED, not just looked at: Machines, Check, PRM, Down, Conflicts open; Clear shows
+  its preview; Manual/AI opens the switch; Stats toggles the strip; a berth card switches berth; the
+  engineers open the picker WITHOUT switching berth; Generate PDF opens its window.
+- 1988 backend tests, 176 web tests, web + shared tsc clean.
+
+**Found tonight, OLDER bug, fixed on a SEPARATE branch `night-shift/react19-confirm-boxes` (1 commit):**
+- The app runs React 19; antd 5 static dialogs (`Modal.confirm` etc.) do not draw on React 19. **22 confirm
+  boxes in 18 files have never opened**: Auto-Schedule (both), Publish and Revise from Actions, and the
+  **"switch the board to AI" confirm** (so AI mode cannot be turned on from the board today). Proven in
+  the browser: without the fix nothing appears; with it the box appears, twice in a row.
+- Fix = antd's own `unstableSetRender` bridge in `src/main.tsx` (no new package). Separate because it
+  changes every confirm box in the app — your call.
+
+**Still open / not done:**
+- One-line top row measured only in the default state. In AI mode (+AI panel button) or with a day
+  expanded (+Collapse) it may wrap to 2 lines (it wraps, never hides).
+- The existing "Engineers" strip (week pills, ~56 px) under the berth cards is why the gain is smaller
+  than the mockup's. Not touched.
+- Switching to AI from the rail could not be tried (the local copy has PLAN_AGENT_ENABLED off).
+
+**Your first small task (2 min):** decide the React 19 fix — reply **"merge the confirm fix"** (I fold
+`night-shift/react19-confirm-boxes` into the redesign branch) or **"keep it apart"**. Then "commit and push".
+
+## Questions for Ali
+- see "first small task" above
 
 ## Steps
 1. Tool rail + one-line top row
@@ -42,8 +71,7 @@ Ali's rules tonight: one step at a time, checks after each, commit as I go, NO p
   berth, so a per-berth number would be invented. They stay on the rail, yard-wide.
 - The yard-wide "⚠ N unassigned" tag is replaced by the per-berth "N no crew".
 - "✕ Collapse" (an expanded day) moved to the top row.
-- Height: days now start ~ 52 (app bar) + 44 (top row) + 74 (cards) = ~170 px (was ~244). The rail
-  takes 56 px of width.
+- The rail takes 56 px of width (day columns ~95 px at 1024).
 
 ## Step 3 — pool card option 2 ("late block"): DONE (commit below)
 - Left block: how late (`getOverdueHeat` colours, 🔥 for the worst), else NEW, else the priority word.
@@ -51,8 +79,10 @@ Ali's rules tonight: one step at a time, checks after each, commit as I go, NO p
 - Name alone on line 1 (+ ⭐, same pointer/mouse/touch stops), description line 2, `#order · cycle · trade`
   line 3, status line 4 that WRAPS: STARTED, NEW, ✎ by hand, the planner's PRM tag, Not available,
   Parts (all the SAME tag components, so stale-grey / amber "due +x h" / arrived / issued all stay).
-- Nothing dropped: the mockup's icons were NOT used — the existing tags carry rules (stale grey etc.)
-  that a bare icon would lose. Drag and right-click quick-schedule unchanged.
+- The mockup's icons were NOT used: the status row uses the EXISTING tags (they carry rules like the
+  stale grey that a bare icon would lose). Drag and right-click quick-schedule unchanged.
+- Review fix: the priority stripe/letter is gone from the card; when the block shows lateness or NEW, an
+  "Urgent"/"High" tag is shown on line 3 (normal/low show nothing there).
 
 ## Step 4 — real browser check (headless Chrome, private copy): DONE
 - How: `scratchpad/localrun/serve.py` = the app in TESTING config (no scheduler, no outside calls),
@@ -64,7 +94,15 @@ Ali's rules tonight: one step at a time, checks after each, commit as I go, NO p
   3. Day cards broke machine names inside words ("Termin al", "RS11 2") → one line, the CODE never cut,
      the rest ends in "…", full name on hover.
   4. Arabic: an English name on the pool card was cut at its START, hiding RS109 → `dir="auto"`.
-- Result at 1024×768: days start ~30 px higher than before tonight's steps, nothing overlaps, Publish
-  visible. 1440×900 and Arabic (rail on the right) checked too. Screenshots: `.playwright-mcp/*.png`
+- Result at 1024×768 (measured, `.wp-day-header` top): 268 px now, 422 px on `89c5d6d4` -> +154 px.
+  Nothing overlaps, Publish visible. Busy day (inner scrollbar): name padding 4 -> 2 px so "ECH02" fits
+  (box was 38 px, code 39). Stats no longer pinned to the rail bottom (it was cut at 768 px). 1440×900 and Arabic (rail on the right) checked too. Screenshots: `.playwright-mcp/*.png`
   (untracked, not committed).
 - NOT changed, noticed: the existing "Engineers" strip (week pills) under the berth cards takes ~56 px.
+
+## You lose (for the handoff)
+- Rail-hidden: Manual/AI is one tap away (rail), its "AI runs this board" / "overruled" tags show inside
+  that pop-up, not on the bar. The AI-hints on/off switch is gone: hints stay ON (they were on by default).
+- The yard-wide "⚠ N unassigned" tag -> per-berth "N no crew". The 52 px health strip -> behind Stats.
+- Auto-Schedule and Generate/Download PDF -> inside Actions (gear icon).
+- Pool card: the priority letter/stripe -> a priority word only when the block shows lateness or NEW.
