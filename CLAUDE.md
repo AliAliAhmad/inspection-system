@@ -1618,6 +1618,34 @@
   hand moves (`move_job`, PUT job), and the agent publishes — so on an AI week a planner cannot drag at
   all: ask Ali how he wants to override a published AI week.**
 
+### Job Details buttons that did not work — FIXED 2026-12-12, NOT PUSHED
+- Ali: "transfer between berth and the mark complete ... not working ... check if more things not working".
+- **Mark Complete NEVER worked:** `admin-complete` logged `'admin_completed'`, refused by the DB CHECK
+  `check_valid_log_event_type` -> 500 every press. Now `'completed'` + `admin_completed: true`.
+- The board never showed a finished job: `tracking_status` now in both job payloads (tracking
+  eager-loaded) and a green ✓ (n/m) on the day card. Job Details shows "Completed" instead of the button.
+- **From the POOL, Job Details wrote to ANOTHER job:** the pool item's id (SAP order / defect id) was
+  used as a plan-job id by Transfer, Mark Complete, operations, photos, supervisor, team, lock,
+  materials, notes, link SAP, move, Remove from plan. A pool item's window is now read-only with
+  "drag it onto a day to plan it" (EN/AR `job_details.in_pool`). Transfer itself works on day jobs.
+- Materials list emptied itself after an add (read `data`, server sends `materials`); compact payload
+  (every real day, > 10 jobs) had no materials -> added. Equipment "N/A" -> falls back to `equipment_name`.
+  Notes save errors now shown; pool SAP orders keep their real type; Move to day waits for the server.
+- 3 tests `tests/test_mark_complete_from_job_details.py`. 1983 backend, 168 web, tsc clean.
+- **Noticed, not fixed:** `link-sap-order` has no published-week check; `POST /api/defects/<id>/resolve`
+  lets any signed-in user resolve a defect (only technicians are limited).
+- Plan for the board redesign (header B + C, card 2) + "Check found OK": `tasks/board-redesign-and-found-ok.md`.
+
+### "Check found OK" for an inspection defect — BUILT 2026-12-12, NOT PUSHED
+- Ali: "we repair without noticing that it is a defect from inspection, so when i press it it considered done".
+  His answers: CLOSED in one press (not 'resolved'); Job Details only; optional note; admins + engineers.
+- `POST /api/defects/<id>/found-ok` (`app/api/defects.py`): only a defect with an `inspection_id`, not
+  already closed; note = "Checked — found OK[: typed words]" (NFC, 500 max); every plan job for that
+  defect is marked done (tracking completed + log 'completed' {found_ok}). Engineers may close a defect
+  ONLY through this button (the plain close stays admin-only).
+- Web: `components/work-planning/FoundOkButton.tsx` in Job Details (pool or day), EN/AR `found_ok.*`.
+- 5 tests `tests/test_defect_found_ok.py`, 2 `FoundOkButton.test.tsx`. 1988 backend, 170 web, tsc clean.
+
 ### Still open
 - **SAP sync is at 97% of server memory (2026-11-27).** Render Starter = 512 MB (limit 537 MB).
   The 14:06 UTC in-process sync peaked at 519 MB. `flask rebuild-pool` in the shell starts a SECOND

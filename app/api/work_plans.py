@@ -398,6 +398,7 @@ def list_work_plans():
                 joinedload(WorkPlanJob.template),
                 selectinload(WorkPlanJob.assignments).joinedload(WorkPlanAssignment.user),
                 selectinload(WorkPlanJob.materials).joinedload(WorkPlanMaterial.material),
+                selectinload(WorkPlanJob.tracking),
             )
         )
     else:
@@ -466,6 +467,7 @@ def get_work_plan(plan_id):
             joinedload(WorkPlanJob.template),
             selectinload(WorkPlanJob.assignments).joinedload(WorkPlanAssignment.user),
             selectinload(WorkPlanJob.materials).joinedload(WorkPlanMaterial.material),
+            selectinload(WorkPlanJob.tracking),
         )
     ).filter_by(id=plan_id).first()
 

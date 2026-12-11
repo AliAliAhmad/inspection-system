@@ -1943,6 +1943,7 @@
     "filesRemoved": "orphaned files"
   },
   "job_details": {
+    "in_pool": "In the job pool — drag it onto a day to plan it, then open it there to change it.",
     "sap_info": "SAP order",
     "order_number": "Order number",
     "order_type": "Order type",
@@ -2458,5 +2459,14 @@
     "saved": "Rule for {{type}} saved. The AI will not change it.",
     "failed": "Could not save the rule.",
     "empty": "No machines found."
+  },
+  "found_ok": {
+    "title": "Already repaired?",
+    "help": "For a defect an inspection found that was repaired without noticing. Pressing it closes the defect; a planned job for it is marked done.",
+    "note_placeholder": "Note (optional), e.g. repaired with the 2000HR service",
+    "button": "Check found OK",
+    "confirm": "Close this defect as checked and found OK?",
+    "done": "Defect closed: checked, found OK",
+    "failed": "Could not close the defect"
   }
 }

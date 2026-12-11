@@ -386,6 +386,8 @@ const BundleCardInner: React.FC<BundleCardProps> = ({
 
   // Pull stats
   const pmCount = jobs.filter((j) => j.job_type === 'pm').length;
+  // Finished jobs (Mark Complete, a worker's Finish, Close the Day) — 2026-12-12.
+  const doneCount = jobs.filter((j) => j.tracking_status === 'completed').length;
   const defectCount = jobs.filter((j) => j.job_type === 'defect').length;
   const totalHours = jobs.reduce((sum, j) => sum + (j.estimated_hours || 0), 0);
   const hasOverdue = jobs.some((j) => isJobOverdue(j as any));
@@ -545,6 +547,12 @@ const BundleCardInner: React.FC<BundleCardProps> = ({
               // 🔒 Generate / Re-generate / Reject leave it alone (2026-12-04).
               <Tag style={{ fontSize: 9, lineHeight: '14px', padding: '0 4px', margin: 0 }}
                 title="Locked">🔒</Tag>
+            )}
+            {doneCount > 0 && (
+              <Tag color="success" style={{ fontSize: 9, lineHeight: '14px', padding: '0 4px', margin: 0, fontWeight: 700 }}
+                title={`${doneCount} / ${jobs.length}`}>
+                ✓ {doneCount === jobs.length ? '' : `${doneCount}/${jobs.length}`}
+              </Tag>
             )}
             {pmCount > 0 && (
               <Tag

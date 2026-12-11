@@ -558,7 +558,10 @@ def admin_complete_job(job_id):
     tracking.work_notes = data.get('notes')
     tracking.actual_hours = tracking.calculate_actual_hours() or job.estimated_hours
 
-    create_log_entry(job_id, user.id, 'admin_completed', {
+    # 'completed' + a flag: the log table's CHECK (check_valid_log_event_type) has
+    # no 'admin_completed', so that name made EVERY Mark Complete a 500 (2026-12-12).
+    create_log_entry(job_id, user.id, 'completed', {
+        'admin_completed': True,
         'actual_hours': float(tracking.actual_hours) if tracking.actual_hours else None,
         'notes': data.get('notes'),
     })

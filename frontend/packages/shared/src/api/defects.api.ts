@@ -44,6 +44,11 @@ export const defectsApi = {
     return getApiClient().get<ApiResponse<Defect>>(`/api/defects/${id}`);
   },
 
+  /** "Check found OK" (2026-12-12): closes an inspection defect; a plan job for it is marked done. */
+  foundOk(id: number, note?: string) {
+    return getApiClient().post<{ status: string; message: string; jobs_done: number; defect: Defect }>(
+      `/api/defects/${id}/found-ok`, note ? { note } : {});
+  },
   resolve(id: number, data: { resolution_notes: string }) {
     return getApiClient().post<ApiResponse<Defect>>(`/api/defects/${id}/resolve`, data);
   },

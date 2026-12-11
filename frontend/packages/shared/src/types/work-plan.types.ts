@@ -167,6 +167,8 @@ export interface WorkPlanJob {
   sap_order_number: string | null;
   /** Typed in by a planner (incl. `MAN-` placeholders). Decided by the server. */
   is_manual?: boolean;
+  /** The job's tracking status (e.g. 'completed'); null when nobody has touched it. */
+  tracking_status?: string | null;
   /** Placed by Generate (2026-12-04). */
   is_generated?: boolean;
   /** Why Generate put it here — JSON codes, worded on screen (EN/AR). */

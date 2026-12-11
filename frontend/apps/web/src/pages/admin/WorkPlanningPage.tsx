@@ -128,6 +128,7 @@ import { DayPills } from '../../components/work-planning/DayPills';
 import { DayGauge } from '../../components/work-planning/DayGauge';
 import { PlanModeToggle, usePlanAgentSettings } from '../../components/work-planning/PlanModeToggle';
 import { AgentRunsButton } from '../../components/work-planning/AgentRunsButton';
+import { FoundOkButton } from '../../components/work-planning/FoundOkButton';
 import type { PillRoster } from '../../utils/day-pills';
 import { useLanguage } from '../../providers/LanguageProvider';
 import { defaultBundleJobIds, isPrmJob, subTeamForJob } from '../../components/work-planning/bundleAssignRule';
@@ -1644,7 +1645,9 @@ export default function WorkPlanningPage() {
     onSuccess: (res) => {
       message.success('Material added');
       // Update selectedJob materials in-place so the modal refreshes instantly
-      setSelectedJob((prev) => prev ? { ...prev, materials: res.data.data || [] } : prev);
+      // The server answers `materials` = only the NEW rows; reading `data` wiped the list.
+      const added = ((res.data as any).materials || []) as WorkPlanMaterial[];
+      setSelectedJob((prev) => prev ? { ...prev, materials: [...(prev.materials || []), ...added] } : prev);
       queryClient.invalidateQueries({ queryKey: ['work-plans'] });
     },
     onError: (err: any) => {
@@ -4031,7 +4034,9 @@ export default function WorkPlanningPage() {
                         days={currentPlan?.days?.map(d => ({ id: d.id, date: d.date, day_name: dayjs(d.date).format('ddd') })) || []}
                         onAddJob={() => { setAddJobDayId(null); setAddJobModalOpen(true); }}
                         onJobClick={(job, type) => {
-                          setSelectedJob({ ...job, job_type: type as JobType } as any);
+                          // Keep the job's REAL type: the pool passes 'sap' for SAP orders,
+                          // which made the title read "Inspection Job Details".
+                          setSelectedJob({ ...job, job_type: (job.job_type || type) as JobType } as any);
                           setJobDetailsModalOpen(true);
                         }}
                         onImportSAP={() => setImportModalOpen(true)}
@@ -4647,7 +4652,7 @@ export default function WorkPlanningPage() {
           // must go back through unpublishing. Whether the job has been STARTED
           // is not known here (the compact payload the board uses carries no
           // tracking), so the server decides that and its refusal is shown.
-          isManuallyAddedJob(selectedJob) ? (
+          selectedJob?.work_plan_day_id && isManuallyAddedJob(selectedJob) ? (
             <Popconfirm
               title="Remove this job from the plan?"
               description="It was added by hand, so nothing is sent back to the pool."
@@ -4685,7 +4690,7 @@ export default function WorkPlanningPage() {
               <Row gutter={16}>
                 <Col span={12}>
                   <Text type="secondary">Equipment</Text>
-                  <div style={{ fontWeight: 600 }}>{selectedJob.equipment?.name || 'N/A'}</div>
+                  <div style={{ fontWeight: 600 }}>{selectedJob.equipment?.name || (selectedJob as any).equipment_name || 'N/A'}</div>
                   <div style={{ fontSize: 12, color: '#8c8c8c' }}>{selectedJob.equipment?.serial_number}</div>
                 </Col>
                 <Col span={12}>
@@ -4814,6 +4819,23 @@ export default function WorkPlanningPage() {
               </Card>
             )}
 
+            {/* A POOL item is not on a plan: its id is a SAP order / defect id, so
+                every control below wrote to whichever plan job shared that number
+                (audit 2026-12-12). From the pool this window is read-only. */}
+            {/* "Check found OK" — an inspection defect, from the pool or on a day. */}
+            <FoundOkButton defect={(selectedJob as any).defect}
+              onDone={() => {
+                queryClient.invalidateQueries({ queryKey: ['available-jobs'] });
+                queryClient.invalidateQueries({ queryKey: ['defects'] });
+                queryClient.invalidateQueries({ queryKey: ['work-plans'] });
+                setJobDetailsModalOpen(false);
+                setSelectedJob(null);
+              }} />
+            {!selectedJob.work_plan_day_id && (
+              <Alert type="info" showIcon style={{ marginBottom: 16 }}
+                message={t('job_details.in_pool', 'In the job pool — drag it onto a day to plan it, then open it there to change it.')} />
+            )}
+            {selectedJob.work_plan_day_id && (<>
             {/* Crew C: a supervisor's waiting request — approve / refuse here. */}
             <CrewRequestBanner
               requests={(pendingCrewData || []).filter((r) => r.work_plan_job_id === selectedJob.id)}
@@ -5125,8 +5147,9 @@ export default function WorkPlanningPage() {
                     if (val !== (selectedJob.notes || '') && currentPlan) {
                       workPlansApi.updateJob(currentPlan.id, selectedJob.id, { notes: val } as any).then(() => {
                         message.success('Notes saved');
+                        setSelectedJob((prev) => prev ? { ...prev, notes: val } : prev);
                         queryClient.invalidateQueries({ queryKey: ['work-plans'] });
-                      });
+                      }).catch((err: any) => message.error(err?.response?.data?.message || 'Failed to save notes'));
                     }
                   }}
                   style={{ marginTop: 4 }}
@@ -5137,6 +5160,8 @@ export default function WorkPlanningPage() {
                 </div>
               )}
             </Card>
+
+            </>)}
 
             {/* Defect Info */}
             {selectedJob.job_type === 'defect' && selectedJob.defect && (
@@ -5160,7 +5185,7 @@ export default function WorkPlanningPage() {
             {/* Ali, 2026-09-10: a job typed before the order existed can be
                 joined to it here. Linking MOVES the notes and photos onto the
                 order number — a bare rename used to orphan them. */}
-            {currentPlan && (
+            {currentPlan && selectedJob.work_plan_day_id && (
               <LinkSapOrder
                 planId={currentPlan.id}
                 jobId={selectedJob.id}
@@ -5172,12 +5197,14 @@ export default function WorkPlanningPage() {
             {/* The operations inside the order: SAP's, and Ali's own.
                 Ali, 2026-09-11: "how i can added or see operations?" — the phone
                 had them and this board did not. */}
+            {selectedJob.work_plan_day_id && (<>
             <JobOperations jobId={selectedJob.id} planId={currentPlan?.id} />
 
             <JobAttachments
               jobId={selectedJob.id}
               planId={currentPlan?.id}
             />
+            </>)}
 
             {/* Timing */}
             <Row gutter={16}>
@@ -5203,7 +5230,9 @@ export default function WorkPlanningPage() {
                   <Text type="secondary">Berth</Text>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                     <span style={{ fontWeight: 600 }}>{selectedJob.berth?.toUpperCase() || 'Both'}</span>
-                    {isDraft && selectedJob.berth !== 'both' && (
+                    {/* Only a job ON a day: a pool item's id is a SAP order / defect id,
+                        not a plan job's, so the PUT went to the wrong row (2026-12-12). */}
+                    {isDraft && selectedJob.work_plan_day_id && selectedJob.berth !== 'both' && (
                       <Tooltip title={`Transfer to ${selectedJob.berth === 'east' ? 'West' : 'East'}`}>
                         <Button
                           type="link"
@@ -5217,7 +5246,7 @@ export default function WorkPlanningPage() {
                               message.success(`Transferred to ${newBerth.toUpperCase()}`);
                               queryClient.invalidateQueries({ queryKey: ['work-plans'] });
                               setSelectedJob({ ...selectedJob, berth: newBerth });
-                            }).catch(() => message.error('Failed to transfer'));
+                            }).catch((err: any) => message.error(err?.response?.data?.message || 'Failed to transfer'));
                           }}
                         >
                           {selectedJob.berth === 'east' ? '→ West' : '→ East'}
@@ -5231,7 +5260,7 @@ export default function WorkPlanningPage() {
 
             {/* Jobs A (Ali, 2026-12-04): move without dragging — the iPad's long
                 drag across a narrow column often misses. Draft only, like the drag. */}
-            {isDraft && currentPlan && (
+            {isDraft && currentPlan && selectedJob.work_plan_day_id && (
               <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginTop: 12, flexWrap: 'wrap' }}>
                 <Text type="secondary">{t('move_undo.move_to')}</Text>
                 <Select
@@ -5241,8 +5270,10 @@ export default function WorkPlanningPage() {
                   loading={moveMutation.isPending}
                   onChange={(dayId: number) => {
                     if (dayId === selectedJob.work_plan_day_id) return;
-                    moveMutation.mutate({ planId: currentPlan.id, jobId: selectedJob.id, targetDayId: dayId });
-                    setSelectedJob({ ...selectedJob, work_plan_day_id: dayId });
+                    // Show the new day only once the server agreed (a refusal kept the old one).
+                    moveMutation.mutate({ planId: currentPlan.id, jobId: selectedJob.id, targetDayId: dayId }, {
+                      onSuccess: () => setSelectedJob((prev) => prev ? { ...prev, work_plan_day_id: dayId } : prev),
+                    });
                   }}
                   options={[...(currentPlan.days || [])]
                     .sort((a: any, b: any) => a.date.localeCompare(b.date))
@@ -5273,8 +5304,13 @@ export default function WorkPlanningPage() {
             )}
 
 
-            {/* Mark Complete */}
+            {/* Mark Complete — only for a job ON a day (a pool item's id is not a
+                plan job's id), and not again once it is done (2026-12-12). */}
+            {selectedJob.work_plan_day_id && (
             <div style={{ marginTop: 16, display: 'flex', gap: 8 }}>
+              {selectedJob.tracking_status === 'completed' ? (
+                <Tag color="success" style={{ fontSize: 13, padding: '4px 10px' }}>✓ {t('status.completed', 'Completed')}</Tag>
+              ) : (
               <Popconfirm
                 title="Mark this job as completed?"
                 description={selectedJob.defect ? 'This will also resolve the linked defect.' : undefined}
@@ -5298,7 +5334,9 @@ export default function WorkPlanningPage() {
                   Mark Complete
                 </Button>
               </Popconfirm>
+              )}
             </div>
+            )}
           </div>
         )}
       </Modal>

@@ -170,6 +170,67 @@ def close_defect(defect_id):
     }), 200
 
 
+FOUND_OK_NOTE = "Checked — found OK"
+
+
+@bp.route('/<int:defect_id>/found-ok', methods=['POST'])
+@jwt_required()
+@role_required('admin', 'engineer')
+def defect_found_ok(defect_id):
+    """"Check found OK" (Ali, 2026-12-12) for a defect an inspection found.
+
+    "sometimes we are busy so the inspection finding take time for the repair so
+    we repair without noticing that it is a defect from inspection, so when i press
+    it it considered done." His choices: the defect is CLOSED in one press (not
+    left 'resolved'), an optional note is added to the fixed one, admins AND
+    engineers may press it. A job on a plan for this defect is marked done too,
+    so the board shows the green tick and nobody is sent to repair it again.
+
+    Body: {"note": "optional words"}.
+    """
+    import unicodedata
+    from app.models import WorkPlanJob
+
+    user = get_current_user()
+    defect = db.session.get(Defect, defect_id)
+    if not defect:
+        raise NotFoundError(f"Defect with ID {defect_id} not found")
+    if not defect.inspection_id:
+        raise ValidationError("Only a defect found by an inspection can be checked as found OK")
+    if defect.status in ('closed', 'false_alarm'):
+        raise ValidationError("This defect is already closed")
+
+    data = request.get_json(silent=True) or {}
+    extra = unicodedata.normalize('NFC', str(data.get('note') or '')).strip()[:500]
+    note = f"{FOUND_OK_NOTE}: {extra}" if extra else FOUND_OK_NOTE
+    now = datetime.utcnow()
+
+    defect.status = 'closed'
+    defect.resolved_at = defect.resolved_at or now
+    defect.resolution_notes = note
+
+    from app.api.work_plan_tracking import create_log_entry, get_or_create_tracking
+    jobs_done = 0
+    for job in WorkPlanJob.query.filter_by(defect_id=defect.id).all():
+        tracking = get_or_create_tracking(job.id)
+        if tracking.status == 'completed':
+            continue
+        tracking.started_at = tracking.started_at or now
+        tracking.status = 'completed'
+        tracking.completed_at = now
+        tracking.work_notes = note
+        create_log_entry(job.id, user.id, 'completed', {'found_ok': True, 'defect_id': defect.id})
+        jobs_done += 1
+
+    db.session.commit()
+    return jsonify({
+        'status': 'success',
+        'message': 'Defect closed: checked, found OK',
+        'jobs_done': jobs_done,
+        'defect': defect.to_dict(),
+    }), 200
+
+
 @bp.route('/<int:defect_id>/assign-specialist', methods=['POST'])
 @jwt_required()
 @role_required('admin', 'engineer')

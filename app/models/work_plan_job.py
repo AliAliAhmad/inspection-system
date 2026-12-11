@@ -230,6 +230,12 @@ class WorkPlanJob(db.Model):
                 'sap_order_number': self.sap_order_number,
                 'sap_order_type': self.sap_order_type,
                 'is_manual': is_manually_added(self),
+                # So the board can SHOW a finished job (Mark Complete looked dead without it).
+                'tracking_status': self.tracking.status if self.tracking else None,
+                # Every real day is compact (> 10 jobs): without these, Job Details
+                # showed no materials and could not remove them (audit 2026-12-12).
+                # Already eager-loaded with the plan, so no extra query.
+                'materials': [m.to_dict(language) for m in self.materials],
                 'description': self.description,
                 'overdue_value': self.overdue_value,
                 'overdue_unit': self.overdue_unit,
@@ -281,6 +287,7 @@ class WorkPlanJob(db.Model):
             'sap_order_number': self.sap_order_number,
             'sap_order_type': self.sap_order_type,
             'is_manual': is_manually_added(self),
+            'tracking_status': self.tracking.status if self.tracking else None,
             'description': self.description,
             'cycle_id': self.cycle_id,
             'cycle': self.cycle.to_dict(language) if self.cycle else None,
