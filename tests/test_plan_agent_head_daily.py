@@ -227,3 +227,36 @@ def test_ai_written_words_lose_links_addresses_and_phone_numbers(client, db_sess
     run = daily.run_daily(today=TODAY)
     assert "0770" not in run.report_en and "evil.example" not in run.report_en
     assert "the AI says:" in run.report_en and "[number removed]" in run.report_en
+
+
+def _catch_telegram(monkeypatch, admin_user):
+    """Every Telegram message the run would send, as text."""
+    sent = []
+
+    class _Client:
+        def send_message(self, chat_id, text, *a, **k):
+            sent.append(text)
+
+    monkeypatch.setattr("app.services.telegram.ask.recipients", lambda: [(admin_user, 1)])
+    monkeypatch.setattr("app.services.telegram.client.TelegramClient", _Client)
+    return sent
+
+
+def test_the_ais_own_words_stay_in_the_app_not_telegram(client, db_session, admin_user, ai_on,
+                                                        monkeypatch):
+    """Ali, 2026-12-11: "now only app". The AI's note and reasons are shown in the
+    app; Telegram gets only the facts the code wrote."""
+    plan, days = _week(admin_user)
+    job = _job(days[3], "7001")
+    _use(monkeypatch, FakeAI(
+        _turn(_call("move_job", job_id=job.id, to_date=days[2].date.isoformat(),
+                    reason="SECRET-REASON join the work.")),
+        _turn(_call("planner_note", english="SECRET-NOTE moved one.", arabic="ملاحظة-سرية")),
+        _done()))
+    sent = _catch_telegram(monkeypatch, admin_user)
+    run = daily.run_daily(today=TODAY)
+
+    assert "SECRET-REASON" in run.report_en and "SECRET-NOTE" in run.report_en, "the app keeps them"
+    assert sent, "the morning check still tells Telegram"
+    assert all("SECRET" not in text and "ملاحظة-سرية" not in text for text in sent)
+    assert any(f"AI moved job #{job.id}" in text and "in the app" in text for text in sent)

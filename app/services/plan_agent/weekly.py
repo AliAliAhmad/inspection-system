@@ -244,6 +244,7 @@ def execute_weekly(run_id):
         allowed = known_order_numbers(plan)
         advice["note_en"] = clean_ai_text(advice["note_en"], 1500, allowed)
         advice["note_ar"] = clean_ai_text(advice["note_ar"], 1500, allowed)
+        phone_en, phone_ar = report_en, report_ar  # Telegram: no AI words (Ali: app only)
         if advice["note_en"]:
             report_en += "\n\nPlanner's note (written by the AI, not checked by a person):\n" + advice["note_en"]
         if advice["note_ar"]:
@@ -258,6 +259,8 @@ def execute_weekly(run_id):
             "المخطِّط الآلي: تم تخطيط الأسبوع",
             report_ar,
             plan_id=plan.id,
+            telegram_en=phone_en,
+            telegram_ar=phone_ar,
         )
         logger.info("plan agent weekly run %s done: %s", run.id, facts)
         return run

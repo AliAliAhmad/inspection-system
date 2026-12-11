@@ -389,8 +389,9 @@ def _tell_rippled(chain, crews_before, target_plan):
     return len(told)
 
 
-def daily_report(for_date, facts, allowed=()):
-    """(english, arabic). Pure."""
+def daily_report(for_date, facts, allowed=(), ai_words=True):
+    """(english, arabic). Pure. `ai_words=False` leaves out the AI's own reasons
+    (the Telegram copy — Ali: the AI's words stay in the app)."""
     day = for_date.strftime("%d %b %Y")
     en = [f"AI planner — morning check for {day}"]
     ar = [f"المخطِّط الآلي — فحص الصباح ليوم {day}"]
@@ -444,16 +445,19 @@ def daily_report(for_date, facts, allowed=()):
         ar.append(f"{gap['job']}: {gap['out']} غائب اليوم ولم يوجد رجل متاح من الفريق — أضف أحداً.")
     head = facts.get("head") or {}
     for change in head.get("changes") or []:
-        if change["kind"] == "move":
+        if ai_words:
             why = clean_ai_text(change["reason"], 300, allowed)
-            en.append(f"AI moved job #{change['job_id']} to {change['date']} — the AI says: {why}")
-            ar.append(f"نقل الذكاء الاصطناعي العمل #{change['job_id']} إلى {change['date']} — يقول الذكاء الاصطناعي: {why}")
+            why_en, why_ar = f" — the AI says: {why}", f" — يقول الذكاء الاصطناعي: {why}"
+        else:
+            why_en, why_ar = " — the reason is in the app.", " — السبب في التطبيق."
+        if change["kind"] == "move":
+            en.append(f"AI moved job #{change['job_id']} to {change['date']}{why_en}")
+            ar.append(f"نقل الذكاء الاصطناعي العمل #{change['job_id']} إلى {change['date']}{why_ar}")
         else:
             crew_en = "" if change.get("crew") else " — NO CREW could be found, add men"
-            why = clean_ai_text(change["reason"], 300, allowed)
-            en.append(f"AI planned order {change['order']} on {change['date']}{crew_en} — the AI says: {why}")
+            en.append(f"AI planned order {change['order']} on {change['date']}{crew_en}{why_en}")
             crew_ar = "" if change.get("crew") else " — لم يوجد فريق، أضف رجالاً"
-            ar.append(f"خطّط الذكاء الاصطناعي الأمر {change['order']} يوم {change['date']}{crew_ar} — يقول الذكاء الاصطناعي: {why}")
+            ar.append(f"خطّط الذكاء الاصطناعي الأمر {change['order']} يوم {change['date']}{crew_ar}{why_ar}")
     if head.get("used") and head.get("why_off"):
         en.append(f"The AI stopped early ({head['why_off']}); the changes above stand and can be undone.")
         ar.append(f"توقف الذكاء الاصطناعي مبكراً ({head['why_off']})؛ التغييرات أعلاه باقية ويمكن التراجع عنها.")
@@ -585,6 +589,7 @@ def run_daily(today=None, triggered_by_id=None):
             facts["sent_to_pool"] = sum(1 for step in rippled if step.get("to") == "box")
         allowed = known_order_numbers(target_plan) if target_day is not None else set()
         report_en, report_ar = daily_report(today, facts, allowed)
+        phone_en, phone_ar = daily_report(today, facts, ai_words=False)
         note_en = clean_ai_text(note_en, 1500, allowed)
         note_ar = clean_ai_text(note_ar, 1500, allowed)
         if target_day is not None and note_en:
@@ -605,6 +610,8 @@ def run_daily(today=None, triggered_by_id=None):
                 "المخطِّط الآلي: فحص الصباح",
                 report_ar,
                 plan_id=plan_id,
+                telegram_en=phone_en,
+                telegram_ar=phone_ar,
             )
         logger.info("plan agent daily run %s done: %s", run_id, facts)
         return run

@@ -116,8 +116,13 @@ def weekly_report(week_start, facts):
     return "\n".join(en), "\n".join(ar)
 
 
-def send_to_planners(title_en, body_en, title_ar, body_ar, plan_id=None):
-    """In-app notice to every active planner + Telegram to those it can reach."""
+def send_to_planners(title_en, body_en, title_ar, body_ar, plan_id=None,
+                     telegram_en=None, telegram_ar=None):
+    """In-app notice to every active planner + Telegram to those it can reach.
+
+    Ali, 2026-12-11 ("now only app"): the AI's OWN words (its note, its reasons)
+    stay in the app. Telegram gets `telegram_en` / `telegram_ar` when given — the
+    facts the code wrote, without the AI's free text."""
     from app.services.notification_service import NotificationService
 
     planners = User.query.filter(
@@ -147,7 +152,10 @@ def send_to_planners(title_en, body_en, title_ar, body_ar, plan_id=None):
         client = TelegramClient()
         for user, chat_id in recipients():
             arabic = (getattr(user, "language", None) or "en") == "ar"
-            client.send_message(chat_id, body_ar if arabic else body_en)
+            if arabic:
+                client.send_message(chat_id, telegram_ar if telegram_ar is not None else body_ar)
+            else:
+                client.send_message(chat_id, telegram_en if telegram_en is not None else body_en)
     except Exception:
         logger.warning("plan agent: Telegram report failed", exc_info=True)
     return len(planners)

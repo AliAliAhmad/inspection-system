@@ -174,3 +174,5 @@ Answer the two questions at the top of this file (a one-word answer each is enou
   (a number could hide across a line break); a date is kept only if it is a DAY OF THIS PLAN (its digits
   are in the allowed set), never by shape. 3 asserts. Suite 1976 passed. Still recommended to Ali: send the
   AI's free-text note to the app only, not Telegram (his decision pending).
+
+- 2026-12-11: Ali chose "app only" — AI note + reasons never go to Telegram; 2 tests (fail when broken). Suite 1978 passed.

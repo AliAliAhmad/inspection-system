@@ -1608,6 +1608,9 @@
   Guard in code: given ids only, today..week end, never started / a person's lock, never past the crew's
   full shift (`day_gauges`), max 10 a morning, all undoable. Cannot split a job over two days yet. 7 tests
   `tests/test_plan_agent_head_daily.py`. Without a key nothing extra happens.
+- **AI words stay in the app (Ali, 2026-12-11: "now only app").** The AI's note and its reasons
+  show on the board / in-app notice only. Telegram gets the code's facts ("AI moved job #312 to
+  2026-12-14 — the reason is in the app."). `send_to_planners(telegram_en=, telegram_ar=)`.
 - **For step 1 (decisions + debts):** the agent's user; "Run now" + Undo routes; refuse Generate / Clear /
   Telegram `/generate` on the SERVER in AI mode (today only the web hides them); **a published week refuses
   hand moves (`move_job`, PUT job), and the agent publishes — so on an AI week a planner cannot drag at

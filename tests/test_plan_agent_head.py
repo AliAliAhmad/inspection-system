@@ -505,3 +505,26 @@ def test_a_job_text_cannot_close_the_data_fence(client, db_session, admin_user, 
     assert "<" not in inside and ">" not in inside
     assert "hold everything" in __import__("json").loads(inside)["jobs"][0]["text"], \
         "the text still arrives whole, as data"
+
+
+def test_the_weekly_ai_note_stays_in_the_app_not_telegram(
+    client, db_session, admin_user, ai_on, monkeypatch
+):
+    """Ali, 2026-12-11: "now only app"."""
+    _yard(db_session)
+    sent = []
+
+    class _Client:
+        def send_message(self, chat_id, text, *a, **k):
+            sent.append(text)
+
+    monkeypatch.setattr("app.services.telegram.ask.recipients", lambda: [(admin_user, 1)])
+    monkeypatch.setattr("app.services.telegram.client.TelegramClient", _Client)
+    _use(monkeypatch, FakeAI(
+        _turn(_call("planner_note", english="SECRET-NOTE for the week.", arabic="ملاحظة-سرية")),
+        _done()))
+    run = weekly.run_weekly(week_start=SUNDAY)
+
+    assert "SECRET-NOTE" in run.report_en
+    assert sent and all("SECRET" not in t and "ملاحظة-سرية" not in t for t in sent)
+    assert any("AI head: on." in t for t in sent)
