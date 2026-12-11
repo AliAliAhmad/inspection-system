@@ -255,7 +255,7 @@ def _undo_swap(action, plan, result):
     result["swaps_undone"] = result.get("swaps_undone", 0) + 1
 
 
-_UNDO = {"swap": _undo_swap, "fleet_rule": _undo_fleet_rule, "publish": _undo_publish, "generate": _undo_generate, "star": _undo_star,
+_UNDO = {"place": _undo_generate, "swap": _undo_swap, "fleet_rule": _undo_fleet_rule, "publish": _undo_publish, "generate": _undo_generate, "star": _undo_star,
          "move": _undo_move, "carry": _undo_carry}
 
 

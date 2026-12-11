@@ -144,3 +144,15 @@ Answer the two questions at the top of this file (a one-word answer each is enou
     call). Could be reported later if Ali wants.
   - Not done: leftovers 2 (urgent orders with no day) and 3 (parts arrived). Both PLACE new work on a
     live week; they need the same care as tonight's review. Left for the next session.
+- **2026-12-11 (day, Ali: "continue to have fully smart AI planner") — the AI head in the morning check.**
+  `app/services/plan_agent/head_daily.py` `advise_day()`, called by `run_daily()` after the rule steps.
+  Tools: `move_job` (a not-started job to another day this week), `place_order` (an open pool order onto
+  a day this week: urgent work, parts arrived), `planner_note`. Guard in code: only jobs/orders it was
+  given, only today..end of week, never started, never a person's lock, never past the crew's FULL shift
+  (men x 8 h, from `day_gauges`), max 10 changes a morning, each change in the ledger (Undo: moves back,
+  placed jobs purged + order back to pending). A half-finished morning KEEPS its checked changes and the
+  report says it stopped early. A placed job no crew could take is named "NO CREW". 7 tests.
+  - Known limit: a job too big for one crew-day (e.g. a reach-stacker service, 24 man-hours vs a 2-man
+    day of 16) is refused — the morning AI cannot split across two days yet (`place_split` exists).
+  - This covers step 4's leftovers 2 + 3 (urgent orders, parts arrived) through the AI, not by fixed rule:
+    without an AI key, nothing is placed in the morning.

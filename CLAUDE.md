@@ -1603,6 +1603,11 @@
   slid / pooled jobs are told; no order planned twice across the week boundary; a fleet-check error can
   never withdraw a published week. **Real-hours learning must leave out `closed_by: day_close` rows**
   ("Done" stores the estimate as actual hours).
+- **AI in the morning check BUILT (night branch, 2026-12-11).** `plan_agent/head_daily.py`: after the rules,
+  the AI may `move_job` (not started, this week), `place_order` (pool order, this week), `planner_note`.
+  Guard in code: given ids only, today..week end, never started / a person's lock, never past the crew's
+  full shift (`day_gauges`), max 10 a morning, all undoable. Cannot split a job over two days yet. 7 tests
+  `tests/test_plan_agent_head_daily.py`. Without a key nothing extra happens.
 - **For step 1 (decisions + debts):** the agent's user; "Run now" + Undo routes; refuse Generate / Clear /
   Telegram `/generate` on the SERVER in AI mode (today only the web hides them); **a published week refuses
   hand moves (`move_job`, PUT job), and the agent publishes — so on an AI week a planner cannot drag at

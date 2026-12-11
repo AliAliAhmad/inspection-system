@@ -441,6 +441,19 @@ def daily_report(for_date, facts):
         en.append(f"{gap['job']}: {gap['out']} is away today and NO free man of the team was found "
                   "— add someone.")
         ar.append(f"{gap['job']}: {gap['out']} غائب اليوم ولم يوجد رجل متاح من الفريق — أضف أحداً.")
+    head = facts.get("head") or {}
+    for change in head.get("changes") or []:
+        if change["kind"] == "move":
+            en.append(f"AI moved job #{change['job_id']} to {change['date']}: {change['reason']}")
+            ar.append(f"نقل الذكاء الاصطناعي العمل #{change['job_id']} إلى {change['date']}: {change['reason']}")
+        else:
+            crew_en = "" if change.get("crew") else " — NO CREW could be found, add men"
+            en.append(f"AI planned order {change['order']} on {change['date']}: {change['reason']}{crew_en}")
+            crew_ar = "" if change.get("crew") else " — لم يوجد فريق، أضف رجالاً"
+            ar.append(f"خطّط الذكاء الاصطناعي الأمر {change['order']} يوم {change['date']}: {change['reason']}{crew_ar}")
+    if head.get("used") and head.get("why_off"):
+        en.append(f"The AI stopped early ({head['why_off']}); the changes above stand and can be undone.")
+        ar.append(f"توقف الذكاء الاصطناعي مبكراً ({head['why_off']})؛ التغييرات أعلاه باقية ويمكن التراجع عنها.")
     if facts.get("sent_to_pool"):
         en.append(f"{facts['sent_to_pool']} of those went back to the POOL (no day had room) — "
                   "their crews were told.")
@@ -508,6 +521,7 @@ def run_daily(today=None, triggered_by_id=None):
         crews_before = {j.id: [a.user_id for a in j.assignments]
                         for d in (target_plan.days if target_plan else []) for j in d.jobs}
         placed, rippled = [], []
+        note_en = note_ar = ""
         for job in sorted(jobs, key=lambda j: j.id):
             facts["looked_at"] += 1
             truth = day_truth(job, closed)
@@ -553,15 +567,30 @@ def run_daily(today=None, triggered_by_id=None):
 
         if target_day is not None:
             facts["swapped"], facts["left_short"] = swap_away_men(run, target_day, shield)
+            # The AI head looks at the rest of the week (never raises; no key = nothing).
+            from app.services.plan_agent.head_daily import advise_day
+
+            advice = advise_day(run, target_plan, today)
+            facts["head"] = {"used": advice["used"], "why_off": advice["why_off"],
+                             "changes": advice["changes"], "tokens": advice["tokens"]}
+            note_en, note_ar = advice["note_en"], advice["note_ar"]
+            run = db.session.get(PlanAgentRun, run_id)
+            run.head_used = advice["used"]
+            db.session.commit()
             facts["told"] = _tell_crews(placed, target_day)
             facts["told"] += _tell_rippled(rippled, crews_before, target_plan)
             facts["sent_to_pool"] = sum(1 for step in rippled if step.get("to") == "box")
         report_en, report_ar = daily_report(today, facts)
+        if target_day is not None and note_en:
+            report_en += "\n\nPlanner's note (written by the AI, not checked by a person):\n" + note_en
+        if target_day is not None and note_ar:
+            report_ar += "\n\nملاحظة المخطِّط (كتبها الذكاء الاصطناعي ولم يراجعها شخص):\n" + note_ar
         run = db.session.get(PlanAgentRun, run_id)
         ledger.finish(
             run, "done", report_en=report_en, report_ar=report_ar, summary=facts
         )
-        if placed or facts["no_target"] or facts.get("swapped") or facts.get("left_short"):
+        if (placed or facts["no_target"] or facts.get("swapped") or facts.get("left_short")
+                or (facts.get("head") or {}).get("changes")):
             from app.services.plan_agent.report import send_to_planners
 
             send_to_planners(

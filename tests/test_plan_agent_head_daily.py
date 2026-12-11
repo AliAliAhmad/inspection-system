@@ -1,0 +1,180 @@
+"""The AI head in the morning check (2026-12-11), tested with a fake AI.
+
+After the rules move yesterday's work, the head may move a not-started job
+within the week, place an open order from the pool, and leave a note. The
+guard — not the model — decides what is allowed.
+"""
+
+from datetime import datetime, timedelta
+
+import pytest
+
+from app.extensions import db
+from app.models import (SAPWorkOrder, WorkPlan, WorkPlanAssignment, WorkPlanDay, WorkPlanJob,
+                        WorkPlanJobTracking)
+from app.services.plan_agent import brain, daily
+from app.services.plan_agent.mode import set_mode
+from tests.conftest import get_auth_header
+from tests.test_generator_assignment import MONDAY, _machine, _order, _rule, _user
+from tests.test_plan_agent_head import FakeAI, _call, _done, _turn
+
+SUNDAY = MONDAY - timedelta(days=1)
+TODAY = MONDAY
+
+
+@pytest.fixture
+def ai_on(app, db_session, admin_user, monkeypatch):
+    old = app.config.get("PLAN_AGENT_ENABLED")
+    app.config["PLAN_AGENT_ENABLED"] = True
+    set_mode("ai", admin_user.id)
+    db.session.commit()
+    monkeypatch.setattr("app.services.plan_agent.weekly.orders_waiting_for_parts",
+                        lambda now=None: (set(), True))
+    monkeypatch.setattr("app.services.plan_agent.head.machines_down", lambda: None)
+    yield
+    app.config["PLAN_AGENT_ENABLED"] = old
+
+
+def _week(admin_user):
+    plan = WorkPlan(week_start=SUNDAY, week_end=SUNDAY + timedelta(days=6), status="published",
+                    created_by_id=admin_user.id)
+    db.session.add(plan)
+    db.session.flush()
+    days = [WorkPlanDay(work_plan_id=plan.id, date=SUNDAY + timedelta(days=i)) for i in range(7)]
+    db.session.add_all(days)
+    db.session.commit()
+    return plan, days
+
+
+def _job(day, order, hours=4.5, **extra):
+    job = WorkPlanJob(work_plan_day_id=day.id, job_type="pm", berth="west",
+                      description="250HR SERVICE", estimated_hours=hours,
+                      sap_order_number=order, **extra)
+    db.session.add(job)
+    db.session.commit()
+    return job
+
+
+def _use(monkeypatch, fake):
+    monkeypatch.setattr(brain, "make_client", lambda: fake)
+
+
+def _admin(client):
+    return get_auth_header(client, "admin@test.com", "admin123")
+
+
+def test_the_head_moves_a_job_and_its_note_reaches_the_report(client, db_session, admin_user,
+                                                              ai_on, monkeypatch):
+    plan, days = _week(admin_user)
+    job = _job(days[3], "7001")
+    _use(monkeypatch, FakeAI(
+        _turn(_call("move_job", job_id=job.id, to_date=days[2].date.isoformat(),
+                    reason="Join it with the other work on this machine.")),
+        _turn(_call("planner_note", english="Moved one job a day earlier.",
+                    arabic="نقلت عملاً واحداً يوماً أبكر.")),
+        _done()))
+    run = daily.run_daily(today=TODAY)
+    db.session.refresh(job)
+    assert job.work_plan_day_id == days[2].id and run.head_used is True
+    assert "AI moved job #" in run.report_en and "Moved one job a day earlier." in run.report_en
+    assert "نقل الذكاء الاصطناعي" in run.report_ar
+
+
+def test_the_head_places_an_open_order_from_the_pool(client, db_session, admin_user, ai_on,
+                                                     monkeypatch):
+    plan, days = _week(admin_user)
+    _rule(db_session, "west", "defect_mech", [_user(db_session, "Ali"), _user(db_session, "Zaid")])
+    _order(db_session, _machine(db_session, "RS300", "RS"), "7100", priority="urgent",
+           job_type="corrective", activity="COM", hours=3, description="Hydraulic leak")
+    fake = FakeAI(_turn(_call("place_order", order_number="7100", date=days[1].date.isoformat(),
+                              reason="Urgent breakdown.")), _done())
+    _use(monkeypatch, fake)
+    run = daily.run_daily(today=TODAY)
+    placed = WorkPlanJob.query.filter_by(sap_order_number="7100").one()
+    assert placed.work_plan_day_id == days[1].id and placed.assignments
+    assert SAPWorkOrder.query.filter_by(order_number="7100").one().status == "scheduled"
+    assert '"order_number": "7100"' in fake.requests[0]["messages"][0]["content"]
+    r = client.post(f"/api/work-plans/agent-runs/{run.id}/undo", headers=_admin(client))
+    assert r.status_code == 200, r.get_json()
+    assert WorkPlanJob.query.filter_by(sap_order_number="7100").count() == 0
+    assert SAPWorkOrder.query.filter_by(order_number="7100").one().status == "pending"
+
+
+def test_a_started_job_a_locked_job_and_a_past_day_are_refused(client, db_session, admin_user,
+                                                               ai_on, monkeypatch):
+    plan, days = _week(admin_user)
+    started, locked, free = _job(days[2], "7001"), _job(days[2], "7002", locked=True), _job(days[2], "7003")
+    db.session.add(WorkPlanJobTracking(work_plan_job_id=started.id, status="in_progress",
+                                       started_at=datetime.utcnow()))
+    db.session.commit()
+    to = days[4].date.isoformat()
+    fake = FakeAI(_turn(_call("move_job", job_id=started.id, to_date=to, reason="x"),
+                        _call("move_job", job_id=locked.id, to_date=to, reason="x"),
+                        _call("move_job", job_id=free.id, to_date=SUNDAY.isoformat(), reason="x"),
+                        _call("move_job", job_id=99999, to_date=to, reason="x"),
+                        _call("place_order", order_number="0000", date=to, reason="x")),
+                  _done())
+    _use(monkeypatch, fake)
+    daily.run_daily(today=TODAY)
+    answers = fake.results(0)
+    assert [a.get("is_error") for a in answers] == [True] * 5
+    assert "started" in answers[0]["content"] and "locked" in answers[1]["content"]
+    assert "not a day of this week" in answers[2]["content"]
+    for job in (started, locked, free):
+        db.session.refresh(job)
+        assert job.work_plan_day_id == days[2].id
+
+
+def test_a_move_that_would_pass_the_crews_full_shift_is_refused(client, db_session, admin_user,
+                                                                ai_on, monkeypatch):
+    ali, zaid = _user(db_session, "Ali"), _user(db_session, "Zaid")
+    _rule(db_session, "west", "regular_pm", [ali, zaid])          # 2 men: full shift 16 man-hours
+    plan, days = _week(admin_user)
+    _job(days[3], "7001", hours=7)                                # 14 man-hours already there
+    mover = _job(days[2], "7002", hours=4)                        # +8 would be 22 > 16
+    fake = FakeAI(_turn(_call("move_job", job_id=mover.id, to_date=days[3].date.isoformat(),
+                              reason="x")), _done())
+    _use(monkeypatch, fake)
+    daily.run_daily(today=TODAY)
+    db.session.refresh(mover)
+    assert mover.work_plan_day_id == days[2].id
+    assert "no room" in fake.results(0)[0]["content"]
+
+
+def test_changes_are_capped_each_morning(client, db_session, admin_user, ai_on, monkeypatch):
+    from app.services.plan_agent import head_daily
+    plan, days = _week(admin_user)
+    jobs = [_job(days[2], str(7000 + i)) for i in range(head_daily.MAX_CHANGES + 2)]
+    to = days[5].date.isoformat()
+    fake = FakeAI(_turn(*[_call("move_job", job_id=j.id, to_date=to, reason="x") for j in jobs]),
+                  _done())
+    _use(monkeypatch, fake)
+    daily.run_daily(today=TODAY)
+    moved = WorkPlanJob.query.filter_by(work_plan_day_id=days[5].id).count()
+    assert moved == head_daily.MAX_CHANGES
+
+
+def test_without_a_key_the_morning_check_runs_on_rules_only(client, db_session, admin_user, ai_on,
+                                                            monkeypatch):
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    plan, days = _week(admin_user)
+    job = _job(days[3], "7001")
+    run = daily.run_daily(today=TODAY)
+    db.session.refresh(job)
+    assert run.status == "done" and run.head_used is False
+    assert job.work_plan_day_id == days[3].id
+
+
+def test_a_job_too_big_for_one_day_is_refused_not_squeezed(client, db_session, admin_user, ai_on,
+                                                           monkeypatch):
+    """A reach-stacker service is priced 12 h x 2 men = 24 man-hours; a 2-man
+    crew's whole day is 16. The guard refuses it rather than overfill the day."""
+    plan, days = _week(admin_user)
+    _rule(db_session, "west", "regular_pm", [_user(db_session, "Ali"), _user(db_session, "Zaid")])
+    _order(db_session, _machine(db_session, "RS301", "RS"), "7200", priority="urgent")
+    fake = FakeAI(_turn(_call("place_order", order_number="7200", date=days[1].date.isoformat(),
+                              reason="Urgent.")), _done())
+    _use(monkeypatch, fake)
+    daily.run_daily(today=TODAY)
+    assert WorkPlanJob.query.filter_by(sap_order_number="7200").count() == 0
+    assert "no room" in fake.results(0)[0]["content"]
