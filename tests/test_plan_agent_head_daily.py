@@ -260,3 +260,32 @@ def test_the_ais_own_words_stay_in_the_app_not_telegram(client, db_session, admi
     assert sent, "the morning check still tells Telegram"
     assert all("SECRET" not in text and "ملاحظة-سرية" not in text for text in sent)
     assert any(f"AI moved job #{job.id}" in text and "in the app" in text for text in sent)
+
+
+def test_the_cleaner_drops_letter_split_numbers_and_hosts_in_any_script():
+    """Security review #5: a word-by-word allowlist after the patterns."""
+    from app.services.plan_agent.report import clean_ai_text
+
+    known = {"700001896146"}
+    assert clean_ai_text("Call 07a70b123c4567", allowed_numbers=known) == "Call [number removed]"
+    assert clean_ai_text("Visit موقع.عراق now") == "Visit [link removed] now"
+    assert clean_ai_text("Visit evil。example now") == "Visit [link removed] now"
+    assert clean_ai_text("Order 700001896146, then 4.5h e.g. Tue", allowed_numbers=known) == \
+        "Order 700001896146, then 4.5h e.g. Tue"
+
+
+def test_the_ais_reason_is_cleaned_before_it_is_stored(client, db_session, admin_user, ai_on,
+                                                       monkeypatch):
+    """Security review #5: the ledger and the summary hold the cleaned reason, not the raw one."""
+    from app.models.plan_agent import PlanAgentAction
+
+    plan, days = _week(admin_user)
+    job = _job(days[3], "7001")
+    _use(monkeypatch, FakeAI(
+        _turn(_call("move_job", job_id=job.id, to_date=days[2].date.isoformat(),
+                    reason="Call 07701234567 at evil.example")),
+        _done()))
+    run = daily.run_daily(today=TODAY)
+    stored = PlanAgentAction.query.filter_by(run_id=run.id, tool="move").one().reason
+    assert "0770" not in stored and "evil" not in stored
+    assert "0770" not in str(run.summary) and "evil" not in str(run.summary)

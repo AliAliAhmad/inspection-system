@@ -168,6 +168,8 @@ _HOST = re.compile(r"\S*[\w-]\.[A-Za-z]{2,}\S*")
 _SCHEME = re.compile(r"\S*(https?:|www\.)\S*", re.I)
 # 7+ digits with ANYTHING but letters between them ("0770/123/4567" is one number).
 _DIGITS = re.compile(r"\+?\d(?:[^\w\n]*\d){6,}")
+# A dot-like mark (full stop, ideographic full stop) followed by 2+ letters of any script.
+_ANY_HOST = re.compile(r"[.\u3002\uFF0E\uFF61][^\W\d_]{2,}")
 # Disguised dots: "evil[.]com", "evil(.)com", "evil dot com".
 _FAKE_DOT = re.compile(r"\s*(\[\.\]|\(\.\)|\{\.\}|\s+dot\s+)\s*", re.I)
 
@@ -218,4 +220,19 @@ def clean_ai_text(text, limit=400, allowed_numbers=()):
         return "[number removed]"
 
     text = _DIGITS.sub(number, text)
-    return " ".join(text.split())[:limit]
+    # Allowlist pass, word by word (security review #5): the patterns above are a
+    # deny-list and each round found a new disguise. Whatever survived them, a word
+    # is dropped if it still holds 7+ digits in total (letters between them too)
+    # and is not exactly a known number, or a dot-like mark followed by letters of
+    # ANY script (a host name in Arabic or with an ideographic dot).
+    words = []
+    for word in text.split():
+        digits = re.sub(r"\D", "", word)
+        if len(digits) >= 7 and not (digits in allowed and "+" not in word
+                                     and not word.lstrip("([{").startswith("00")):
+            words.append("[number removed]")
+        elif _ANY_HOST.search(word):
+            words.append("[link removed]")
+        else:
+            words.append(word)
+    return " ".join(words)[:limit]

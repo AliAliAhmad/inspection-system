@@ -176,3 +176,5 @@ Answer the two questions at the top of this file (a one-word answer each is enou
   AI's free-text note to the app only, not Telegram (his decision pending).
 
 - 2026-12-11: Ali chose "app only" — AI note + reasons never go to Telegram; 2 tests (fail when broken). Suite 1978 passed.
+
+- 2026-12-12: security review #5 — AI reasons cleaned once at entry (ledger/summary/fleet note hold clean words); word-by-word allowlist (7+ digits in a word unless a known number; dot + letters of any script). 2 tests. Suite 1980 passed. Committed, NOT pushed.

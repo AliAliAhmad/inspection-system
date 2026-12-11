@@ -240,7 +240,16 @@ class _Advice:
             )
         if not reason:
             raise brain.ToolRefused("a reason is required")
-        return order, reason[:300]
+        return order, self._clean(reason)
+
+    def _clean(self, reason):
+        """Clean the AI's reason ONCE, where it enters: the ledger, the summary,
+        the fleet note and the report all hold the cleaned words."""
+        from app.services.plan_agent.report import clean_ai_text, known_order_numbers
+
+        if not hasattr(self, "_allowed"):
+            self._allowed = known_order_numbers(self.plan)
+        return clean_ai_text(reason, 300, self._allowed)
 
     def handle(self, name, data):
         if name == "star_must_do":
@@ -294,7 +303,7 @@ class _Advice:
             from app.services.plan_agent import fleet
 
             kind = str(data.get("equipment_type") or "").strip()
-            reason = str(data.get("reason") or "").strip()[:300]
+            reason = self._clean(str(data.get("reason") or "").strip())
             if not reason:
                 raise brain.ToolRefused("a reason is required")
             if len(self.fleet_rules_set) >= MAX_FLEET_RULES:

@@ -163,7 +163,13 @@ class _Morning:
         from app.services.crew_change import job_has_started
         from app.services.day_ripple import job_cost_man_hours
 
-        reason = str(data.get("reason") or "").strip()[:300]
+        reason = str(data.get("reason") or "").strip()
+        if reason:  # cleaned ONCE, here: the ledger, summary and report hold clean words
+            from app.services.plan_agent.report import clean_ai_text, known_order_numbers
+
+            if not hasattr(self, "_allowed"):
+                self._allowed = known_order_numbers(self.plan)
+            reason = clean_ai_text(reason, 300, self._allowed)
         if name in ("move_job", "place_order") and not reason:
             raise brain.ToolRefused("a reason is required")
 
