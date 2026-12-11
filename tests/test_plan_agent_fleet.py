@@ -260,7 +260,7 @@ def test_the_fleet_migration_adds_only_what_is_missing_and_can_run_twice():
     assert inspector.has_table("fleet_availability_days") and inspector.has_table("plan_agent_fleet_rules")
 
 
-def test_the_history_timer_waits_for_the_server_switch(client, db_session, mail, app):
+def test_the_history_timer_runs_even_with_the_ai_switched_off(client, db_session, mail, app):
     import pathlib
     from app.services.plan_agent.mode import agent_enabled
     _fleet("RS", 2)
@@ -270,4 +270,4 @@ def test_the_history_timer_waits_for_the_server_switch(client, db_session, mail,
               / "app/services/scheduler_service.py").read_text(encoding="utf-8")
     block = source[source.index("def record_fleet_availability"):]
     block = block[:block.index("scheduler.add_job")]
-    assert "if not agent_enabled():" in block
+    assert "agent_enabled" not in block, "Ali, 2026-12-11: build the history now"

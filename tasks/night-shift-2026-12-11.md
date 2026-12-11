@@ -1,7 +1,7 @@
 # Night shift — 2026-12-11 (AI planner, steps 3+)
 
 **Questions for Ali (none of them blocked the night):**
-1. The fleet-history timer writes one row per machine type per day to PRODUCTION. I gated it behind the
+1. ANSWERED 2026-12-11: Ali "yes" — the history builds NOW, AI on or off (gate removed). Was: The fleet-history timer writes one row per machine type per day to PRODUCTION. I gated it behind the
    server switch `PLAN_AGENT_ENABLED` (off), so no history builds until you switch the agent on. Do you
    want it to start building now, in Manual mode? (One line to change.)
 2. The history counts a machine MISSING from the availability mail as available. Is the mail a full list
