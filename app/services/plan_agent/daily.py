@@ -49,7 +49,7 @@ from app.services.plan_agent.day_close import (
     sap_closed_orders,
 )
 from app.services.plan_agent.mode import ai_mode_on, read_settings
-from app.services.plan_agent.report import clean_ai_text
+from app.services.plan_agent.report import clean_ai_text, known_order_numbers
 from app.services.plan_agent.weekly import SUNDAY, agent_author_id
 
 logger = logging.getLogger(__name__)
@@ -445,12 +445,12 @@ def daily_report(for_date, facts):
     head = facts.get("head") or {}
     for change in head.get("changes") or []:
         if change["kind"] == "move":
-            why = clean_ai_text(change["reason"], 300)
+            why = clean_ai_text(change["reason"], 300, facts.get("_allowed", ()))
             en.append(f"AI moved job #{change['job_id']} to {change['date']} — the AI says: {why}")
             ar.append(f"نقل الذكاء الاصطناعي العمل #{change['job_id']} إلى {change['date']} — يقول الذكاء الاصطناعي: {why}")
         else:
             crew_en = "" if change.get("crew") else " — NO CREW could be found, add men"
-            why = clean_ai_text(change["reason"], 300)
+            why = clean_ai_text(change["reason"], 300, facts.get("_allowed", ()))
             en.append(f"AI planned order {change['order']} on {change['date']}{crew_en} — the AI says: {why}")
             crew_ar = "" if change.get("crew") else " — لم يوجد فريق، أضف رجالاً"
             ar.append(f"خطّط الذكاء الاصطناعي الأمر {change['order']} يوم {change['date']}{crew_ar} — يقول الذكاء الاصطناعي: {why}")
@@ -583,8 +583,12 @@ def run_daily(today=None, triggered_by_id=None):
             facts["told"] = _tell_crews(placed, target_day)
             facts["told"] += _tell_rippled(rippled, crews_before, target_plan)
             facts["sent_to_pool"] = sum(1 for step in rippled if step.get("to") == "box")
+        allowed = known_order_numbers(target_plan) if target_day is not None else set()
+        facts["_allowed"] = allowed  # only while the report is written; never stored
         report_en, report_ar = daily_report(today, facts)
-        note_en, note_ar = clean_ai_text(note_en, 1500), clean_ai_text(note_ar, 1500)
+        facts.pop("_allowed", None)
+        note_en = clean_ai_text(note_en, 1500, allowed)
+        note_ar = clean_ai_text(note_ar, 1500, allowed)
         if target_day is not None and note_en:
             report_en += "\n\nPlanner's note (written by the AI, not checked by a person):\n" + note_en
         if target_day is not None and note_ar:

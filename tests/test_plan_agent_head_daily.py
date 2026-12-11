@@ -203,7 +203,14 @@ def test_ai_written_words_lose_links_addresses_and_phone_numbers(client, db_sess
     from app.services.plan_agent.report import clean_ai_text
     assert clean_ai_text("Call +964 770 123 4567 or see http://evil.example/x and mail a@b.io") == \
         "Call [number removed] or see [link removed] and mail [address removed]"
-    assert clean_ai_text("Order 700001896146 first") == "Order 700001896146 first", "SAP numbers stay"
+    known = {"700001896146"}
+    assert clean_ai_text("Order 700001896146 first", allowed_numbers=known) == "Order 700001896146 first"
+    assert clean_ai_text("Call 07701234567", allowed_numbers=known) == "Call [number removed]", \
+        "a phone number has an order number's shape: only KNOWN orders stay"
+    assert clean_ai_text("Visit evil.xyz or evil．example", allowed_numbers=known).count("[link removed]") == 2, \
+        "any ending, and a look-alike dot"
+    assert clean_ai_text("Ring 00964770123456") == "Ring [number removed]"
+    assert clean_ai_text("Needs 4.5 h, e.g. tomorrow") == "Needs 4.5 h, e.g. tomorrow"
     plan, days = _week(admin_user)
     job = _job(days[3], "7001")
     _use(monkeypatch, FakeAI(

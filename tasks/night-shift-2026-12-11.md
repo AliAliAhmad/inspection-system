@@ -161,3 +161,7 @@ Answer the two questions at the top of this file (a one-word answer each is enou
   rules' shield). (2) AI-written words (reasons, notes — weekly and daily) reached planners' notifications
   and Telegram unchanged; now `report.clean_ai_text()` removes links, e-mail addresses and phone-like
   numbers (SAP order numbers kept), and every AI line is labelled "the AI says:". 2 tests. Suite 1976 passed.
+- **Second security review of the text cleaner, FIXED:** numbers were kept by SHAPE (6-14 digits), so a
+  phone number written without spaces passed; now a digit run stays ONLY if it is a real SAP order of this
+  plan or the pool (`known_order_numbers`), and `+...` / `00...` always go. Links were caught by a short
+  list of endings; now text is NFKC-normalised and ANY host-like word (`x.yy...`) goes. 5 new asserts.

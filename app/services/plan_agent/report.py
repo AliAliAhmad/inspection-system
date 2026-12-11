@@ -153,24 +153,51 @@ def send_to_planners(title_en, body_en, title_ar, body_ar, plan_id=None):
     return len(planners)
 
 
-_LINK = re.compile(r"(https?://\S+|www\.\S+|\b[\w.-]+\.(com|net|org|io|iq|me|ly|co)\b\S*)", re.I)
-_EMAIL = re.compile(r"\b[\w.+-]+@[\w-]+\.[\w.-]+\b")
-_PHONE = re.compile(r"(?<!\w)\+?\d[\d\s().-]{6,}\d(?!\w)")
-_LONG_ORDER = re.compile(r"^\d{6,14}$")
+_EMAIL = re.compile(r"\S+@\S+")
+# Any host-like word: something, a dot, then 2+ letters (after NFKC, so look-alike
+# dots and letters are plain ones). "4.5 h" and "e.g." are not touched.
+_HOST = re.compile(r"\S*[\w-]\.[A-Za-z]{2,}\S*")
+_SCHEME = re.compile(r"\S*(https?:|www\.)\S*", re.I)
+_DIGITS = re.compile(r"\+?\d[\d\s().-]{5,}\d")
 
 
-def clean_ai_text(text, limit=400):
+def known_order_numbers(plan=None):
+    """The SAP order numbers an AI note may name: this plan's jobs + the pool."""
+    from app.models import SAPWorkOrder
+
+    numbers = {o for (o,) in SAPWorkOrder.query.with_entities(SAPWorkOrder.order_number)
+               .filter(SAPWorkOrder.status == "pending").all() if o}
+    if plan is not None:
+        numbers |= {j.sap_order_number for d in plan.days for j in d.jobs if j.sap_order_number}
+    return {str(n) for n in numbers}
+
+
+def clean_ai_text(text, limit=400, allowed_numbers=()):
     """AI-written words before they reach a person (security review, 2026-12-11).
 
     Job texts are typed by many people and the model reads them, so a text could
     steer it into writing a link, an address or a number to call into its note —
-    which then lands in planners' notifications and Telegram. Links, e-mail
-    addresses and phone-like numbers are removed; SAP order numbers (6-14 digits
-    with nothing else) are kept, the yard needs them."""
+    which then lands in planners' notifications and Telegram. Every link-like or
+    address-like word goes; a run of digits stays ONLY when it is a real SAP
+    order number of this plan or the pool (`allowed_numbers`) — never by shape,
+    because a phone number has the same shape. "+..." and "00..." always go.
+    """
+    import unicodedata
+
     if not text:
         return ""
-    text = _EMAIL.sub("[address removed]", str(text))  # addresses first: they contain a domain
-    text = _LINK.sub("[link removed]", text)
-    text = _PHONE.sub(lambda m: m.group(0) if _LONG_ORDER.match(m.group(0).strip())
-                      else "[number removed]", text)
+    allowed = {str(n) for n in allowed_numbers}
+    text = unicodedata.normalize("NFKC", str(text))
+    text = _EMAIL.sub("[address removed]", text)
+    text = _SCHEME.sub("[link removed]", text)
+    text = _HOST.sub("[link removed]", text)
+
+    def number(match):
+        raw = match.group(0)
+        bare = raw.strip()
+        if not bare.startswith(("+", "00")) and bare in allowed:
+            return raw
+        return "[number removed]"
+
+    text = _DIGITS.sub(number, text)
     return " ".join(text.split())[:limit]
