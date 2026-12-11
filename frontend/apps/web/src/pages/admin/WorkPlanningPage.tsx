@@ -2936,7 +2936,8 @@ export default function WorkPlanningPage() {
           <PrmOverdueButton />
           <EqtAvailabilityButton />
           <InspectionDefectsButton />
-          <div style={{ flex: 1 }} />
+          {/* No spacer: at 768 px a bottom-pinned Stats was cut off, and it is the only door to the health strip. */}
+          <RailDivider />
           <RailButton icon={<BarChartOutlined />} label={t('board_rail.stats')} aria-pressed={statsExpanded}
             onClick={() => setStatsExpanded((v) => !v)} />
         </BoardRail>

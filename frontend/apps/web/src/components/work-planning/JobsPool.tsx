@@ -271,6 +271,14 @@ const DraggableJobItemInner: React.FC<DraggableJobItemProps> = ({ job, jobType, 
               #{sapOrderNumber(job)}
             </span>
           )}
+          {/* Priority word when the block shows lateness or NEW instead (review, 2026-12-12):
+              an urgent NEW defect must not read as only "NEW". */}
+          {(isOverdue || isNewlyArrived(job)) && (priority === 'urgent' || priority === 'high') && (
+            <Tag color={priority === 'urgent' ? 'error' : 'warning'}
+              style={{ fontSize: 9, margin: 0, padding: '0 4px', lineHeight: '16px', flexShrink: 0, fontWeight: 700 }}>
+              {String(t(`pool_card.p_${priority}`, { defaultValue: priority }))}
+            </Tag>
+          )}
           {cycleLabel && (
             <Tag color="blue" style={{ fontSize: 9, margin: 0, padding: '0 4px', lineHeight: '16px', flexShrink: 0 }}>
               {cycleLabel}

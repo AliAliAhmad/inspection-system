@@ -512,7 +512,9 @@ const BundleCardInner: React.FC<BundleCardProps> = ({
                 fontWeight: 700,
                 color: '#0f1e3d',
                 background: '#fffbe6',
-                padding: '0 4px',
+                // 2 px, not 4: in a busy day (inner scrollbar) the box was 38 px and
+                // "ECH02" needs 39 — measured in the browser, 2026-12-12.
+                padding: '0 2px',
                 borderRadius: 2,
                 lineHeight: 1.25,
                 // One line, cut with "…" (2026-12-12): in a ~95 px day column the
