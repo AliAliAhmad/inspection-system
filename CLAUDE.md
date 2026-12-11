@@ -1659,6 +1659,10 @@
 - Pool card: lateness block + name alone + wrapping status row (same tags, nothing dropped).
 - Day cards: machine CODE never cut, rest ends in "…". Health strip opens with Stats.
 - Checked in headless Chrome at 1024×768, 1440×900 and Arabic (private copy, testing config, fake data).
+- Measured at 1024×768: days start at 268 px (was 422 on `89c5d6d4`). Every moved control clicked.
+- **⚠️ Found: antd static dialogs do not draw on React 19 — 22 `Modal.confirm` boxes never opened**
+  (Auto-Schedule, Publish/Revise in Actions, the switch-to-AI confirm). Fix (`unstableSetRender` in
+  `src/main.tsx`, no new package) on its OWN branch `night-shift/react19-confirm-boxes`, Ali's call.
 - 6 new web tests (BoardRail 3, berth-cards 3). 176 web, 1988 backend, tsc clean. Web only, no OTA.
 
 ### Still open
