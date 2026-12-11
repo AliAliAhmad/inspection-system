@@ -2287,5 +2287,17 @@
     "published": "منشورة",
     "jobs": "{{count}} عمل",
     "more": "المزيد"
+  },
+  "berth_cards": {
+    "label": "الأرصفة",
+    "east": "الرصيف الشرقي",
+    "west": "الرصيف الغربي",
+    "jobs_hours": "{{jobs}} عمل · {{hours}} ساعة",
+    "jobs_hours_short": "عمل · {{hours}} ساعة",
+    "no_crew": "{{count}} بلا فريق",
+    "load": "حمل الفرق لكل يوم",
+    "day": "نهار",
+    "night": "ليل",
+    "change_engineers": "تغيير مهندسي هذا الأسبوع"
   }
 }

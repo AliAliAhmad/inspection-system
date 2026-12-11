@@ -17,9 +17,11 @@ interface Props {
   planId: number;
   /** Engineers and admins the planner may choose from. */
   people: { id: number; full_name: string; role: string }[];
+  /** A different thing to click (the berth cards' engineers, 2026-12-12). Same popover. */
+  trigger?: React.ReactNode;
 }
 
-const WeekSupervisorsButton: React.FC<Props> = ({ planId, people }) => {
+const WeekSupervisorsButton: React.FC<Props> = ({ planId, people, trigger }) => {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const key = ['week-supervisors', planId];
@@ -68,9 +70,11 @@ const WeekSupervisorsButton: React.FC<Props> = ({ planId, people }) => {
 
   return (
     <Popover trigger="click" placement="bottom" title={t('week_supervisors.title')} content={content}>
+      {trigger ?? (
       <Button size="small" style={{ fontSize: 11, color: '#722ed1', borderColor: '#d3adf7' }}>
         👁 {t('week_supervisors.east_short')}: {label('east')} · {t('week_supervisors.west_short')}: {label('west')}
       </Button>
+      )}
     </Popover>
   );
 };

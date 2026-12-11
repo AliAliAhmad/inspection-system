@@ -25,7 +25,6 @@ import {
   Checkbox,
   Popconfirm,
   Drawer,
-  Switch,
   Tag,
   Popover,
   notification,
@@ -51,10 +50,8 @@ import {
   CopyOutlined,
   BulbOutlined,
   AlertOutlined,
-  RobotOutlined,
   WarningFilled,
-  UpOutlined,
-  DownOutlined, SearchOutlined,
+  SearchOutlined,
   BarChartOutlined,
 } from '@ant-design/icons';
 import {
@@ -109,7 +106,6 @@ import {
 import InspectionSummaryBar, { InspectionCountBadge, useInspectedMachines } from '../../components/work-planning/InspectionSummaryBar';
 import InspectionDefectsButton from '../../components/work-planning/InspectionDefectsButton';
 import WeekHealthButton from '../../components/work-planning/WeekHealthButton';
-import WeekSupervisorsButton from '../../components/work-planning/WeekSupervisorsButton';
 import MachinePicker from '../../components/work-planning/MachinePicker';
 import JobWhyHere from '../../components/work-planning/JobWhyHere';
 import CrewRequestBanner from '../../components/work-planning/CrewRequestBanner';
@@ -131,6 +127,7 @@ import { PlanModeToggle, usePlanAgentSettings } from '../../components/work-plan
 import { AgentRunsButton } from '../../components/work-planning/AgentRunsButton';
 import { FoundOkButton } from '../../components/work-planning/FoundOkButton';
 import { BoardRail, RailButton, RailDivider } from '../../components/work-planning/BoardRail';
+import { BerthCards } from '../../components/work-planning/BerthCards';
 import type { PillRoster } from '../../utils/day-pills';
 import { useLanguage } from '../../providers/LanguageProvider';
 import { defaultBundleJobIds, isPrmJob, subTeamForJob } from '../../components/work-planning/bundleAssignRule';
@@ -2973,6 +2970,11 @@ export default function WorkPlanningPage() {
                 </Tooltip>
               );
             })()}
+            {expandedDay && (
+              <Button type="text" size="small" onClick={() => setExpandedDay(null)} style={{ fontSize: 11, color: '#595959' }}>
+                ✕ Collapse
+              </Button>
+            )}
           </div>
 
           {/* Right side: primary actions only */}
@@ -3183,76 +3185,17 @@ export default function WorkPlanningPage() {
           </div>
         </div>
 
-        {/* BERTH BAR: Row 1 — always visible (toggle + key alerts + actions) */}
-        <div style={{
-          display: 'flex',
-          alignItems: 'center',
-          gap: 6,
-          padding: '4px 12px',
-          borderBottom: statsExpanded ? 'none' : '1px solid #f0f0f0',
-          background: '#fff',
-          flexShrink: 0,
-        }}>
-          {/* Berth Toggle Buttons */}
-          <div style={{ display: 'flex', gap: 0, border: '1px solid #d9d9d9', borderRadius: 6, overflow: 'hidden', flexShrink: 0 }}>
-            <Button
-              type={berth === 'east' ? 'primary' : 'default'}
-              size="small"
-              style={{ borderRadius: 0, borderRight: '1px solid #d9d9d9', minWidth: 100 }}
-              onClick={() => setBerth('east')}
-            >
-              East Berth&nbsp;
-              {currentPlan && (
-                <Badge
-                  count={(currentPlan.days || []).reduce((sum, d) => sum + (d.jobs_east?.length || 0) + (d.jobs_both?.length || 0), 0)}
-                  size="small"
-                  style={{ backgroundColor: berth === 'east' ? 'rgba(255,255,255,0.35)' : '#1890ff' }}
-                />
-              )}
-            </Button>
-            <Button
-              type={berth === 'west' ? 'primary' : 'default'}
-              size="small"
-              style={{ borderRadius: 0, minWidth: 100 }}
-              onClick={() => setBerth('west')}
-            >
-              West Berth&nbsp;
-              {currentPlan && (
-                <Badge
-                  count={(currentPlan.days || []).reduce((sum, d) => sum + (d.jobs_west?.length || 0) + (d.jobs_both?.length || 0), 0)}
-                  size="small"
-                  style={{ backgroundColor: berth === 'west' ? 'rgba(255,255,255,0.35)' : '#52c41a' }}
-                />
-              )}
-            </Button>
-          </div>
-
-          {/* The planner's PRM list (PRM_Overdue.xlsx) and the planners' availability
-              mail (EQT_Availability.xlsx). Moved here from the top header — Ali,
-              2026-11-29: "move them to the bar that has the east and west berth". */}
-          {/* PRM / Not available / New defects / Pick by machine moved to the tool rail (2026-12-12). */}
-          {/* 👁 This week's supervisors — East / West day, Night (Ali, 2026-12-04). */}
-          {currentPlan && <WeekSupervisorsButton planId={currentPlan.id} people={engineersList} />}
-
-          {/* Critical alert — always visible */}
-          {currentPlan && weekStats && weekStats.unassigned > 0 && (
-            <Tag color="error" style={{ fontSize: 10, margin: 0, cursor: 'default' }}>
-              ⚠ {weekStats.unassigned} unassigned
-            </Tag>
-          )}
-
-          {/* Spacer */}
-          <div style={{ flex: 1 }} />
-
-          {/* Right-aligned controls */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: 4, flexShrink: 0 }}>
-            {expandedDay && (
-              <Button type="text" size="small" onClick={() => setExpandedDay(null)} style={{ fontSize: 11, color: '#8c8c8c' }}>
-                ✕ Collapse
-              </Button>
-            )}
-          </div>
-        </div>
+        {/* BERTH CARDS (Ali, 2026-12-12, header "B + C"): East / West with their
+            engineers, jobs, hours, no-crew count and the week's load. They replace the
+            berth bar, whose 13 items squeezed the draft badge into a tall stack. */}
+        <BerthCards
+          planId={currentPlan?.id}
+          berth={berth}
+          onSelect={(b) => setBerth(b)}
+          days={(currentPlan?.days || []) as any}
+          gauges={dayGauges?.days}
+          people={engineersList}
+        />
 
         {/* BERTH BAR: Row 2 — collapsible stats (plan score + team availability + SAP) */}
         <div style={{

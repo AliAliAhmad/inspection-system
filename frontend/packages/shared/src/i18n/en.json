@@ -2485,5 +2485,17 @@
     "published": "Published",
     "jobs": "{{count}} jobs",
     "more": "More"
+  },
+  "berth_cards": {
+    "label": "Berths",
+    "east": "EAST BERTH",
+    "west": "WEST BERTH",
+    "jobs_hours": "{{jobs}} jobs · {{hours}} h",
+    "jobs_hours_short": "jobs · {{hours}} h",
+    "no_crew": "{{count}} no crew",
+    "load": "Crew load per day",
+    "day": "day",
+    "night": "night",
+    "change_engineers": "Change this week's engineers"
   }
 }
