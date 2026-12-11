@@ -58,7 +58,7 @@ export const FleetRulesPanel: React.FC = () => {
             title: t('fleet_rules.fleet'),
             render: (_, row) => (
               <span dir="ltr">
-                {row.total}{row.down_now != null ? ` · ${t('fleet_rules.down', { count: row.down_now })}` : ''}
+                {row.total}{row.down_now != null ? ` · ${t('fleet_rules.down', { count: row.down_now })}` : ''}{row.unknown ? ` · ${t('fleet_rules.unknown', { count: row.unknown })}` : ''}
               </span>
             ),
           },

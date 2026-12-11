@@ -212,7 +212,7 @@ def fleet_facts():
         from app.services.plan_agent import fleet
 
         known = fleet.rules()
-        return [{"equipment_type": kind, "total": slot["total"], "down_now": slot["down"],
+        return [{"equipment_type": kind, "total": slot["total"], "down_now": slot["down"], "not_in_mail": slot.get("unknown"),
                  "rule": known[kind].to_dict() if kind in known else None}
                 for kind, slot in sorted(fleet.fleet_now().items())]
     except Exception:

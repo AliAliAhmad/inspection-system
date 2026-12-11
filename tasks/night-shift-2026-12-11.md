@@ -4,7 +4,7 @@
 1. ANSWERED 2026-12-11: Ali "yes" — the history builds NOW, AI on or off (gate removed). Was: The fleet-history timer writes one row per machine type per day to PRODUCTION. I gated it behind the
    server switch `PLAN_AGENT_ENABLED` (off), so no history builds until you switch the agent on. Do you
    want it to start building now, in Manual mode? (One line to change.)
-2. The history counts a machine MISSING from the availability mail as available. Is the mail a full list
+2. ANSWERED 2026-12-11: Ali "A" — the mail lists EVERY machine, so a machine missing from it is now UNKNOWN (not counted as working in history, counted as not working in fleet warnings, shown as "N not in the mail"). Was: The history counts a machine MISSING from the availability mail as available. Is the mail a full list
    of the fleet, or only the machines that are down?
 
 ## MORNING HANDOFF (final, ~02:30)

@@ -200,6 +200,7 @@ def get_fleet():
     engineer_or_admin_required()
     known = fleet.rules()
     rows = [{"equipment_type": kind, "total": slot["total"], "down_now": slot["down"],
+             "unknown": slot.get("unknown"),
              "rule": known[kind].to_dict() if kind in known else None}
             for kind, slot in sorted(fleet.fleet_now().items())]
     return jsonify({'status': 'success', 'data': rows}), 200

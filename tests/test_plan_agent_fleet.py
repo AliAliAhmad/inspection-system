@@ -26,8 +26,15 @@ SUNDAY = MONDAY - timedelta(days=1)
 @pytest.fixture
 def mail(monkeypatch):
     """The planners' availability mail: which machines are down. None = no fresh mail."""
-    box = {"down": set()}
-    monkeypatch.setattr(fleet, "down_keys", lambda: box["down"])
+    box = {"down": set(), "missing": set()}
+
+    def keys():
+        if box["down"] is None:
+            return None
+        listed = {e.name.split()[0].upper() for e in Equipment.query.all()} - box["missing"]
+        return {"up": listed - box["down"], "down": set(box["down"])}
+
+    monkeypatch.setattr(fleet, "mail_keys", keys)
     return box
 
 
@@ -50,9 +57,11 @@ def test_the_fleet_is_counted_per_type_and_matched_to_the_mail_by_name(client, d
     _fleet("RS", 3, names=["RS101 Reach Stacker", "RS102", "RS103"])
     _fleet("TT", 2)
     mail["down"] = {"RS101", "TT100"}
-    assert fleet.fleet_now() == {"RS": {"total": 3, "down": 1}, "TT": {"total": 2, "down": 1}}
+    assert fleet.fleet_now() == {"RS": {"total": 3, "down": 1, "unknown": 0},
+                                 "TT": {"total": 2, "down": 1, "unknown": 0}}
     mail["down"] = None
-    assert fleet.fleet_now()["RS"] == {"total": 3, "down": None}, "old news is not sent as fact"
+    assert fleet.fleet_now()["RS"] == {"total": 3, "down": None, "unknown": None}, \
+        "old news is not sent as fact"
 
 
 def test_history_is_written_once_a_day_and_never_changed(client, db_session, mail):
@@ -169,7 +178,7 @@ def test_the_fleet_routes(client, db_session, mail, admin_user, engineer):
     mail["down"] = {"RS101"}
     eng = get_auth_header(client, engineer.email, "test123")
     rows = client.get("/api/work-plans/agent/fleet", headers=eng).get_json()["data"]
-    assert rows == [{"equipment_type": "RS", "total": 4, "down_now": 1, "rule": None}]
+    assert rows == [{"equipment_type": "RS", "total": 4, "down_now": 1, "unknown": 0, "rule": None}]
     url = "/api/work-plans/agent/fleet/RS"
     assert client.put(url, json={"min_available": 2, "importance_rank": 1}, headers=eng).status_code == 403
     r = client.put(url, json={"min_available": 9, "importance_rank": 1}, headers=_admin(client))
@@ -271,3 +280,14 @@ def test_the_history_timer_runs_even_with_the_ai_switched_off(client, db_session
     block = source[source.index("def record_fleet_availability"):]
     block = block[:block.index("scheduler.add_job")]
     assert "agent_enabled" not in block, "Ali, 2026-12-11: build the history now"
+
+
+def test_a_machine_missing_from_the_mail_is_unknown_never_working(client, db_session, mail):
+    """Ali, 2026-12-11: the mail lists EVERY machine. One that is missing is a
+    name mismatch or a gap — the history must not count it as working."""
+    _fleet("RS", 4)
+    mail["down"] = {"RS100"}
+    mail["missing"] = {"RS103"}
+    assert fleet.fleet_now()["RS"] == {"total": 4, "down": 1, "unknown": 1}
+    fleet.record_day(date(2026, 12, 11))
+    assert FleetAvailabilityDay.query.one().available == 2, "4 - 1 down - 1 unknown"

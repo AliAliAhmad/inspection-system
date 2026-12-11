@@ -42,9 +42,14 @@ def _machines():
     ]
 
 
-def down_keys():
-    """Machine keys the fresh availability mail says are not available, or
-    None when there is no fresh mail (old news is not sent as fact)."""
+def mail_keys():
+    """{"up": keys, "down": keys} from the fresh availability mail, or None when
+    there is no fresh mail (old news is not sent as fact).
+
+    Ali, 2026-12-11: the mail lists EVERY machine, working or not. So a machine
+    of the app that is missing from it is UNKNOWN (a name that does not match,
+    or a gap in the mail) — never quietly counted as working.
+    """
     try:
         from app.services.eqt_availability import current_list
 
@@ -53,50 +58,54 @@ def down_keys():
         return None
     if not data.get("available") or data.get("is_stale"):
         return None
-    return {
-        _key(row.get("equipment"))
-        for row in data.get("rows", [])
-        if not row.get("available")
-    }
+    rows = data.get("rows", [])
+    return {"up": {_key(r.get("equipment")) for r in rows if r.get("available")},
+            "down": {_key(r.get("equipment")) for r in rows if not r.get("available")}}
+
+
+def down_keys():
+    """Machine keys the fresh mail says are down, or None without a fresh mail."""
+    mail = mail_keys()
+    return None if mail is None else mail["down"]
 
 
 def fleet_now():
-    """{type: {"total", "down"}} — `down` is None when the mail is not fresh."""
-    down = down_keys()
+    """{type: {"total", "down", "unknown"}} — `down` / `unknown` are None when
+    the mail is not fresh. Unknown = in the app, missing from the mail."""
+    mail = mail_keys()
     fleet = {}
     for machine in _machines():
-        slot = fleet.setdefault(
-            machine.equipment_type,
-            {"total": 0, "down": 0 if down is not None else None},
-        )
+        empty = 0 if mail is not None else None
+        slot = fleet.setdefault(machine.equipment_type,
+                                {"total": 0, "down": empty, "unknown": empty})
         slot["total"] += 1
-        if down is not None and _key(machine.name) in down:
+        if mail is None:
+            continue
+        key = _key(machine.name)
+        if key in mail["down"]:
             slot["down"] += 1
+        elif key not in mail["up"]:
+            slot["unknown"] += 1
     return fleet
 
 
 def record_day(day, mail_received_at=None):
     """Write today's availability per type, once. Returns rows written (0 when
-    the mail is not fresh or the day is already recorded). Commits."""
+    the mail is not fresh or the day is already recorded). Commits.
+    `available` counts only machines the mail says are WORKING — an unknown
+    machine is not counted as available."""
     fleet = fleet_now()
     if not fleet or next(iter(fleet.values()))["down"] is None:
         return 0
-    have = {
-        r.equipment_type for r in FleetAvailabilityDay.query.filter_by(day=day).all()
-    }
+    have = {r.equipment_type for r in FleetAvailabilityDay.query.filter_by(day=day).all()}
     written = 0
     for kind, slot in sorted(fleet.items()):
         if kind in have:
             continue
-        db.session.add(
-            FleetAvailabilityDay(
-                day=day,
-                equipment_type=kind,
-                total=slot["total"],
-                available=slot["total"] - slot["down"],
-                mail_received_at=mail_received_at,
-            )
-        )
+        db.session.add(FleetAvailabilityDay(
+            day=day, equipment_type=kind, total=slot["total"],
+            available=slot["total"] - slot["down"] - slot["unknown"],
+            mail_received_at=mail_received_at))
         written += 1
     db.session.commit()
     return written
@@ -171,7 +180,7 @@ def week_risks(plan):
             rule = known.get(kind)
             if rule is None or rule.min_available is None or kind not in fleet:
                 continue
-            down = fleet[kind]["down"] or 0
+            down = (fleet[kind]["down"] or 0) + (fleet[kind].get("unknown") or 0)
             left = fleet[kind]["total"] - down - len(machines)
             if left < rule.min_available:
                 risks.append(

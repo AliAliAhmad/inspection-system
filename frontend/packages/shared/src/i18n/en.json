@@ -2449,6 +2449,7 @@
     "type": "Type",
     "fleet": "Machines",
     "down": "{{count}} down",
+    "unknown": "{{count}} not in the mail",
     "minimum": "Minimum",
     "rank": "Rank",
     "by_person": "Set by a person",

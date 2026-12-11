@@ -124,6 +124,8 @@ export interface FleetType {
   total: number;
   /** null = no fresh availability mail. */
   down_now: number | null;
+  /** In the app but missing from the mail (which lists every machine). null = no fresh mail. */
+  unknown: number | null;
   rule: FleetRule | null;
 }
 
