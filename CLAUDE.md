@@ -1618,7 +1618,7 @@
   hand moves (`move_job`, PUT job), and the agent publishes — so on an AI week a planner cannot drag at
   all: ask Ali how he wants to override a published AI week.**
 
-### Job Details buttons that did not work — FIXED 2026-12-12, NOT PUSHED
+### Job Details buttons that did not work — ✅ DEPLOYED 2026-12-12 (`89c5d6d4`, live)
 - Ali: "transfer between berth and the mark complete ... not working ... check if more things not working".
 - **Mark Complete NEVER worked:** `admin-complete` logged `'admin_completed'`, refused by the DB CHECK
   `check_valid_log_event_type` -> 500 every press. Now `'completed'` + `admin_completed: true`.
@@ -1636,7 +1636,7 @@
   lets any signed-in user resolve a defect (only technicians are limited).
 - Plan for the board redesign (header B + C, card 2) + "Check found OK": `tasks/board-redesign-and-found-ok.md`.
 
-### "Check found OK" for an inspection defect — BUILT 2026-12-12, NOT PUSHED
+### "Check found OK" for an inspection defect — ✅ DEPLOYED 2026-12-12 (`89c5d6d4`, live)
 - Ali: "we repair without noticing that it is a defect from inspection, so when i press it it considered done".
   His answers: CLOSED in one press (not 'resolved'); Job Details only; optional note; admins + engineers.
 - `POST /api/defects/<id>/found-ok` (`app/api/defects.py`): only a defect with an `inspection_id`, not
@@ -1645,6 +1645,21 @@
   ONLY through this button (the plain close stays admin-only).
 - Web: `components/work-planning/FoundOkButton.tsx` in Job Details (pool or day), EN/AR `found_ok.*`.
 - 5 tests `tests/test_defect_found_ok.py`, 2 `FoundOkButton.test.tsx`. 1988 backend, 170 web, tsc clean.
+
+### Board redesign: tool rail + berth cards + pool card 2 — BUILT 2026-12-12 night, NOT PUSHED
+- Ali chose header "B + C" and card 2 (mockup https://claude.ai/artifact/3SzzADjXRYfEnc5xaNAPzx).
+  Branch `night-shift/board-redesign-2026-12-12`; notes `tasks/night-shift-2026-12-12.md`.
+- `BoardRail.tsx`: dark 56 px rail (Manual/AI, Machines, Check week, Clear, Hints, Conflicts | PRM,
+  Down, Defects with counts | Stats). The SAME components draw an icon trigger via `useRail()`.
+- Top row is ONE line at 1024 px: short date, view, status pill ("Draft · hidden" red only once the
+  week began), Generate, Publish/Revise, Actions (icon; holds Auto-Schedule + PDF now), panel.
+- `BerthCards.tsx` + `utils/berth-cards.ts`: East/West cards — jobs, hours, "N no crew", a bar per day
+  from the day gauges (hidden without team rules), day + night engineers (same picker). Tap = berth.
+  PRM / availability stay yard-wide on the rail (matched by machine name, not berth).
+- Pool card: lateness block + name alone + wrapping status row (same tags, nothing dropped).
+- Day cards: machine CODE never cut, rest ends in "…". Health strip opens with Stats.
+- Checked in headless Chrome at 1024×768, 1440×900 and Arabic (private copy, testing config, fake data).
+- 6 new web tests (BoardRail 3, berth-cards 3). 176 web, 1988 backend, tsc clean. Web only, no OTA.
 
 ### Still open
 - **SAP sync is at 97% of server memory (2026-11-27).** Render Starter = 512 MB (limit 537 MB).
