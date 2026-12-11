@@ -239,6 +239,10 @@ def execute_weekly(run_id):
             db.session.rollback()
             facts["fleet_risks"] = []
         report_en, report_ar = weekly_report(plan.week_start, facts)
+        from app.services.plan_agent.report import clean_ai_text
+
+        advice["note_en"] = clean_ai_text(advice["note_en"], 1500)
+        advice["note_ar"] = clean_ai_text(advice["note_ar"], 1500)
         if advice["note_en"]:
             report_en += "\n\nPlanner's note (written by the AI, not checked by a person):\n" + advice["note_en"]
         if advice["note_ar"]:

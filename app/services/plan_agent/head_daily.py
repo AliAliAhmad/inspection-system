@@ -110,8 +110,11 @@ def _week_days(plan, today):
     return {d.date.isoformat(): d for d in plan.days if d.date >= today}
 
 
-def _is_hand_locked(job):
-    return bool(job.locked) and job.lock_source in (None, "human")
+def _is_locked(job):
+    """ANY lock — a person's, a ⭐ must-do, the agent's own. The morning rules
+    shield every locked job from make_room; the AI is held to the same rule
+    (security review, 2026-12-11: one guard for both)."""
+    return bool(job.locked)
 
 
 def _crew_row(gauges, day_id, job):
@@ -175,7 +178,7 @@ class _Morning:
             day = self._day(data.get("to_date"))
             if job.work_plan_day_id == day.id:
                 return {"ok": True, "unchanged": True}
-            if _is_hand_locked(job):
+            if _is_locked(job):
                 raise brain.ToolRefused(
                     "a person locked this job; it stays where it is"
                 )
@@ -296,7 +299,7 @@ def _week_view(plan, today):
                     if job.estimated_hours is not None
                     else None,
                     "crew": len(job.assignments or []),
-                    "may_move": not (_is_hand_locked(job) or job_has_started(job)),
+                    "may_move": not (_is_locked(job) or job_has_started(job)),
                 }
             )
     return days, jobs[:MAX_JOBS_SENT]

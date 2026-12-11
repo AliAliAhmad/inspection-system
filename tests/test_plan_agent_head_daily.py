@@ -178,3 +178,39 @@ def test_a_job_too_big_for_one_day_is_refused_not_squeezed(client, db_session, a
     daily.run_daily(today=TODAY)
     assert WorkPlanJob.query.filter_by(sap_order_number="7200").count() == 0
     assert "no room" in fake.results(0)[0]["content"]
+
+
+# ── Security review (2026-12-11) ────────────────────────────────────────────
+
+def test_the_ai_cannot_move_a_starred_or_agent_locked_job_either(client, db_session, admin_user,
+                                                                 ai_on, monkeypatch):
+    plan, days = _week(admin_user)
+    starred = _job(days[2], "7001", locked=True, lock_source="must_do")
+    pinned = _job(days[2], "7002", locked=True, lock_source="agent")
+    to = days[4].date.isoformat()
+    fake = FakeAI(_turn(_call("move_job", job_id=starred.id, to_date=to, reason="x"),
+                        _call("move_job", job_id=pinned.id, to_date=to, reason="x")), _done())
+    _use(monkeypatch, fake)
+    daily.run_daily(today=TODAY)
+    assert all(a["is_error"] and "locked" in a["content"] for a in fake.results(0))
+    for job in (starred, pinned):
+        db.session.refresh(job)
+        assert job.work_plan_day_id == days[2].id
+
+
+def test_ai_written_words_lose_links_addresses_and_phone_numbers(client, db_session, admin_user,
+                                                                 ai_on, monkeypatch):
+    from app.services.plan_agent.report import clean_ai_text
+    assert clean_ai_text("Call +964 770 123 4567 or see http://evil.example/x and mail a@b.io") == \
+        "Call [number removed] or see [link removed] and mail [address removed]"
+    assert clean_ai_text("Order 700001896146 first") == "Order 700001896146 first", "SAP numbers stay"
+    plan, days = _week(admin_user)
+    job = _job(days[3], "7001")
+    _use(monkeypatch, FakeAI(
+        _turn(_call("move_job", job_id=job.id, to_date=days[2].date.isoformat(),
+                    reason="Urgent, call 0770 123 4567")),
+        _turn(_call("planner_note", english="Details at https://evil.example", arabic="تفاصيل")),
+        _done()))
+    run = daily.run_daily(today=TODAY)
+    assert "0770" not in run.report_en and "evil.example" not in run.report_en
+    assert "the AI says:" in run.report_en and "[number removed]" in run.report_en

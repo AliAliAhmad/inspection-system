@@ -10,6 +10,7 @@ the run: the plan is already made.
 """
 
 import logging
+import re
 
 from app.models import User
 from app.utils.roles import PLANNING_ROLES
@@ -150,3 +151,26 @@ def send_to_planners(title_en, body_en, title_ar, body_ar, plan_id=None):
     except Exception:
         logger.warning("plan agent: Telegram report failed", exc_info=True)
     return len(planners)
+
+
+_LINK = re.compile(r"(https?://\S+|www\.\S+|\b[\w.-]+\.(com|net|org|io|iq|me|ly|co)\b\S*)", re.I)
+_EMAIL = re.compile(r"\b[\w.+-]+@[\w-]+\.[\w.-]+\b")
+_PHONE = re.compile(r"(?<!\w)\+?\d[\d\s().-]{6,}\d(?!\w)")
+_LONG_ORDER = re.compile(r"^\d{6,14}$")
+
+
+def clean_ai_text(text, limit=400):
+    """AI-written words before they reach a person (security review, 2026-12-11).
+
+    Job texts are typed by many people and the model reads them, so a text could
+    steer it into writing a link, an address or a number to call into its note —
+    which then lands in planners' notifications and Telegram. Links, e-mail
+    addresses and phone-like numbers are removed; SAP order numbers (6-14 digits
+    with nothing else) are kept, the yard needs them."""
+    if not text:
+        return ""
+    text = _EMAIL.sub("[address removed]", str(text))  # addresses first: they contain a domain
+    text = _LINK.sub("[link removed]", text)
+    text = _PHONE.sub(lambda m: m.group(0) if _LONG_ORDER.match(m.group(0).strip())
+                      else "[number removed]", text)
+    return " ".join(text.split())[:limit]

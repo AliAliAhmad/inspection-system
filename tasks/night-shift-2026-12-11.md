@@ -156,3 +156,8 @@ Answer the two questions at the top of this file (a one-word answer each is enou
     day of 16) is refused — the morning AI cannot split across two days yet (`place_split` exists).
   - This covers step 4's leftovers 2 + 3 (urgent orders, parts arrived) through the AI, not by fixed rule:
     without an AI key, nothing is placed in the morning.
+- **Security review of the morning AI, FIXED:** (1) the AI's `move_job` refused only a PERSON's lock —
+  it could move a ⭐ must-do or an agent-pinned job; now ANY lock is refused (same rule as the morning
+  rules' shield). (2) AI-written words (reasons, notes — weekly and daily) reached planners' notifications
+  and Telegram unchanged; now `report.clean_ai_text()` removes links, e-mail addresses and phone-like
+  numbers (SAP order numbers kept), and every AI line is labelled "the AI says:". 2 tests. Suite 1976 passed.
