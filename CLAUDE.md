@@ -1573,7 +1573,7 @@
   text could close the `<week_data>` fence — `fenced()` escapes every `<` and `>`. 3 new tests.
 - ✅ Second security fix DEPLOYED `bb73fc2e` (live 2026-12-10 21:55 UTC). **`main` = production = `bb73fc2e`.**
 - ✅ **Night branch DEPLOYED `6fde8834`** (live 2026-12-11 21:01 UTC; log: `fleet_availability_days: CREATED`,
-  `plan_agent_fleet_rules: CREATED`). **`main` = production = `6fde8834`.** Security fix #5 `399397a2`: NOT pushed.
+  `plan_agent_fleet_rules: CREATED`). Security fix #5 `399397a2` ✅ DEPLOYED with `7eff4335` (live 21:22 UTC). **`main` = production = `7eff4335`.**
 - **NIGHT SHIFT 2026-12-11 — branch `night-shift/ai-planner-2026-12-11`, COMMITTED, NOT PUSHED** (Ali's
   paste: commit as you go; a push needs his own words). Log + decisions: `tasks/night-shift-2026-12-11.md`.
 - **Step 3 BUILT (night branch): Close the day + one truth per job.** `plan_agent/day_close.py`:
