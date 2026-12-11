@@ -160,7 +160,6 @@ _HOST = re.compile(r"\S*[\w-]\.[A-Za-z]{2,}\S*")
 _SCHEME = re.compile(r"\S*(https?:|www\.)\S*", re.I)
 # 7+ digits with ANYTHING but letters between them ("0770/123/4567" is one number).
 _DIGITS = re.compile(r"\+?\d(?:[^\w\n]*\d){6,}")
-_ISO_DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 # Disguised dots: "evil[.]com", "evil(.)com", "evil dot com".
 _FAKE_DOT = re.compile(r"\s*(\[\.\]|\(\.\)|\{\.\}|\s+dot\s+)\s*", re.I)
 
@@ -173,6 +172,8 @@ def known_order_numbers(plan=None):
                .filter(SAPWorkOrder.status == "pending").all() if o}
     if plan is not None:
         numbers |= {j.sap_order_number for d in plan.days for j in d.jobs if j.sap_order_number}
+        # The plan's own days may be named ("2026-12-14"): only those, never a date by shape.
+        numbers |= {d.date.strftime("%Y%m%d") for d in plan.days}
     return {str(n) for n in numbers}
 
 
@@ -192,6 +193,7 @@ def clean_ai_text(text, limit=400, allowed_numbers=()):
         return ""
     allowed = {str(n) for n in allowed_numbers}
     text = unicodedata.normalize("NFKC", str(text))
+    text = " ".join(text.split())  # one line first: a number cannot hide across a line break
     text = _FAKE_DOT.sub(".", text)
     text = _EMAIL.sub("[address removed]", text)
     text = _SCHEME.sub("[link removed]", text)
@@ -203,7 +205,7 @@ def clean_ai_text(text, limit=400, allowed_numbers=()):
         digits = re.sub(r"\D", "", bare)
         if bare.startswith(("+", "00")):
             return "[number removed]"
-        if digits in allowed or _ISO_DATE.match(bare):
+        if digits in allowed:  # a known order, or a day of this plan (see known_order_numbers)
             return raw
         return "[number removed]"
 

@@ -170,3 +170,7 @@ Answer the two questions at the top of this file (a one-word answer each is enou
   kept only if it is a known order (digits compared) or an ISO date; "[.]", "(.)", " dot " are turned
   back into dots before the link check; the allowed-numbers list is passed to `daily_report` as an
   argument and never put into the stored summary. 3 more asserts.
+- **Fourth security review of the text cleaner, FIXED:** text is joined onto one line BEFORE the checks
+  (a number could hide across a line break); a date is kept only if it is a DAY OF THIS PLAN (its digits
+  are in the allowed set), never by shape. 3 asserts. Suite 1976 passed. Still recommended to Ali: send the
+  AI's free-text note to the app only, not Telegram (his decision pending).

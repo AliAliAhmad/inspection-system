@@ -213,7 +213,10 @@ def test_ai_written_words_lose_links_addresses_and_phone_numbers(client, db_sess
     assert clean_ai_text("Needs 4.5 h, e.g. tomorrow") == "Needs 4.5 h, e.g. tomorrow"
     assert clean_ai_text("Call 0770/123/4567 now", allowed_numbers=known) == "Call [number removed] now"
     assert clean_ai_text("See evil[.]com or evil dot com") == "See [link removed] or [link removed]"
-    assert clean_ai_text("Do it on 2026-12-14") == "Do it on 2026-12-14", "a date is not a phone"
+    assert clean_ai_text("Do it on 2026-12-14", allowed_numbers={"20261214"}) == "Do it on 2026-12-14", \
+        "a day of this plan stays"
+    assert clean_ai_text("Do it on 0770-12-34") == "Do it on [number removed]", "a date shape alone is not enough"
+    assert clean_ai_text("Call 0770\n123\n4567") == "Call [number removed]", "no hiding across lines"
     plan, days = _week(admin_user)
     job = _job(days[3], "7001")
     _use(monkeypatch, FakeAI(
