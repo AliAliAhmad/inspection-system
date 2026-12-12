@@ -1646,7 +1646,7 @@
 - Web: `components/work-planning/FoundOkButton.tsx` in Job Details (pool or day), EN/AR `found_ok.*`.
 - 5 tests `tests/test_defect_found_ok.py`, 2 `FoundOkButton.test.tsx`. 1988 backend, 170 web, tsc clean.
 
-### Board redesign: tool rail + berth cards + pool card 2 — BUILT 2026-12-12 night, NOT PUSHED
+### Board redesign: tool rail + berth cards + pool card 2 — ✅ DEPLOYED 2026-12-12 (`1c6d643f`, live, with the React 19 confirm fix)
 - Ali chose header "B + C" and card 2 (mockup https://claude.ai/artifact/3SzzADjXRYfEnc5xaNAPzx).
   Branch `night-shift/board-redesign-2026-12-12`; notes `tasks/night-shift-2026-12-12.md`.
 - `BoardRail.tsx`: dark 56 px rail (Manual/AI, Machines, Check week, Clear, Hints, Conflicts | PRM,
@@ -1664,6 +1664,17 @@
   (Auto-Schedule, Publish/Revise in Actions, the switch-to-AI confirm). Fix (`unstableSetRender` in
   `src/main.tsx`, no new package). Ali 2026-12-12: "merge" — merged into the redesign branch.
 - 6 new web tests (BoardRail 3, berth-cards 3). 176 web, 1988 backend, tsc clean. Web only, no OTA.
+
+### Translation 404 + follow-up task crashes — FIXED 2026-12-12, NOT PUSHED
+- Production log 8-12 Dec: every translation first called `gemma-3-4b-it`, which Google's API answers 404
+  (Gemma 3 retired there). Removed from `translation_service._translate_gemini` and from
+  `openai_service._call_gemini_text` (the AI inspection report). Gemini 2.5 Flash was already doing the work.
+- `create_followup_assignments` / `check_overdue_followups` logged FAILED every run: the service returns a
+  plain count, the scheduler called `.get()` on it. The work was always saved; only the log line crashed.
+- 4 tests `tests/test_followup_and_translation_fixes.py` (follow-up ones fail on the old scheduler). 1992 pass.
+- **AI inventory (2026-12-12):** 24 AI features mapped; no shared provider router. Noticed, not fixed: Groq
+  vision models `llama-3.2-11b/90b-vision-preview` likely retired; work-plan "natural query" calls a missing
+  `ReportService.analyze_report_text`; dead AI code paths (classify-job, handover transcribe, video).
 
 ### Still open
 - **SAP sync is at 97% of server memory (2026-11-27).** Render Starter = 512 MB (limit 537 MB).

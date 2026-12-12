@@ -696,16 +696,18 @@ def init_scheduler(app):
         from app.services.monitor_followup_service import MonitorFollowupService
         from datetime import date
         logger.info("Running: create_followup_assignments")
-        results = MonitorFollowupService.create_followup_assignments_for_date(date.today())
-        logger.info(f"Follow-up assignments: {results.get('created', 0)} created, {results.get('errors', 0)} errors")
+        # The service returns a plain count (it used to be read as a dict here,
+        # which crashed this log line after the work was already saved).
+        created = MonitorFollowupService.create_followup_assignments_for_date(date.today())
+        logger.info(f"Follow-up assignments: {created} created")
 
     # 22. Check for overdue follow-ups (8:30 AM)
     @run_with_context
     def check_overdue_followups():
         from app.services.monitor_followup_service import MonitorFollowupService
         logger.info("Running: check_overdue_followups")
-        results = MonitorFollowupService.check_overdue_followups()
-        logger.info(f"Overdue check: {results.get('newly_overdue', 0)} newly overdue, {results.get('notifications_sent', 0)} notifications")
+        newly_overdue = MonitorFollowupService.check_overdue_followups()  # a plain count
+        logger.info(f"Overdue check: {newly_overdue} newly overdue")
 
     scheduler.add_job(
         create_followup_assignments,

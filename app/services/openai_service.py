@@ -44,8 +44,9 @@ def _call_gemini_text(prompt: str, max_tokens: int = 500) -> Optional[str]:
     if not api_key:
         return None
 
-    # Try gemma-3-4b-it first (14,400 RPD), fallback to gemini-2.5-flash (1,500 RPD)
-    models = ["gemma-3-4b-it", "gemini-2.5-flash"]
+    # gemma-3-4b-it was first here; Google's API answers it with 404 since
+    # at least 2026-12-08 (same retirement as in translation_service).
+    models = ["gemini-2.5-flash"]
     base_url = "https://generativelanguage.googleapis.com/v1beta/models"
 
     payload = {

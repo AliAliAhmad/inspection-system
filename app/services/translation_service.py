@@ -266,13 +266,14 @@ class TranslationService:
 
     @staticmethod
     def _translate_gemini(text, system_prompt, target_lang):
-        """Translate using Gemma 3 4B (14,400 RPD) with fallback to Gemini 2.5 Flash."""
+        """Translate using Gemini 2.5 Flash."""
         api_key = os.getenv('GEMINI_API_KEY', '').strip()
         if not api_key:
             raise Exception("Gemini API key not configured")
 
-        # Try gemma-3-4b-it first (14,400 RPD), fallback to gemini-2.5-flash (1,500 RPD)
-        models = ["gemma-3-4b-it", "gemini-2.5-flash"]
+        # gemma-3-4b-it was first here; Google's API answers it with 404 since
+        # at least 2026-12-08 (every translation paid one failed call first).
+        models = ["gemini-2.5-flash"]
         base_url = "https://generativelanguage.googleapis.com/v1beta/models"
 
         # thinkingBudget 0, and a real ceiling.
