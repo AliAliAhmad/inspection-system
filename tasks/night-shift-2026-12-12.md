@@ -30,7 +30,10 @@ Ali's rules tonight: one step at a time, checks after each, commit as I go, NO p
   than the mockup's. Not touched.
 - Switching to AI from the rail could not be tried (the local copy has PLAN_AGENT_ENABLED off).
 
-**Your first small task (2 min):** decide the React 19 fix — reply **"merge the confirm fix"** (I fold
+**DONE 2026-12-12 morning:** Ali said "merge" — the confirm fix is merged into this branch
+(tsc 0, 176 web, 1988 backend). Next: "commit and push".
+
+~~Your first small task (2 min):~~ decide the React 19 fix — reply **"merge the confirm fix"** (I fold
 `night-shift/react19-confirm-boxes` into the redesign branch) or **"keep it apart"**. Then "commit and push".
 
 ## Questions for Ali

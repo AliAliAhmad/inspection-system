@@ -1662,7 +1662,7 @@
 - Measured at 1024×768: days start at 268 px (was 422 on `89c5d6d4`). Every moved control clicked.
 - **⚠️ Found: antd static dialogs do not draw on React 19 — 22 `Modal.confirm` boxes never opened**
   (Auto-Schedule, Publish/Revise in Actions, the switch-to-AI confirm). Fix (`unstableSetRender` in
-  `src/main.tsx`, no new package) on its OWN branch `night-shift/react19-confirm-boxes`, Ali's call.
+  `src/main.tsx`, no new package). Ali 2026-12-12: "merge" — merged into the redesign branch.
 - 6 new web tests (BoardRail 3, berth-cards 3). 176 web, 1988 backend, tsc clean. Web only, no OTA.
 
 ### Still open
