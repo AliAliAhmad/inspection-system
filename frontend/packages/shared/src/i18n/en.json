@@ -2507,5 +2507,19 @@
     "p_high": "High",
     "p_normal": "Normal",
     "p_low": "Low"
+  },
+  "ai_order": {
+    "title": "AI order",
+    "help": "Which AIs the planner may use, first to last. If one fails before it changes anything, the next takes over. An AI that is off is never used.",
+    "ready": "key set",
+    "no_key": "no key on the server",
+    "no_model": "model not set",
+    "use": "Use",
+    "up": "Move up",
+    "down": "Move down",
+    "save": "Save order",
+    "saved": "AI order saved",
+    "failed": "Could not save the AI order",
+    "need_one": "Keep at least one AI on"
   }
 }

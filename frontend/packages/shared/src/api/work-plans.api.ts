@@ -104,8 +104,23 @@ export interface PlanAgentSettings {
   daily_hour: number;
   daily_minute: number;
   roster_level: number;
+  /** Stored AI order, e.g. "claude,gemini"; null = the default order. */
+  head_providers?: string | null;
+  /** The order in force, first to last (2026-12-12). */
+  provider_order?: PlanAgentProviderName[];
+  /** Every AI, whether its key (and model) is set on the server. Never a key. */
+  providers?: PlanAgentProvider[];
   changed_by_id: number | null;
   changed_at: string | null;
+}
+
+export type PlanAgentProviderName = 'claude' | 'openai' | 'gemini' | 'ollama';
+
+export interface PlanAgentProvider {
+  name: PlanAgentProviderName;
+  label: string;
+  ready: boolean;
+  model: string | null;
 }
 
 /** Fleet rules (2026-12-11): one machine type, its size, how many are down, and its rule. */
@@ -1030,6 +1045,11 @@ export const workPlansApi = {
   /** Admin only. The server refuses 'ai' while its master switch is off. */
   setAgentMode(mode: 'manual' | 'ai') {
     return getApiClient().put<{ status: string; data: PlanAgentSettings }>('/api/work-plans/agent/settings', { mode });
+  },
+
+  /** Admin only (2026-12-12): which AIs the planner may use, first to last. */
+  setAgentProviders(order: PlanAgentProviderName[]) {
+    return getApiClient().put<{ status: string; data: PlanAgentSettings }>('/api/work-plans/agent/providers', { order });
   },
 
   /** Fleet rules (2026-12-11): every machine type with its size and rule. */

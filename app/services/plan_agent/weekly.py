@@ -175,7 +175,9 @@ def execute_weekly(run_id):
         facts["head_used"] = advice["used"]
         facts["head"] = {"why_off": advice["why_off"], "stars": len(advice["starred"]),
                          "holds": len(advice["holds"]), "tokens": advice["tokens"],
-                         "seen": advice.get("seen"), "total": advice.get("total")}
+                         "seen": advice.get("seen"), "total": advice.get("total"),
+                         "provider": advice.get("provider"), "model": advice.get("model"),
+                         "skipped": advice.get("skipped") or []}
         run = db.session.get(PlanAgentRun, run_id)
         run.head_used = advice["used"]
         db.session.commit()

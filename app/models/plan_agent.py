@@ -51,6 +51,9 @@ class PlanAgentSettings(db.Model):
     )
     # 1 = only who does which job; 2 = may propose roster changes; 3 = writes the roster.
     roster_level = db.Column(db.Integer, nullable=False, default=1, server_default="1")
+    # Which AIs the head may use, in order: "claude,openai,gemini,ollama".
+    # NULL = that default order. An AI left out is never used (Ali, 2026-12-12).
+    head_providers = db.Column(db.String(100), nullable=True)
     changed_by_id = db.Column(db.Integer, nullable=True)
     changed_at = db.Column(db.DateTime, nullable=True)
 
@@ -63,6 +66,7 @@ class PlanAgentSettings(db.Model):
             "daily_hour": self.daily_hour,
             "daily_minute": self.daily_minute,
             "roster_level": self.roster_level,
+            "head_providers": self.head_providers,
             "changed_by_id": self.changed_by_id,
             "changed_at": self.changed_at.isoformat() if self.changed_at else None,
         }

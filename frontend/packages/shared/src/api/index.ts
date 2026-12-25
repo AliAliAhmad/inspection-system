@@ -195,6 +195,8 @@ export type {
   WeekSupervisorsResponse,
   DayGaugeRow,
   PlanAgentSettings,
+  PlanAgentProvider,
+  PlanAgentProviderName,
   PlanAgentRun,
   DayCloseTruth,
   FleetRule,

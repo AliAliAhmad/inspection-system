@@ -30,6 +30,18 @@ def db_session(app):
 
 
 @pytest.fixture(autouse=True)
+def no_real_ai_keys(monkeypatch):
+    """No test may reach a real AI (2026-12-12: the planner can use Claude, GPT,
+    Gemini and Ollama, and three of those keys also serve photos/translation,
+    so a key in this computer's environment would mean real calls with test
+    data). A test that needs a key sets a fake one itself."""
+    for name in ("ANTHROPIC_API_KEY", "OPENAI_API_KEY", "GEMINI_API_KEY",
+                 "OLLAMA_API_KEY", "PLAN_AGENT_CLAUDE_MODEL", "PLAN_AGENT_OPENAI_MODEL",
+                 "PLAN_AGENT_GEMINI_MODEL", "PLAN_AGENT_OLLAMA_MODEL"):
+        monkeypatch.delenv(name, raising=False)
+
+
+@pytest.fixture(autouse=True)
 def generator_clock_frozen_in_the_past(monkeypatch):
     """The generator skips days that are already over (2026-11-25). Tests plan
     fixed weeks like 2026-08-24, so with the real clock every one of their days

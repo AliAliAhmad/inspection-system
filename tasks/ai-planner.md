@@ -305,3 +305,8 @@ a must-do job, a parts request); how he wants to judge whether a prediction was 
   day truth), step 4 (morning check + away-man swap), step 5 (fleet rules + history + warnings + panel),
   review fixes. Left: step 4 urgent orders + parts arrived, 5b, 6, 7, 8, 9. Full detail and decisions:
   `tasks/night-shift-2026-12-11.md`.
+
+- **2026-12-12 Several AIs BUILT, not pushed.** Ali: Claude, GPT, Gemini, Ollama Cloud; he sets the order (c).
+  `brain.py` talkers + chain, `head_providers` column, `PUT /agent/providers`, `AiOrderPanel.tsx`. Next AI only
+  when one fails before any tool ran. Model names = env settings; Ollama has no default. No real call made yet:
+  the first real call per AI should be the no-write smoke test (made-up jobs, a handler that changes nothing).

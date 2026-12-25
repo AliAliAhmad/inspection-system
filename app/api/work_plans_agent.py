@@ -9,6 +9,8 @@ CHANGING the switch is for admins only — it decides whether a machine may
 publish and move a live week by itself.
 """
 
+from datetime import datetime
+
 from flask import jsonify, request
 from flask_jwt_extended import jwt_required
 
@@ -17,9 +19,11 @@ from app.exceptions.api_exceptions import NotFoundError, ValidationError
 from app.extensions import db
 from app.models import WorkPlan
 from app.models.plan_agent import MODES, PlanAgentRun
+from app.services.plan_agent import brain
 from app.services.plan_agent.mode import (
     agent_enabled,
     ai_mode_on,
+    get_settings,
     read_settings,
     set_mode,
 )
@@ -33,6 +37,7 @@ DEFAULTS = {
     "daily_hour": 5,
     "daily_minute": 40,
     "roster_level": 1,
+    "head_providers": None,
     "changed_by_id": None,
     "changed_at": None,
 }
@@ -44,6 +49,9 @@ def _settings_payload():
     data["enabled"] = agent_enabled()
     # What is really in force: the board may say AI while the server says no.
     data["effective_mode"] = "ai" if ai_mode_on() else "manual"
+    # Which AIs the head may use, in order, and which are ready (key set). Never a key.
+    data["provider_order"] = list(brain.stored_order())
+    data["providers"] = brain.providers_status()
     return data
 
 
@@ -72,6 +80,30 @@ def put_agent_settings():
         if not isinstance(data["auto_publish"], bool):
             raise ValidationError("auto_publish must be true or false")
         row.auto_publish = data["auto_publish"]
+    db.session.commit()
+    return jsonify({"status": "success", "data": _settings_payload()}), 200
+
+
+@bp.route("/agent/providers", methods=["PUT"])
+@jwt_required()
+def put_agent_providers():
+    """The AIs the head may use, in order (Ali, 2026-12-12). Admin only.
+
+    Body: {"order": ["claude", "gemini"]}. An AI left out is never used. Only the
+    four known names, no repeats, at least one. Changes nothing else.
+    """
+    user = admin_required()
+    order = (request.get_json(silent=True) or {}).get("order")
+    if not isinstance(order, list) or not order:
+        raise ValidationError("order must be a non-empty list")
+    if any(not isinstance(name, str) or name not in brain.PROVIDERS for name in order):
+        raise ValidationError(f"order may only hold {', '.join(brain.PROVIDERS)}")
+    if len(set(order)) != len(order):
+        raise ValidationError("each AI may appear only once")
+    row = get_settings()
+    row.head_providers = ",".join(order)
+    row.changed_by_id = user.id
+    row.changed_at = datetime.utcnow()
     db.session.commit()
     return jsonify({"status": "success", "data": _settings_payload()}), 200
 

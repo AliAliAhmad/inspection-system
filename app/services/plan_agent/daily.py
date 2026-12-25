@@ -458,6 +458,18 @@ def daily_report(for_date, facts, allowed=(), ai_words=True):
             en.append(f"AI planned order {change['order']} on {change['date']}{crew_en}{why_en}")
             crew_ar = "" if change.get("crew") else " — لم يوجد فريق، أضف رجالاً"
             ar.append(f"خطّط الذكاء الاصطناعي الأمر {change['order']} يوم {change['date']}{crew_ar}{why_ar}")
+    if head.get("used") and head.get("provider"):
+        from app.services.plan_agent.brain import LABELS
+
+        who = LABELS.get(head["provider"], "")
+        if who:
+            en.append(f"The AI this morning: {who}.")
+            ar.append(f"الذكاء الاصطناعي هذا الصباح: {who}.")
+        for miss in head.get("skipped") or []:
+            name = LABELS.get(miss.get("provider"), "")
+            if name and who:
+                en.append(f"{name} failed ({miss.get('error')}); {who} did the work. Check its key or model.")
+                ar.append(f"فشل {name} ({miss.get('error')})؛ قام {who} بالعمل. افحص مفتاحه أو نموذجه.")
     if head.get("used") and head.get("why_off"):
         en.append(f"The AI stopped early ({head['why_off']}); the changes above stand and can be undone.")
         ar.append(f"توقف الذكاء الاصطناعي مبكراً ({head['why_off']})؛ التغييرات أعلاه باقية ويمكن التراجع عنها.")
@@ -579,7 +591,9 @@ def run_daily(today=None, triggered_by_id=None):
 
             advice = advise_day(run, target_plan, today)
             facts["head"] = {"used": advice["used"], "why_off": advice["why_off"],
-                             "changes": advice["changes"], "tokens": advice["tokens"]}
+                             "changes": advice["changes"], "tokens": advice["tokens"],
+                             "provider": advice.get("provider"), "model": advice.get("model"),
+                             "skipped": advice.get("skipped") or []}
             note_en, note_ar = advice["note_en"], advice["note_ar"]
             run = db.session.get(PlanAgentRun, run_id)
             run.head_used = advice["used"]

@@ -1676,6 +1676,27 @@
   vision models `llama-3.2-11b/90b-vision-preview` likely retired; work-plan "natural query" calls a missing
   `ReportService.analyze_report_text`; dead AI code paths (classify-job, handover transcribe, video).
 
+### AI planner: Claude, GPT, Gemini or Ollama Cloud — BUILT 2026-12-12, NOT PUSHED
+- Ali: "i need also to use ollama cloud models, gpt, gemini, claude"; he chose "c" (he sets the order in the
+  AI drawer) and OK'd the column. `plan_agent_settings.head_providers` (migration `d7e8f9a0b1c2`, only if missing).
+- `plan_agent/brain.py`: one loop, one "talker" per AI. Claude request unchanged. GPT = Responses API (OpenAI
+  docs: GPT-6 needs it for tools), `previous_response_id`. Ollama Cloud = Chat Completions at `<host>/v1`.
+  Gemini = REST, key in a HEADER, its answer sent back unchanged (thought signatures).
+- **Next AI only if one FAILS before any tool reached the guard.** A refusal / cut-off is an answer (stops).
+  One clock for the whole chain. Non-Claude tool arguments are schema-checked BEFORE the guard.
+- Model names are env settings: `PLAN_AGENT_CLAUDE_MODEL` (claude-opus-5-5), `PLAN_AGENT_OPENAI_MODEL`
+  (gpt-6.2-sol), `PLAN_AGENT_GEMINI_MODEL` (gemini-3.8-flash), `PLAN_AGENT_OLLAMA_MODEL` (NO default — Ollama is
+  off until set). `PUT /api/work-plans/agent/providers` (admin). Drawer: `AiOrderPanel.tsx`, EN/AR `ai_order.*`.
+- **⚠️ GEMINI_API_KEY / OPENAI_API_KEY / OLLAMA_API_KEY already exist for photos + translation.** With no
+  Anthropic key, the planner would run on the next AI in the order once PLAN_AGENT_ENABLED is on. Untick any
+  AI you do not want BEFORE switching the planner on.
+- A skipped AI is NAMED in the weekly + morning report ("Claude failed (AuthenticationError); Gemini did the
+  work") — error TYPE only. Whole numbers sent as 3.0 are accepted as 3. SDK names checked by inspect.signature.
+- conftest removes every AI key in every test. 26 tests `tests/test_plan_agent_providers.py` (backup rule and
+  argument check each broken -> tests fail; migration run twice). 2018 backend, 178 web, tsc web/shared/mobile
+  0. NO REAL CALL yet, nothing opened in a browser. Smoke test per AI (no-write handler) before first real use:
+  Gemini integer/lowercase-type handling, GPT high effort inside 240 s, price page for each.
+
 ### Still open
 - **SAP sync is at 97% of server memory (2026-11-27).** Render Starter = 512 MB (limit 537 MB).
   The 14:06 UTC in-process sync peaked at 519 MB. `flask rebuild-pool` in the shell starts a SECOND

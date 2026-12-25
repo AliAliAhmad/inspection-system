@@ -422,6 +422,9 @@ def advise_week(plan, run, parts_waiting, author_id, today=None, client=None):
             "note_ar": advice.note_ar,
             "tokens": {"in": result["input_tokens"], "out": result["output_tokens"]},
             "refused_calls": result["refused_calls"],
+            "provider": result.get("provider"),
+            "model": result.get("model"),
+            "skipped": result.get("skipped") or [],
             "seen": len(jobs),
             "total": total,
         }

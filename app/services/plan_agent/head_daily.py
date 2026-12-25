@@ -368,6 +368,9 @@ def advise_day(run, plan, today, client=None):
             "note_ar": morning.note_ar,
             "stopped_early": stopped_early,
             "tokens": {"in": result["input_tokens"], "out": result["output_tokens"]},
+            "provider": result.get("provider"),
+            "model": result.get("model"),
+            "skipped": result.get("skipped") or [],
         }
     except Exception as error:
         logger.warning(

@@ -161,7 +161,7 @@ def test_the_head_stars_holds_and_its_note_reaches_the_report(
     )
     assert [a.tool for a in run.actions] == ["star", "hold", "generate", "publish"]
     assert (
-        "AI head: on." in run.report_en and "1 held by the AI planner" in run.report_en
+        "AI head: on (Claude, " in run.report_en and "1 held by the AI planner" in run.report_en
     )
     assert "written by the AI, not checked by a person):\nStarred 7001 for safety. Held 7002." in run.report_en
     assert "ولم يراجعها شخص):\nتم تمييز 7001" in run.report_ar
@@ -527,4 +527,4 @@ def test_the_weekly_ai_note_stays_in_the_app_not_telegram(
 
     assert "SECRET-NOTE" in run.report_en
     assert sent and all("SECRET" not in t and "ملاحظة-سرية" not in t for t in sent)
-    assert any("AI head: on." in t for t in sent)
+    assert any("AI head: on (Claude, " in t for t in sent)

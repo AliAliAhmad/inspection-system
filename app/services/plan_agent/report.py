@@ -105,11 +105,28 @@ def weekly_report(week_start, facts):
         en.append(f"The AI head read the top {seen['seen']} of {seen['total']} open jobs.")
         ar.append(f"قرأ العقل الآلي أعلى {seen['seen']} من أصل {seen['total']} عملاً مفتوحاً.")
 
+    # Which AI did the work (Ali, 2026-12-12: several AIs). Names come from the
+    # code's own list, never from the AI's words.
+    from app.services.plan_agent.brain import LABELS
+
+    who = LABELS.get(seen.get("provider") or "", "")
+    if who and seen.get("model"):
+        who = f"{who}, {seen['model']}"
+    if facts.get("head_used") and who:
+        for miss in seen.get("skipped") or []:
+            name = LABELS.get(miss.get("provider"), "")
+            if name:
+                worker = LABELS.get(seen.get("provider"), "")
+                en.append(f"{name} failed ({miss.get('error')}); {worker} did the work. "
+                          "Check its key or model.")
+                ar.append(f"فشل {name} ({miss.get('error')})؛ قام {worker} بالعمل. "
+                          "افحص مفتاحه أو نموذجه.")
     en.append(
-        "AI head: on." if facts.get("head_used") else "AI head: off (fixed rules only)."
+        (f"AI head: on ({who})." if who else "AI head: on.")
+        if facts.get("head_used") else "AI head: off (fixed rules only)."
     )
     ar.append(
-        "العقل الآلي: يعمل."
+        (f"العقل الآلي: يعمل ({who})." if who else "العقل الآلي: يعمل.")
         if facts.get("head_used")
         else "العقل الآلي: متوقف (قواعد ثابتة فقط)."
     )

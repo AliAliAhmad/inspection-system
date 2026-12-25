@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { workPlansApi, type PlanAgentRun } from '@inspection/shared';
 import { shortBaghdadTime } from '../../utils/pool-freshness';
 import { FleetRulesPanel } from './FleetRulesPanel';
+import { AiOrderPanel } from './AiOrderPanel';
 
 const { Text } = Typography;
 
@@ -118,6 +119,7 @@ export const AgentRunsButton: React.FC<{ planId?: number; weekStart: string }> =
             </div>
           ))}
         </div>
+        <AiOrderPanel />
         <FleetRulesPanel />
       </Drawer>
     </>
