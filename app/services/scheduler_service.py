@@ -1188,6 +1188,25 @@ def init_scheduler(app):
         replace_existing=True
     )
 
+    # AI planner step 5b (2026-12-28): after the 13:00 inspection lists, join
+    # tomorrow's inspected machines with their later jobs and name inspectors.
+    # `afternoon_due` says yes ONCE per day, from 13:15 Baghdad, AI mode only.
+    @run_with_context(window_seconds=600)
+    def plan_agent_afternoon_tick():
+        from app.services.plan_agent.afternoon import afternoon_due, run_afternoon
+        from app.utils.decorators import planning_now
+        if afternoon_due(planning_now()):
+            logger.info('plan agent: afternoon inspection run is due, starting')
+            run_afternoon()
+
+    scheduler.add_job(
+        plan_agent_afternoon_tick,
+        CronTrigger(minute='10,25,40,55'),
+        id='plan_agent_afternoon_tick',
+        name="AI planner: tomorrow's inspections when they are due",
+        replace_existing=True
+    )
+
     scheduler.add_job(
         plan_agent_weekly_tick,
         CronTrigger(minute='*/15'),

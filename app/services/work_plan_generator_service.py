@@ -269,8 +269,11 @@ class WorkPlanGeneratorService:
         # a person starred ⭐ is never held: his choice wins.
         held = []
         if hold_orders:
+            # An inspection defect is held by its "D-<id>" name (AI planner 5b).
             held = [c for c in candidates
-                    if c.get('sap_order_number') in hold_orders and not c.get('must_do')]
+                    if (c.get('sap_order_number') in hold_orders
+                        or (c.get('defect_id') and f"D-{c['defect_id']}" in hold_orders))
+                    and not c.get('must_do')]
             candidates = [c for c in candidates if c not in held]
 
         # Combined recipe filters candidates per step.
@@ -325,7 +328,10 @@ class WorkPlanGeneratorService:
                 'crewless_jobs': assignment_stats.get('crewless_jobs', []),
                 'held_items': [
                     {
-                        'order_number': c.get('sap_order_number'),
+                        # An inspection defect has no SAP number: its "D-<id>" name
+                        # is what the AI planner held it by (step 5b).
+                        'order_number': c.get('sap_order_number')
+                        or (f"D-{c['defect_id']}" if c.get('defect_id') else None),
                         'equipment_name': c.get('equipment_name'),
                         'description': (c.get('description') or '')[:120],
                         'reason': 'waiting_parts',

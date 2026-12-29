@@ -1696,8 +1696,42 @@
   argument check each broken -> tests fail; migration run twice). 2018 backend, 178 web, tsc web/shared/mobile
   0. NO REAL CALL yet, nothing opened in a browser. Smoke test per AI (no-write handler) before first real use:
   Gemini integer/lowercase-type handling, GPT high effort inside 240 s, price page for each.
+- ✅ DEPLOYED `09c48543` (live 2026-12-25 19:05 UTC, log `head_providers: ADDED`). `PLAN_AGENT_ENABLED=true`
+  set 19:14 UTC (Ali); board still Manual. Smoke test in the Render shell (`PYTHONPATH=/app python /tmp/smoke.py`,
+  made-up week, nothing saved): Gemini HTTP 503 (busy), GPT 429 `credit_balance_exhausted`, Ollama no model,
+  Claude no key (Ali: add later).
+  `PLAN_AGENT_OLLAMA_MODEL=glm-5.4` set 2026-12-25 20:00 UTC. **Re-test 2026-12-28: Ollama glm-5.4 WORKS** — end_turn,
+  4 tool calls, 0 refused, 7,923 in / 25,936 out tokens, 138 s (limit 240). Gemini still 503, GPT still 429. Ollama did
+  NOT hold the parts-waiting order (the code's parts hold does that anyway). Board still Manual.
+
+### AI planner step 5b — inspections — BUILT 2026-12-28, NOT PUSHED
+- Ali's answers: new critical+high defects go in from the morning check (medium/low wait for Friday); after
+  13:00 a later job of a machine on tomorrow's list moves to tomorrow; the agent names inspectors (AI mode only).
+- **1a** `head.py`: the AI sees inspection defects as `D-<id>` (severity sent), may star/hold them; never holds
+  critical/high (`may_be_held`). Generator `hold_orders` matches `D-<id>`. Morning head ignores `D-` rows.
+- **1b** `plan_agent/defects.py` in `run_daily`: open critical/high inspection defects created after the week was
+  planned (newest done weekly run, else week start) and not on the week; first day with room (`_fits`), not a
+  blackout day, crew by `staff_one_job`, max 5 a morning, ledger "place" (Undo removes), crew told.
+- **2 + 3** new run kind `afternoon` (`plan_agent/afternoon.py`), timer `plan_agent_afternoon_tick`, due from
+  13:15 Baghdad once per day when tomorrow's lists exist, AI mode only. `one_visit.py`: a machine's later jobs
+  move together or not at all (skip locked/started/split/crew away/blackout/no room), ledger "move".
+  `inspectors.py`: unassigned rows only, mech + elec inspectors, not on leave, roster covers the shift
+  (shared `app/services/roster_shift.py`, also used by `/roster/day-availability`), fewest this week; through
+  `assign_team` (fills the berth, notifies, syncs Monday-plan inspection jobs). Undo = `unassign_team` + removes
+  those inspection jobs + tells the men. i18n `plan_agent.kind_afternoon` EN/AR.
+- 22 tests `tests/test_plan_agent_inspections.py` (4 rules broken -> tests fail). Afternoon run hangs on the
+  exact-Sunday week (draft too) so Undo is on the board; no week = nothing assigned; no change = `skipped`;
+  no roster entry = profile shift decides. 2074 backend pass (+1 known flake, passes alone), web 183, tsc clean.
+- **Noticed, NOT fixed:** `assign_team` docstring says it checks the shift but does not
+  (`inspection_list_service.py:240`); the board's auto-assign skips only roster `off`
+  (`inspection_assignments.py:1065`); a person's `unassign_team` leaves the synced inspection job on the Monday
+  plan; the generator's defect dedupe is per plan, so an unfinished defect is planned again next week.
 
 ### Still open
+- **PARKED by Ali 2026-12-28 (do NOT build):** (1) WhatsApp to technicians (no WhatsApp code exists; needs Meta
+  business account + templates, paid per message; or reuse Hassan AI). (2) App writes back toward SAP by filling the
+  robot's `Close Orders Bulk.xlsx` (needs a download route + courier change + a person's check; writes into SAP).
+  Board stays Manual; AI mode not switched on.
 - **SAP sync is at 97% of server memory (2026-11-27).** Render Starter = 512 MB (limit 537 MB).
   The 14:06 UTC in-process sync peaked at 519 MB. `flask rebuild-pool` in the shell starts a SECOND
   app copy (+141 MB) and is OOM-killed silently (prints `starting`, no `status:`). Do NOT use it

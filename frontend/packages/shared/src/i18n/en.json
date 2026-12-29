@@ -2408,6 +2408,7 @@
     "status_skipped": "Skipped",
     "kind_weekly": "Weekly plan",
     "kind_daily": "Daily check",
+    "kind_afternoon": "Tomorrow's inspections",
     "kind_chat": "Your order"
   },
   "day_close": {

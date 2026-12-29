@@ -71,7 +71,8 @@ NOTE_LIMIT = 1500
 
 _ORDER = {
     "type": "string",
-    "description": "The SAP order number, exactly as given in the data.",
+    "description": ("The SAP order number, or D-<id> for an inspection defect, exactly "
+                    "as given in the data."),
 }
 _REASON = {"type": "string", "description": "One sentence a supervisor would accept."}
 
@@ -139,7 +140,11 @@ TOOLS = [
 
 
 def pool_view(plan, parts_waiting):
-    """The open jobs as the head sees them: one dict per SAP order, best first."""
+    """The open jobs as the head sees them: one dict per SAP order, best first.
+
+    An inspection defect has no SAP number, so it is shown as "D-<id>" (step 5b,
+    2026-12-28): the head may star or hold it like an order. Its severity feeds
+    `may_be_held`, so a critical or high defect can never be held."""
     from app.services.work_plan_generator_service import (
         _score_to_priority,
         _stamp_must_do,
@@ -155,6 +160,8 @@ def pool_view(plan, parts_waiting):
     jobs = []
     for c in scored:
         order = c.get("sap_order_number")
+        if not order and c.get("defect_id"):
+            order = defect_key(c["defect_id"])
         if not order:
             continue
         jobs.append(
@@ -172,12 +179,29 @@ def pool_view(plan, parts_waiting):
                 "overdue": c.get("overdue_value"),
                 "overdue_unit": c.get("overdue_unit"),
                 "hours": c.get("estimated_hours"),
+                "severity": c.get("severity"),
                 "starred_by_a_person": bool(c.get("must_do")),
                 "waiting_for_parts": str(order) in parts_waiting,
             }
         )
     strictest(jobs)  # over ALL rows, before any are cut off
     return jobs[:MAX_JOBS_SENT], len(jobs)
+
+
+DEFECT_PREFIX = "D-"
+
+
+def defect_key(defect_id):
+    """How an inspection defect is named to the AI and in the hold list."""
+    return f"{DEFECT_PREFIX}{int(defect_id)}"
+
+
+def defect_id_of(key):
+    """The defect id inside "D-<id>", or None for a SAP order number."""
+    key = str(key or "")
+    if key.startswith(DEFECT_PREFIX) and key[len(DEFECT_PREFIX):].isdigit():
+        return int(key[len(DEFECT_PREFIX):])
+    return None
 
 
 def machines_down():
@@ -260,9 +284,11 @@ class _Advice:
                 raise brain.ToolRefused("you held this order; a job cannot be both")
             if len(self.starred) >= MAX_STARS:
                 raise brain.ToolRefused(f"at most {MAX_STARS} stars in one week")
+            defect_id = defect_id_of(order)
             mark = WorkPlanMustDo(
                 work_plan_id=self.plan.id,
-                sap_order_number=order,
+                sap_order_number=None if defect_id else order,
+                defect_id=defect_id,
                 created_by_id=self.author_id,
             )
             db.session.add(mark)

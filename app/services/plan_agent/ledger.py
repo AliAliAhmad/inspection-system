@@ -255,7 +255,14 @@ def _undo_swap(action, plan, result):
     result["swaps_undone"] = result.get("swaps_undone", 0) + 1
 
 
-_UNDO = {"place": _undo_generate, "swap": _undo_swap, "fleet_rule": _undo_fleet_rule, "publish": _undo_publish, "generate": _undo_generate, "star": _undo_star,
+def _undo_inspect_assign(action, plan, result):
+    """Inspectors the afternoon run named (step 5b): put the rows back."""
+    from app.services.plan_agent.inspectors import undo_assign
+
+    undo_assign(action, plan, result)
+
+
+_UNDO = {"inspect_assign": _undo_inspect_assign, "place": _undo_generate, "swap": _undo_swap, "fleet_rule": _undo_fleet_rule, "publish": _undo_publish, "generate": _undo_generate, "star": _undo_star,
          "move": _undo_move, "carry": _undo_carry}
 
 

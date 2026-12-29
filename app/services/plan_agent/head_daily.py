@@ -313,7 +313,7 @@ def _week_view(plan, today):
 
 def advise_day(run, plan, today, client=None):
     """Let the head improve the rest of the week. Never raises."""
-    from app.services.plan_agent.head import fenced, machines_down, pool_view
+    from app.services.plan_agent.head import defect_id_of, fenced, machines_down, pool_view
     from app.services.plan_agent.persona import SYSTEM
     from app.services.plan_agent.weekly import orders_waiting_for_parts
 
@@ -336,10 +336,13 @@ def advise_day(run, plan, today, client=None):
             return {**off, "why_off": "no_days_left"}
         on_plan = {j["order_number"] for j in jobs if j["order_number"]}
         pool, _total = pool_view(plan, waiting)
+        # Inspection defects ("D-<id>") are placed by the morning rules (step 5b),
+        # not by place_order, which works on SAP orders only.
         pool = [
             p
             for p in pool
             if p["order_number"] not in on_plan and not p["waiting_for_parts"]
+            and defect_id_of(p["order_number"]) is None
         ][:MAX_POOL_SENT]
         facts = {
             "today": today.isoformat(),

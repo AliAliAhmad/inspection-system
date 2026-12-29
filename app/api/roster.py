@@ -490,16 +490,8 @@ def get_day_availability():
         elif roster_shift in ('day', 'night'):
             # Shift matching: 'day' covers morning/afternoon, 'night' covers night
             if shift_filter:
-                matches = False
-                if roster_shift == shift_filter:
-                    matches = True
-                elif roster_shift == 'day' and shift_filter in ('morning', 'afternoon', 'day'):
-                    matches = True
-                elif roster_shift == 'night' and shift_filter == 'night':
-                    matches = True
-                elif shift_filter == 'day' and roster_shift in ('day',):
-                    matches = True
-                if not matches:
+                from app.services.roster_shift import roster_covers
+                if not roster_covers(roster_shift, shift_filter):
                     continue
             user_info['shift'] = roster_shift
             user_info['standby'] = bool(standby_ids and u.id in standby_ids)

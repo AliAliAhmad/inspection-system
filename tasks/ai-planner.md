@@ -193,6 +193,22 @@ For next week, Friday 18:00 Baghdad (settable):
   says not to merge or delete without asking. The agent only ASSIGNS on them; it never moves,
   merges or deletes those plans.
 
+- **Read 2026-12-28 — it differed, so Ali was asked.** Facts: the generator already plans open defects
+  by severity (95/75/50/25, 2 h each), but the AI head saw SAP orders only; the morning check never added a
+  new defect; inspection lists are made at 13:00 for TOMORROW only, so Friday cannot know next week's
+  inspections; `assign_team` also fills the other unassigned rows of the same berth, notifies, and writes
+  `inspection` jobs into the Monday plans (as a person's assign does).
+- **Ali's answers 2026-12-28:** (1) new defects mid-week: critical + high placed by the morning check, medium
+  and low wait for Friday; (2) one visit: after 13:00, move a later job of a machine on tomorrow's list to
+  tomorrow (not started, not locked, room for the crew); (3) inspectors: the agent fills unassigned rows, AI
+  mode only, mech + elec working that shift, not on leave, fewest inspections this week.
+- **Build:** 1a `head.py` shows defects as `D-<id>` (star / hold; never hold critical/high), generator holds
+  `D-<id>`, morning head ignores them; 1b `plan_agent/defects.py` in the morning run (created after the week's
+  plan was made, cap 5, first day with room, crew by the rules, Undo = removed); 2 + 3 a new afternoon run
+  `plan_agent/afternoon.py` (`one_visit.py`, `inspectors.py`), timer from 13:15 Baghdad once a day, Undo
+  unassigns and removes the inspection jobs it caused.
+- **BUILT 2026-12-28, not pushed** — all three parts, 15 tests. Detail in CLAUDE.md.
+
 ### Step 6 — Talking to it
 - Board: `AgentPanel.tsx` (drawer): the run timeline (what, why, Undo) and a chat box.
 - Telegram: free text from an allow-listed planner goes to the same chat handler

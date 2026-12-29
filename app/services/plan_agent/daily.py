@@ -443,6 +443,11 @@ def daily_report(for_date, facts, allowed=(), ai_words=True):
         en.append(f"{gap['job']}: {gap['out']} is away today and NO free man of the team was found "
                   "— add someone.")
         ar.append(f"{gap['job']}: {gap['out']} غائب اليوم ولم يوجد رجل متاح من الفريق — أضف أحداً.")
+    from app.services.plan_agent.defects import report_lines
+
+    defect_en, defect_ar = report_lines(facts.get("defects") or {})
+    en.extend(defect_en)
+    ar.extend(defect_ar)
     head = facts.get("head") or {}
     for change in head.get("changes") or []:
         if ai_words:
@@ -586,6 +591,11 @@ def run_daily(today=None, triggered_by_id=None):
 
         if target_day is not None:
             facts["swapped"], facts["left_short"] = swap_away_men(run, target_day, shield)
+            # Step 5b (Ali, 2026-12-28): new critical / high inspection defects go in now.
+            from app.services.plan_agent.defects import place_new_defects
+
+            facts["defects"] = place_new_defects(run, target_plan, today)
+            run = db.session.get(PlanAgentRun, run_id)
             # The AI head looks at the rest of the week (never raises; no key = nothing).
             from app.services.plan_agent.head_daily import advise_day
 
@@ -614,8 +624,10 @@ def run_daily(today=None, triggered_by_id=None):
         ledger.finish(
             run, "done", report_en=report_en, report_ar=report_ar, summary=facts
         )
+        new_defects = facts.get("defects") or {}
         if (placed or facts["no_target"] or facts.get("swapped") or facts.get("left_short")
-                or (facts.get("head") or {}).get("changes")):
+                or (facts.get("head") or {}).get("changes")
+                or new_defects.get("placed") or new_defects.get("no_room")):
             from app.services.plan_agent.report import send_to_planners
 
             send_to_planners(

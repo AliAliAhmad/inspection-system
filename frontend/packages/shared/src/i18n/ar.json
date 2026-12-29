@@ -2210,6 +2210,7 @@
     "status_skipped": "تم التخطّي",
     "kind_weekly": "الخطة الأسبوعية",
     "kind_daily": "الفحص اليومي",
+    "kind_afternoon": "فحوص الغد",
     "kind_chat": "أمرك"
   },
   "day_close": {
