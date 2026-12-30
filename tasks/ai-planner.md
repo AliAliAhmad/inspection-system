@@ -326,3 +326,5 @@ a must-do job, a parts request); how he wants to judge whether a prediction was 
   `brain.py` talkers + chain, `head_providers` column, `PUT /agent/providers`, `AiOrderPanel.tsx`. Next AI only
   when one fails before any tool ran. Model names = env settings; Ollama has no default. No real call made yet:
   the first real call per AI should be the no-write smoke test (made-up jobs, a handler that changes nothing).
+- **2026-12-30 Close the Day on the phone BUILT, not pushed (step 3's phone half).** `DayCloseScreen.tsx`, button on
+  My Work Plan + admin More. Same server routes as the web. Needs push then OTA. Next: plan for step 6 (chat).

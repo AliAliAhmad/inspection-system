@@ -96,6 +96,14 @@ export default function AdminMoreScreen() {
         />
 
         <List.Item
+          title={`✅ ${t('day_close.title')}`}
+          description={t('day_close.open_hint')}
+          left={(props) => <List.Icon {...props} icon="clipboard-check" />}
+          onPress={() => navigation.navigate('DayClose')}
+          testID="more-day-close"
+        />
+
+        <List.Item
           title="👥 Team Roster"
           description="Manage team"
           left={(props) => <List.Icon {...props} icon="account-group" />}

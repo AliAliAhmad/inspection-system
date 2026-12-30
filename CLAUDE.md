@@ -1704,7 +1704,7 @@
   4 tool calls, 0 refused, 7,923 in / 25,936 out tokens, 138 s (limit 240). Gemini still 503, GPT still 429. Ollama did
   NOT hold the parts-waiting order (the code's parts hold does that anyway). Board still Manual.
 
-### AI planner step 5b — inspections — BUILT 2026-12-28, NOT PUSHED
+### AI planner step 5b — inspections — ✅ DEPLOYED `8afedb28` (live 2026-12-29 19:04 UTC)
 - Ali's answers: new critical+high defects go in from the morning check (medium/low wait for Friday); after
   13:00 a later job of a machine on tomorrow's list moves to tomorrow; the agent names inspectors (AI mode only).
 - **1a** `head.py`: the AI sees inspection defects as `D-<id>` (severity sent), may star/hold them; never holds
@@ -1726,6 +1726,14 @@
   (`inspection_list_service.py:240`); the board's auto-assign skips only roster `off`
   (`inspection_assignments.py:1065`); a person's `unassign_team` leaves the synced inspection job on the Monday
   plan; the generator's defect dedupe is per plan, so an unfinished defect is planned again next week.
+
+### Close the Day on the phone — BUILT 2026-12-30, NOT PUSHED, needs OTA
+- Ali chose "2 than 6". New `mobile/src/screens/shared/DayCloseScreen.tsx` (route `DayClose`): same answers as the
+  web `/day-close` — ✅ Done in one tap, ❌ Not done -> reason chips + hours left (0-99, empty allowed) + note (NFC).
+  ‹ › day arrows back from today, never forward (`stepDay` in `packages/shared/src/utils/day-step.ts`, 3 tests).
+  All / East / West, counts. Ways in: top of My Work Plan (admin/engineer/specialist/maintenance, not inspectors)
+  and admin More. No server change; the server still decides who sees which jobs. 4 new `day_close.*` words EN/AR.
+- Checks: mobile tsc 0, web tsc 0, shared 107, web 183, `tests/test_day_close.py` 13. **Not tapped on a real phone.**
 
 ### Still open
 - **PARKED by Ali 2026-12-28 (do NOT build):** (1) WhatsApp to technicians (no WhatsApp code exists; needs Meta

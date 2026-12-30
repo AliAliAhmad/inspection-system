@@ -17,6 +17,7 @@ import { runOnJS } from 'react-native-reanimated';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { useNavigation } from '@react-navigation/native';
+import { useAuth } from '../../providers/AuthProvider';
 import { workPlansApi, workPlanTrackingApi, AITimeEstimate, tomorrowPreview } from '@inspection/shared';
 import type {
   MyWorkPlanDay,
@@ -157,6 +158,10 @@ export default function MyWorkPlanScreen() {
   const { t, i18n } = useTranslation();
   const language = i18n.language;
   const navigation = useNavigation<any>();
+  const { user } = useAuth();
+  // Close the Day (2026-12-30): the same roles as the web menu. The server still
+  // decides which jobs each one may close; a man who supervises nothing sees none.
+  const canCloseDay = ['admin', 'engineer', 'specialist', 'maintenance'].includes(user?.role ?? '');
   const queryClient = useQueryClient();
   // This screen shows ONE day at a time and opens on today.
   const [selectedDate, setSelectedDate] = useState<string>(() => todayLocal());
@@ -789,6 +794,14 @@ export default function MyWorkPlanScreen() {
     <View testID="my-work-plan-screen" style={styles.container}>
       <Text style={styles.title}>{t('nav.my_work_plan', 'My Work Plan')}</Text>
 
+      {canCloseDay && (
+        <TouchableOpacity testID="my-plan-close-day" style={styles.closeDayButton} activeOpacity={0.8}
+          onPress={() => navigation.navigate('DayClose')}>
+          <Text style={styles.closeDayTitle}>✅ {t('day_close.title')}</Text>
+          <Text style={styles.closeDayHint}>{t('day_close.open_hint')}</Text>
+        </TouchableOpacity>
+      )}
+
       {tomorrow && selectedDate !== tomorrow.date && (
         <TouchableOpacity testID="my-plan-tomorrow-card" style={styles.tomorrowCard} activeOpacity={0.8}
           onPress={() => { setSelectedDate(tomorrow.date); setAnchorDate(tomorrow.date); }}>
@@ -1174,6 +1187,9 @@ const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#f5f5f5' },
   centered: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#f5f5f5' },
   title: { fontSize: 22, fontWeight: 'bold', color: '#212121', padding: 16, paddingBottom: 8 },
+  closeDayButton: { marginHorizontal: 16, marginBottom: 8, padding: 12, borderRadius: 10, backgroundColor: '#e8f5e9', borderWidth: 1, borderColor: '#a5d6a7' },
+  closeDayTitle: { fontSize: 16, fontWeight: '700', color: '#2e7d32' },
+  closeDayHint: { fontSize: 12, color: '#388e3c', marginTop: 2 },
 
   // Week Navigation
   // ── Single-day view ──────────────────────────────────────────────

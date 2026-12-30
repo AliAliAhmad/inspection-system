@@ -80,6 +80,8 @@ import UnassignedJobsScreen from '../screens/admin/UnassignedJobsScreen';
 // Work Plan Tracking & Performance screens
 import JobExecutionScreen from '../screens/shared/JobExecutionScreen';
 import JobDetailsScreen from '../screens/shared/JobDetailsScreen';
+import DayCloseScreen from '../screens/shared/DayCloseScreen';
+import i18n from 'i18next';
 import WorkerPerformanceScreen from '../screens/shared/WorkerPerformanceScreen';
 import DailyReviewScreen from '../screens/engineer/DailyReviewScreen';
 
@@ -200,6 +202,7 @@ export type RootStackParamList = {
   // Work Plan Tracking & Performance
   JobExecution: { jobId: number };
   JobDetails: { jobId: number };
+  DayClose: undefined;
   WorkerPerformance: undefined;
   DailyReview: undefined;
   // Enhanced modules
@@ -290,6 +293,7 @@ export default function RootNavigator() {
         {/* Work Plan Tracking & Performance */}
         <Stack.Screen name="JobExecution" component={JobExecutionScreen} options={{ headerShown: true, title: 'Job Execution' }} />
         <Stack.Screen name="JobDetails" component={JobDetailsScreen} options={{ headerShown: true, title: 'Job Details' }} />
+        <Stack.Screen name="DayClose" component={DayCloseScreen} options={() => ({ headerShown: true, title: i18n.t('day_close.title') })} />
         <Stack.Screen name="WorkerPerformance" component={WorkerPerformanceScreen} options={{ headerShown: true, title: 'My Performance' }} />
         <Stack.Screen name="DailyReview" component={DailyReviewScreen} options={{ headerShown: true, title: 'Daily Review' }} />
         {/* Enhanced module screens */}
