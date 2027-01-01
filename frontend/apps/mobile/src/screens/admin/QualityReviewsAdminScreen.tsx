@@ -16,6 +16,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { qualityReviewsApi, type QualityReview, type ReviewStatus, type ValidatePayload } from '@inspection/shared';
 import { usePagedList } from '../../hooks/usePagedList';
+import KeyboardLift from '../../components/common/KeyboardLift';
 
 const STATUS_COLORS: Record<ReviewStatus, string> = {
   pending: '#FF9800',
@@ -275,7 +276,7 @@ export default function QualityReviewsAdminScreen() {
 
       {/* Validate Modal */}
       <Modal visible={validateModalVisible} animationType="slide" presentationStyle="pageSheet">
-        <View style={styles.modalContainer}>
+        <KeyboardLift style={styles.modalContainer}>
           <View style={styles.modalHeader}>
             <TouchableOpacity
               onPress={() => {
@@ -304,7 +305,7 @@ export default function QualityReviewsAdminScreen() {
             </TouchableOpacity>
           </View>
 
-          <ScrollView style={styles.modalContent}>
+          <ScrollView keyboardShouldPersistTaps="handled" style={styles.modalContent}>
             {selectedReview && (
               <Text style={styles.descriptionText}>
                 Validating review #{selectedReview.id} for {selectedReview.job_type} job #
@@ -364,7 +365,7 @@ export default function QualityReviewsAdminScreen() {
 
             <View style={{ height: 40 }} />
           </ScrollView>
-        </View>
+        </KeyboardLift>
       </Modal>
     </View>
   );

@@ -10,10 +10,11 @@ import {
 } from 'react-native';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { workPlanTrackingApi } from '@inspection/shared';
+import { parseHours, workPlanTrackingApi } from '@inspection/shared';
 import type {
   WorkPlanDailyReview, WorkPlanJobRating, ShiftType,
 } from '@inspection/shared';
+import KeyboardLift from '../../components/common/KeyboardLift';
 
 type FilterTab = 'all' | 'completed' | 'incomplete' | 'not_reviewed';
 
@@ -164,11 +165,11 @@ export default function DailyReviewScreen() {
 
   const confirmCarryOver = () => {
     if (carryJobId == null) return;
-    const parsed = parseFloat(carryHours);
+    const parsed = parseHours(carryHours);
     setShowCarryModal(false);
     carryOverMutation.mutate({
       jobId: carryJobId,
-      remainingHours: Number.isFinite(parsed) && parsed > 0 ? parsed : undefined,
+      remainingHours: parsed || undefined,
     });
   };
 
@@ -206,7 +207,7 @@ export default function DailyReviewScreen() {
   }
 
   return (
-    <ScrollView
+    <ScrollView keyboardShouldPersistTaps="handled"
       testID="daily-review-screen"
       style={styles.container}
       refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={refetch} />}
@@ -423,8 +424,9 @@ export default function DailyReviewScreen() {
 
       {/* Carry-Over Modal — only the remaining hours go to the next day */}
       <Modal visible={showCarryModal} transparent animationType="slide">
-        <View style={styles.modalOverlay}>
+        <KeyboardLift style={styles.modalOverlay}>
           <View style={styles.modalContent}>
+            <ScrollView keyboardShouldPersistTaps="handled">
             <Text style={styles.modalTitle}>{t('dailyReview.carry_over', 'Carry Over')}</Text>
             <Text style={styles.ratingLabel}>
               How many hours are left? Only those go to the next day.
@@ -456,14 +458,16 @@ export default function DailyReviewScreen() {
                 )}
               </TouchableOpacity>
             </View>
+            </ScrollView>
           </View>
-        </View>
+        </KeyboardLift>
       </Modal>
 
       {/* Rating Modal */}
       <Modal visible={showRatingModal} transparent animationType="slide">
-        <View style={styles.modalOverlay}>
+        <KeyboardLift style={styles.modalOverlay}>
           <View style={styles.modalContent}>
+            <ScrollView keyboardShouldPersistTaps="handled">
             <Text style={styles.modalTitle}>
               Rate: {selectedWorker?.full_name}
             </Text>
@@ -523,8 +527,9 @@ export default function DailyReviewScreen() {
                 )}
               </TouchableOpacity>
             </View>
+            </ScrollView>
           </View>
-        </View>
+        </KeyboardLift>
       </Modal>
 
       <View style={{ height: 40 }} />
@@ -587,7 +592,7 @@ const styles = StyleSheet.create({
   submittedBanner: { backgroundColor: '#E8F5E9', margin: 16, padding: 12, borderRadius: 8, alignItems: 'center' },
   submittedText: { color: '#4CAF50', fontWeight: 'bold', fontSize: 16 },
   modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' },
-  modalContent: { backgroundColor: '#fff', borderTopLeftRadius: 20, borderTopRightRadius: 20, padding: 20 },
+  modalContent: { flexShrink: 1, backgroundColor: '#fff', borderTopLeftRadius: 20, borderTopRightRadius: 20, padding: 20 },
   modalTitle: { fontSize: 18, fontWeight: 'bold', color: '#333', marginBottom: 16 },
   ratingLabel: { fontSize: 14, fontWeight: '600', color: '#333', marginTop: 12, marginBottom: 6 },
   starRow: { flexDirection: 'row', gap: 8 },

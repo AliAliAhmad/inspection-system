@@ -1789,7 +1789,7 @@
   `planner_chat.*`; run label reuses the existing `plan_agent.kind_chat` ("Your order" / "أمرك").
 - **Not tried with a real AI yet** (only Ollama glm-5.4 works today). Web + backend only, no phone update.
 
-### AI assistant bubble repaired + the 80% warning — 2027-01-01, NOT PUSHED
+### AI assistant bubble repaired + the 80% warning — ✅ DEPLOYED `0cddf927` (live 2027-01-01 14:15 UTC)
 - Bubble answered "an error occurred" to everyone: OpenAI shut its Assistants API on 2026-08-26 (log: 404). Now
   `app/services/assistant_chat.py` uses the planner's AIs and order (`brain.converse`, no tools, effort low, 80 s for
   the whole chain because the browser gives up at 90 s, max 3 questions at once: 1 process, 8 threads). No plan data.
@@ -1801,6 +1801,29 @@
   Claude cut off at the limit (`hard_stop`, bubble only; the planner's request is unchanged).
 - 19 tests (`test_assistant_chat.py`, `test_red_zone_warning.py`). No real AI call made yet. Web + backend, no OTA.
 - **Noticed, not fixed:** `useAIInsights.ts` (Profile page) holds made-up insights as fixed text.
+
+### Keyboard over the box + honest job hours — BUILT 2027-01-01, NOT PUSHED
+- Ali: the keyboard "covers the working area"; "sometimes it did not work"; a finished job "did not count the actual
+  time". He approved four fixes "with the 5 minute rule".
+- **Keyboard:** Android edge-to-edge no longer shrinks windows. `components/common/KeyboardLift.tsx` is now the OUTER
+  view of every pop-up with a typing box (45) and of the whole navigator (`RootNavigator`, Android only), so full pages
+  lift too; tabs hide while typing. Android does not report a keyboard CHANGING height (numbers -> letters), so mixed
+  pop-ups keep `KEYBOARD_SWAP_ROOM`. **New pop-up with a TextInput = use KeyboardLift + `keyboardShouldPersistTaps`.**
+- **Typed hours:** `parseHours` / `parseWorkedHours` (`packages/shared/src/utils/finish-time.ts`): `1,5`, `٢`, `١٫٥`; a
+  wrong or empty number now says so (Start did nothing, silently). A late suggestion no longer wipes what he typed.
+- **Finish:** one `FinishJobModal` for My Work Plan, Job Execution and the big buttons. Shows what the clock counted;
+  under 5 min or still paused = tick "this time is right" or type the real hours. The rule is on the PHONE only (an old
+  app still finishes). `/complete` takes `actual_hours` (0.01-99) + `time_confirmed`; typed hours count, and the
+  'completed' log keeps `hours_source` typed | clock | not_measured + `clock_hours`. Old records untouched.
+- **Mark Complete (web, `MarkCompleteButton.tsx`):** asks the real hours; empty = the worker's clock, else NULL "not
+  measured" (it saved the ESTIMATE as actual). A clock stopped by the evening check stays stopped. A finished job in Job
+  Details shows its real hours and who typed them.
+- Tests: 23 `tests/test_honest_job_hours.py` (all fail on the old code), 10 `finish-time.test.ts`, 4
+  `MarkCompleteButton.test.tsx`. 2103 backend, 194 web, 120 shared. Real app run on an emulator, EN + AR, pretend server.
+- **Needs push, then phone OTA.** Not tried on a real phone; web button not seen in a browser.
+- **Found, NOT fixed:** `LiveAlertBanner.tsx:42` (phone) and `LiveTicker.tsx` (web) hold MADE-UP alerts;
+  `day_close.py:177` still saves the estimate as actual; bottom-tab icons show as empty boxes;
+  the separate defect jobs (Specialist/Engineer Job Detail) have no 5-minute rule.
 
 ### Still open
 - **PARKED by Ali 2026-12-28 (do NOT build):** (1) WhatsApp to technicians (no WhatsApp code exists; needs Meta

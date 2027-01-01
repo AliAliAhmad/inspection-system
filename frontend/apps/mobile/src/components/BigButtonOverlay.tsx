@@ -28,8 +28,10 @@ import * as Haptics from 'expo-haptics';
 import { useTranslation } from 'react-i18next';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { workPlanTrackingApi } from '@inspection/shared';
-import type { PauseReasonCategory, IncompleteReasonCategory } from '@inspection/shared';
+import type { CompleteTrackingJobPayload, PauseReasonCategory, IncompleteReasonCategory } from '@inspection/shared';
 import { useBigButtonMode } from '../hooks/useBigButtonMode';
+import FinishJobModal from './FinishJobModal';
+import KeyboardLift from './common/KeyboardLift';
 
 // Button configuration
 const BUTTON_SIZE = 120;
@@ -177,7 +179,6 @@ export default function BigButtonOverlay() {
   const [showCompleteModal, setShowCompleteModal] = useState(false);
   const [selectedReason, setSelectedReason] = useState<string>('');
   const [reasonDetails, setReasonDetails] = useState('');
-  const [workNotes, setWorkNotes] = useState('');
 
   // Mutations
   const pauseMutation = useMutation({
@@ -213,12 +214,11 @@ export default function BigButtonOverlay() {
   });
 
   const completeMutation = useMutation({
-    mutationFn: (payload: { work_notes?: string }) =>
+    mutationFn: (payload: CompleteTrackingJobPayload) =>
       workPlanTrackingApi.completeJob(activeJob.jobId!, payload),
     onSuccess: () => {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       setShowCompleteModal(false);
-      setWorkNotes('');
       refetchJobs();
       queryClient.invalidateQueries({ queryKey: ['job-tracking'] });
       queryClient.invalidateQueries({ queryKey: ['my-jobs'] });
@@ -393,12 +393,12 @@ export default function BigButtonOverlay() {
 
       {/* Pause Modal */}
       <Modal visible={showPauseModal} transparent animationType="slide">
-        <View style={styles.modalOverlay}>
+        <KeyboardLift style={styles.modalOverlay}>
           <View style={styles.modalContent}>
             <Text style={styles.modalTitle}>
               {isAr ? '\u0633\u0628\u0628 \u0627\u0644\u0625\u064A\u0642\u0627\u0641' : 'Pause Reason'}
             </Text>
-            <ScrollView style={styles.reasonList}>
+            <ScrollView keyboardShouldPersistTaps="handled" style={styles.reasonList}>
               {PAUSE_REASONS.map((reason) => (
                 <TouchableOpacity
                   key={reason.key}
@@ -469,53 +469,20 @@ export default function BigButtonOverlay() {
               </TouchableOpacity>
             </View>
           </View>
-        </View>
+        </KeyboardLift>
       </Modal>
 
-      {/* Complete Modal */}
-      <Modal visible={showCompleteModal} transparent animationType="slide">
-        <View style={styles.modalOverlay}>
-          <View style={styles.modalContent}>
-            <Text style={styles.modalTitle}>
-              {isAr ? '\u0625\u0643\u0645\u0627\u0644 \u0627\u0644\u0639\u0645\u0644' : 'Complete Job'}
-            </Text>
-            <TextInput
-              style={[styles.textInput, { height: 80 }]}
-              placeholder={isAr ? '\u0645\u0644\u0627\u062D\u0638\u0627\u062A (\u0627\u062E\u062A\u064A\u0627\u0631\u064A)...' : 'Work notes (optional)...'}
-              value={workNotes}
-              onChangeText={setWorkNotes}
-              multiline
-            />
-            <View style={styles.modalActions}>
-              <TouchableOpacity
-                style={styles.modalCancel}
-                onPress={() => setShowCompleteModal(false)}
-              >
-                <Text style={styles.modalCancelText}>
-                  {isAr ? '\u0625\u0644\u063A\u0627\u0621' : 'Cancel'}
-                </Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={[styles.modalConfirm, styles.completeConfirm]}
-                onPress={() => completeMutation.mutate({ work_notes: workNotes || undefined })}
-                disabled={completeMutation.isPending}
-              >
-                {completeMutation.isPending ? (
-                  <ActivityIndicator color="#fff" size="small" />
-                ) : (
-                  <Text style={styles.modalConfirmText}>
-                    {isAr ? '\u0625\u0643\u0645\u0627\u0644' : 'Complete'}
-                  </Text>
-                )}
-              </TouchableOpacity>
-            </View>
-          </View>
-        </View>
-      </Modal>
+      <FinishJobModal
+        visible={showCompleteModal}
+        clock={activeJob.clock}
+        pending={completeMutation.isPending}
+        onCancel={() => setShowCompleteModal(false)}
+        onFinish={(payload) => completeMutation.mutate(payload)}
+      />
 
       {/* Incomplete Modal */}
       <Modal visible={showIncompleteModal} transparent animationType="slide">
-        <View style={styles.modalOverlay}>
+        <KeyboardLift style={styles.modalOverlay}>
           <View style={styles.modalContent}>
             <Text style={styles.modalTitle}>
               {isAr ? '\u062A\u0633\u062C\u064A\u0644 \u063A\u064A\u0631 \u0645\u0643\u062A\u0645\u0644' : 'Mark Incomplete'}
@@ -523,7 +490,7 @@ export default function BigButtonOverlay() {
             <Text style={styles.modalSubtitle}>
               {isAr ? '\u0627\u062E\u062A\u0631 \u0627\u0644\u0633\u0628\u0628:' : 'Select reason:'}
             </Text>
-            <ScrollView style={styles.reasonList}>
+            <ScrollView keyboardShouldPersistTaps="handled" style={styles.reasonList}>
               {INCOMPLETE_REASONS.map((reason) => (
                 <TouchableOpacity
                   key={reason.key}
@@ -592,7 +559,7 @@ export default function BigButtonOverlay() {
               </TouchableOpacity>
             </View>
           </View>
-        </View>
+        </KeyboardLift>
       </Modal>
     </>
   );

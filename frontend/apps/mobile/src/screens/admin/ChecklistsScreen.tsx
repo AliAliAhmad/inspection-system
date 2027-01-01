@@ -18,6 +18,7 @@ import { useTranslation } from 'react-i18next';
 import { checklistsApi } from '@inspection/shared';
 import { usePagedList } from '../../hooks/usePagedList';
 import type { ChecklistTemplate, ChecklistItem, ChecklistCreateTemplatePayload, CreateChecklistItemPayload } from '@inspection/shared';
+import KeyboardLift from '../../components/common/KeyboardLift';
 
 const ANSWER_TYPES = [
   { value: 'pass_fail', label: 'Pass / Fail' },
@@ -326,7 +327,7 @@ export default function ChecklistsScreen() {
 
       {/* Create Template Modal */}
       <Modal visible={templateModalVisible} animationType="slide" presentationStyle="pageSheet">
-        <View style={styles.modalContainer}>
+        <KeyboardLift style={styles.modalContainer}>
           <View style={styles.modalHeader}>
             <TouchableOpacity onPress={() => setTemplateModalVisible(false)}>
               <Text style={styles.modalCancel}>{t('common.cancel', 'Cancel')}</Text>
@@ -337,7 +338,7 @@ export default function ChecklistsScreen() {
             </TouchableOpacity>
           </View>
 
-          <ScrollView style={styles.modalContent}>
+          <ScrollView keyboardShouldPersistTaps="handled" style={styles.modalContent}>
             <Text style={styles.fieldLabel}>{t('checklists.title', 'Title')} *</Text>
             <TextInput
               style={styles.input}
@@ -389,12 +390,12 @@ export default function ChecklistsScreen() {
 
             <View style={{ height: 40 }} />
           </ScrollView>
-        </View>
+        </KeyboardLift>
       </Modal>
 
       {/* Add/Edit Item Modal */}
       <Modal visible={itemModalVisible} animationType="slide" presentationStyle="pageSheet">
-        <View style={styles.modalContainer}>
+        <KeyboardLift style={styles.modalContainer}>
           <View style={styles.modalHeader}>
             <TouchableOpacity onPress={() => { setItemModalVisible(false); setEditingItem(null); }}>
               <Text style={styles.modalCancel}>{t('common.cancel', 'Cancel')}</Text>
@@ -407,7 +408,7 @@ export default function ChecklistsScreen() {
             </TouchableOpacity>
           </View>
 
-          <ScrollView style={styles.modalContent}>
+          <ScrollView keyboardShouldPersistTaps="handled" style={styles.modalContent}>
             <Text style={styles.fieldLabel}>{t('checklists.question', 'Question')} *</Text>
             <TextInput
               style={[styles.input, { height: 80, textAlignVertical: 'top' }]}
@@ -427,7 +428,7 @@ export default function ChecklistsScreen() {
             />
 
             <Text style={styles.fieldLabel}>{t('checklists.answerType', 'Answer Type')} *</Text>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chipRow}>
+            <ScrollView keyboardShouldPersistTaps="handled" horizontal showsHorizontalScrollIndicator={false} style={styles.chipRow}>
               {ANSWER_TYPES.map((type) => (
                 <TouchableOpacity
                   key={type.value}
@@ -450,7 +451,7 @@ export default function ChecklistsScreen() {
             </ScrollView>
 
             <Text style={styles.fieldLabel}>{t('checklists.category', 'Category')}</Text>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chipRow}>
+            <ScrollView keyboardShouldPersistTaps="handled" horizontal showsHorizontalScrollIndicator={false} style={styles.chipRow}>
               <TouchableOpacity
                 style={[styles.chip, !itemForm.category && styles.chipActive]}
                 onPress={() => setItemForm({ ...itemForm, category: undefined })}
@@ -494,7 +495,7 @@ export default function ChecklistsScreen() {
 
             <View style={{ height: 40 }} />
           </ScrollView>
-        </View>
+        </KeyboardLift>
       </Modal>
     </View>
   );

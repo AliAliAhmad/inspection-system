@@ -220,6 +220,10 @@ export interface PauseJobPayload {
 export interface CompleteTrackingJobPayload {
   work_notes?: string;
   completion_photo_id?: number;
+  /** Real hours typed by the worker. They count; the clock's own stay in the log. */
+  actual_hours?: number;
+  /** He said the clock is right on a very short or still-paused job. */
+  time_confirmed?: boolean;
 }
 
 export interface IncompleteJobPayload {

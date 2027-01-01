@@ -12,6 +12,7 @@ import {
 } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import KeyboardLift from '../common/KeyboardLift';
 
 // Colors
 const TEMPLATE_BLUE = '#1677ff';
@@ -599,7 +600,7 @@ export function CreateTemplateModal({ visible, onClose, onSave }: CreateTemplate
 
   return (
     <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
-      <View style={styles.modalOverlay}>
+      <KeyboardLift style={styles.modalOverlay}>
         <View style={styles.createModalContent}>
           {/* Header */}
           <View style={styles.modalHeader}>
@@ -612,7 +613,7 @@ export function CreateTemplateModal({ visible, onClose, onSave }: CreateTemplate
           </View>
 
           {/* Form */}
-          <ScrollView style={styles.formScroll}>
+          <ScrollView keyboardShouldPersistTaps="handled" style={styles.formScroll}>
             <Text style={styles.inputLabel}>
               {isArabic ? 'النص بالإنجليزية' : 'English Text'}
             </Text>
@@ -678,7 +679,7 @@ export function CreateTemplateModal({ visible, onClose, onSave }: CreateTemplate
             </TouchableOpacity>
           </View>
         </View>
-      </View>
+      </KeyboardLift>
     </Modal>
   );
 }

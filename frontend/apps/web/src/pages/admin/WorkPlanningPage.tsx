@@ -130,6 +130,7 @@ import { PlanModeToggle, usePlanAgentSettings } from '../../components/work-plan
 import { AgentRunsButton } from '../../components/work-planning/AgentRunsButton';
 import { AskPlannerButton } from '../../components/work-planning/AskPlannerButton';
 import { FoundOkButton } from '../../components/work-planning/FoundOkButton';
+import { MarkCompleteButton } from '../../components/work-planning/MarkCompleteButton';
 import { BoardRail, RailButton, RailDivider } from '../../components/work-planning/BoardRail';
 import { BerthCards } from '../../components/work-planning/BerthCards';
 import type { PillRoster } from '../../utils/day-pills';
@@ -5220,35 +5221,16 @@ export default function WorkPlanningPage() {
             {/* Mark Complete — only for a job ON a day (a pool item's id is not a
                 plan job's id), and not again once it is done (2026-12-12). */}
             {selectedJob.work_plan_day_id && (
-            <div style={{ marginTop: 16, display: 'flex', gap: 8 }}>
-              {selectedJob.tracking_status === 'completed' ? (
-                <Tag color="success" style={{ fontSize: 13, padding: '4px 10px' }}>✓ {t('status.completed', 'Completed')}</Tag>
-              ) : (
-              <Popconfirm
-                title="Mark this job as completed?"
-                description={selectedJob.defect ? 'This will also resolve the linked defect.' : undefined}
-                onConfirm={() => {
-                  if (!currentPlan) return;
-                  workPlanTrackingApi.adminCompleteJob(selectedJob.id, {
-                    notes: `Completed from work plan by admin`,
-                  }).then(() => {
-                    message.success('Job marked as completed');
-                    queryClient.invalidateQueries({ queryKey: ['work-plans'] });
-                    setJobDetailsModalOpen(false);
-                    setSelectedJob(null);
-                  }).catch((err: any) => {
-                    message.error(err?.response?.data?.message || 'Failed to complete job');
-                  });
+              <MarkCompleteButton
+                key={selectedJob.id}
+                jobId={selectedJob.id}
+                done={selectedJob.tracking_status === 'completed'}
+                hasDefect={!!selectedJob.defect}
+                onDone={() => {
+                  setJobDetailsModalOpen(false);
+                  setSelectedJob(null);
                 }}
-                okText="Complete"
-                cancelText="Cancel"
-              >
-                <Button type="primary" icon={<CheckSquareOutlined />}>
-                  Mark Complete
-                </Button>
-              </Popconfirm>
-              )}
-            </div>
+              />
             )}
           </div>
         )}

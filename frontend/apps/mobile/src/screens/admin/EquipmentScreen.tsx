@@ -20,6 +20,7 @@ import { equipmentApi } from '@inspection/shared';
 import { usePagedList } from '../../hooks/usePagedList';
 import { useDebouncedValue } from '../../hooks/useDebouncedValue';
 import type { Equipment, EquipmentStatus, CreateEquipmentPayload, ImportResult, ImportLog } from '@inspection/shared';
+import KeyboardLift from '../../components/common/KeyboardLift';
 
 const STATUS_COLORS: Record<EquipmentStatus, string> = {
   active: '#4CAF50',
@@ -405,7 +406,7 @@ export default function EquipmentScreen() {
 
       {/* Create/Edit Modal */}
       <Modal visible={modalVisible} animationType="slide" presentationStyle="pageSheet">
-        <View style={styles.modalContainer}>
+        <KeyboardLift style={styles.modalContainer}>
           <View style={styles.modalHeader}>
             <TouchableOpacity onPress={() => { setModalVisible(false); resetForm(); }}>
               <Text style={styles.modalCancel}>{t('common.cancel', 'Cancel')}</Text>
@@ -418,7 +419,7 @@ export default function EquipmentScreen() {
             </TouchableOpacity>
           </View>
 
-          <ScrollView style={styles.modalContent}>
+          <ScrollView keyboardShouldPersistTaps="handled" style={styles.modalContent}>
             <Text style={styles.fieldLabel}>{t('equipment.name', 'Name')} *</Text>
             <TextInput
               style={styles.input}
@@ -460,7 +461,7 @@ export default function EquipmentScreen() {
             />
 
             <Text style={styles.fieldLabel}>{t('equipment.status', 'Status')}</Text>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.statusRow}>
+            <ScrollView keyboardShouldPersistTaps="handled" horizontal showsHorizontalScrollIndicator={false} style={styles.statusRow}>
               {STATUSES.map((status) => (
                 <TouchableOpacity
                   key={status}
@@ -514,7 +515,7 @@ export default function EquipmentScreen() {
 
             <View style={{ height: 40 }} />
           </ScrollView>
-        </View>
+        </KeyboardLift>
       </Modal>
 
       {/* Import History Modal */}

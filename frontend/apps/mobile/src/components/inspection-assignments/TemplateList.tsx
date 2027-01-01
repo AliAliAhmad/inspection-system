@@ -9,10 +9,12 @@ import {
   Modal,
   TextInput,
   Alert,
+  ScrollView,
 } from 'react-native';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { inspectionAssignmentsApi, AssignmentTemplate } from '@inspection/shared';
+import KeyboardLift from '../common/KeyboardLift';
 
 interface TemplateListProps {
   currentListId?: number;
@@ -218,8 +220,9 @@ export function TemplateList({
 
       {/* Save Template Modal */}
       <Modal visible={saveModalVisible} animationType="slide" transparent>
-        <View style={styles.modalOverlay}>
+        <KeyboardLift style={styles.modalOverlay}>
           <View style={styles.modalContent}>
+            <ScrollView keyboardShouldPersistTaps="handled">
             <View style={styles.modalHeader}>
               <Text style={styles.modalTitle}>{t('templates.save_template', 'Save as Template')}</Text>
               <TouchableOpacity onPress={() => setSaveModalVisible(false)}>
@@ -258,8 +261,9 @@ export function TemplateList({
                 <Text style={styles.saveButtonText}>{t('common.save', 'Save')}</Text>
               )}
             </TouchableOpacity>
+            </ScrollView>
           </View>
-        </View>
+        </KeyboardLift>
       </Modal>
     </View>
   );
@@ -438,7 +442,7 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(0,0,0,0.5)',
     justifyContent: 'flex-end',
   },
-  modalContent: {
+  modalContent: { flexShrink: 1,
     backgroundColor: '#fff',
     borderTopLeftRadius: 20,
     borderTopRightRadius: 20,

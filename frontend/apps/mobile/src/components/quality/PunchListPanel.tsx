@@ -17,6 +17,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { defectsApi, usersApi } from '@inspection/shared';
 import type { Defect, User } from '@inspection/shared';
+import KeyboardLift from '../common/KeyboardLift';
 
 // Status colors
 const COLORS = {
@@ -461,7 +462,7 @@ export function PunchListPanel({
 
       {/* Assign Modal */}
       <Modal visible={assignModalVisible} animationType="slide" transparent>
-        <View style={styles.modalOverlay}>
+        <KeyboardLift style={styles.modalOverlay}>
           <View style={styles.modalContent}>
             <View style={styles.modalHeader}>
               <Text style={styles.modalTitle}>
@@ -483,7 +484,7 @@ export function PunchListPanel({
               placeholderTextColor="#8c8c8c"
             />
 
-            <FlatList
+            <FlatList keyboardShouldPersistTaps="handled"
               data={filteredTechs}
               keyExtractor={(item) => item.id.toString()}
               renderItem={({ item: tech }) => (
@@ -513,7 +514,7 @@ export function PunchListPanel({
               }
             />
           </View>
-        </View>
+        </KeyboardLift>
       </Modal>
     </View>
   );

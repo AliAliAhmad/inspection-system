@@ -28,6 +28,7 @@ import type {
 import VoiceTextInput from '../../components/VoiceTextInput';
 import { useAuth } from '../../providers/AuthProvider';
 import { scale, vscale, mscale, fontScale } from '../../utils/scale';
+import KeyboardLift from '../../components/common/KeyboardLift';
 
 const ADMIN_ROLES = ['admin', 'engineer'];
 
@@ -390,7 +391,7 @@ export default function DefectsScreen({ navigation }: any) {
 
       {/* Assign Specialist Modal */}
       <Modal visible={assignModalVisible} animationType="slide" presentationStyle="pageSheet" testID="defects-assign-modal">
-        <View style={styles.modalContainer}>
+        <KeyboardLift style={styles.modalContainer}>
           <View style={styles.modalHeader}>
             <TouchableOpacity
               testID="defects-assign-modal-cancel"
@@ -412,7 +413,7 @@ export default function DefectsScreen({ navigation }: any) {
             </TouchableOpacity>
           </View>
 
-          <ScrollView style={styles.modalContent}>
+          <ScrollView keyboardShouldPersistTaps="handled" style={styles.modalContent}>
             {selectedDefect && (
               <View style={styles.defectInfo}>
                 <Text style={styles.defectInfoTitle}>Defect #{selectedDefect.id}</Text>
@@ -504,7 +505,7 @@ export default function DefectsScreen({ navigation }: any) {
               </>
             )}
           </ScrollView>
-        </View>
+        </KeyboardLift>
       </Modal>
 
       {/* Specialist Picker Modal */}
@@ -564,7 +565,7 @@ export default function DefectsScreen({ navigation }: any) {
         onRequestClose={() => { setSearchModalVisible(false); setSearchQuery(''); setSearchResults([]); }}
         testID="defects-ai-search-modal"
       >
-        <View style={styles.modalContainer} testID="defects-ai-search-modal-content">
+        <KeyboardLift style={styles.modalContainer} testID="defects-ai-search-modal-content">
           <View style={styles.modalHeader}>
             <TouchableOpacity
               testID="defects-ai-search-modal-close"
@@ -616,7 +617,7 @@ export default function DefectsScreen({ navigation }: any) {
             )}
 
             {!isSearching && searchResults.length > 0 && (
-              <FlatList
+              <FlatList keyboardShouldPersistTaps="handled"
                 data={searchResults}
                 keyExtractor={(item) => String(item.id)}
                 renderItem={({ item }) => (
@@ -644,7 +645,7 @@ export default function DefectsScreen({ navigation }: any) {
               </View>
             )}
           </View>
-        </View>
+        </KeyboardLift>
       </Modal>
     </View>
   );

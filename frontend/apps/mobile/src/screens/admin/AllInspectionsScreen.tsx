@@ -32,6 +32,7 @@ import type {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import InspectionFindingDisplay from '../../components/InspectionFindingDisplay';
 import { scale, vscale, mscale, fontScale } from '../../utils/scale';
+import KeyboardLift from '../../components/common/KeyboardLift';
 
 const STATUS_COLORS: Record<InspectionStatus, string> = {
   draft: '#757575',
@@ -510,8 +511,9 @@ export default function AllInspectionsScreen() {
 
       {/* Review Modal */}
       <Modal visible={reviewModalVisible} animationType="slide" transparent>
-        <View style={styles.reviewModalOverlay}>
+        <KeyboardLift style={styles.reviewModalOverlay}>
           <View style={[styles.reviewModalContent, { paddingBottom: Math.max(insets.bottom, scale(20)) }]}>
+            <ScrollView keyboardShouldPersistTaps="handled">
             <View style={styles.reviewModalHeader}>
               <Text style={styles.reviewModalTitle}>{t('inspections.reviewInspection', 'Review Inspection')}</Text>
               <TouchableOpacity onPress={() => setReviewModalVisible(false)}>
@@ -577,8 +579,9 @@ export default function AllInspectionsScreen() {
                 )}
               </TouchableOpacity>
             </View>
+            </ScrollView>
           </View>
-        </View>
+        </KeyboardLift>
       </Modal>
 
       {/* AI Report Modal */}
@@ -756,7 +759,7 @@ const styles = StyleSheet.create({
   reviewButton: { backgroundColor: '#4CAF50' },
   actionButtonText: { color: '#fff', fontWeight: '600', fontSize: fontScale(14) },
   reviewModalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' },
-  reviewModalContent: { backgroundColor: '#fff', borderTopLeftRadius: mscale(20), borderTopRightRadius: mscale(20), padding: scale(20) },
+  reviewModalContent: { flexShrink: 1, backgroundColor: '#fff', borderTopLeftRadius: mscale(20), borderTopRightRadius: mscale(20), padding: scale(20) },
   reviewModalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: vscale(20) },
   reviewModalTitle: { fontSize: fontScale(18), fontWeight: '600', color: '#212121' },
   reviewModalClose: { fontSize: fontScale(22), color: '#757575', paddingHorizontal: scale(8) },

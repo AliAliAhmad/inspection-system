@@ -6,11 +6,13 @@
  */
 import { useQuery } from '@tanstack/react-query';
 import { toolkitApi, workPlanTrackingApi } from '@inspection/shared';
-import type { TrackingStatus } from '@inspection/shared';
+import type { ClockFields, TrackingStatus } from '@inspection/shared';
 
 export interface ActiveJobContext {
   jobId: number | null;
   status: TrackingStatus | null;
+  /** For the Finish window: what the clock will save. */
+  clock: ClockFields | null;
   isRunning: boolean;
   isPaused: boolean;
   canStart: boolean;
@@ -61,6 +63,7 @@ export function useBigButtonMode(): BigButtonModeState {
   const activeJob: ActiveJobContext = {
     jobId: activeJobData?.id || null,
     status,
+    clock: tracking || null,
     isRunning: tracking?.is_running || false,
     isPaused: tracking?.is_paused || false,
     canStart: status === 'pending' || status === 'not_started',

@@ -22,6 +22,7 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { RouteProp } from '@react-navigation/native';
 import type { RootStackParamList } from '../../navigation/RootNavigator';
 import {
+  parseWorkedHours,
   specialistJobsApi,
   defectAssessmentsApi,
   defectsApi,
@@ -46,6 +47,7 @@ const INCOMPLETE_REASONS: { key: IncompleteReason; fallback: string }[] = [
 import * as ImagePicker from 'expo-image-picker';
 import JobShowUpSection from '../../components/JobShowUpSection';
 import { useAuth } from '../../providers/AuthProvider';
+import KeyboardLift from '../../components/common/KeyboardLift';
 
 type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
 type ScreenRoute = RouteProp<RootStackParamList, 'SpecialistJobDetail'>;
@@ -320,9 +322,9 @@ export default function SpecialistJobDetailScreen() {
   }, [jobData, startMutation]);
 
   const handleStartWithTime = useCallback(() => {
-    const hours = parseFloat(plannedTimeInput);
-    if (isNaN(hours) || hours <= 0) {
-      Alert.alert(t('common.error'), 'Please enter a valid number of hours');
+    const hours = parseWorkedHours(plannedTimeInput);
+    if (hours === null) {
+      Alert.alert(t('common.error'), t('finish_job.bad_hours'));
       return;
     }
     startMutation.mutate(hours);
@@ -555,7 +557,7 @@ export default function SpecialistJobDetailScreen() {
   const categoryStyle = jobData.category ? CATEGORY_COLORS[jobData.category] : null;
 
   return (
-    <ScrollView
+    <ScrollView keyboardShouldPersistTaps="handled"
       testID="specialist-job-detail-screen"
       style={styles.container}
       contentContainerStyle={styles.contentContainer}
@@ -911,8 +913,9 @@ export default function SpecialistJobDetailScreen() {
         animationType="slide"
         onRequestClose={() => setPauseModalVisible(false)}
       >
-        <View style={styles.modalOverlay}>
+        <KeyboardLift style={styles.modalOverlay}>
           <View style={styles.modalContent}>
+            <ScrollView keyboardShouldPersistTaps="handled">
             <Text style={styles.modalTitle}>{t('jobs.pause')}</Text>
 
             <Text style={styles.modalLabel}>{t('jobs.pause_category', 'Category')}</Text>
@@ -970,8 +973,9 @@ export default function SpecialistJobDetailScreen() {
                 )}
               </TouchableOpacity>
             </View>
+            </ScrollView>
           </View>
-        </View>
+        </KeyboardLift>
       </Modal>
 
       {/* Complete Modal */}
@@ -981,8 +985,9 @@ export default function SpecialistJobDetailScreen() {
         animationType="slide"
         onRequestClose={() => setCompleteModalVisible(false)}
       >
-        <View style={styles.modalOverlay}>
+        <KeyboardLift style={styles.modalOverlay}>
           <View style={styles.modalContent}>
+            <ScrollView keyboardShouldPersistTaps="handled">
             <Text style={styles.modalTitle}>{t('jobs.complete')}</Text>
 
             <Text style={styles.modalLabel}>{t('jobs.work_notes')}</Text>
@@ -1017,8 +1022,9 @@ export default function SpecialistJobDetailScreen() {
                 )}
               </TouchableOpacity>
             </View>
+            </ScrollView>
           </View>
-        </View>
+        </KeyboardLift>
       </Modal>
 
       {/* Incomplete Modal */}
@@ -1028,8 +1034,9 @@ export default function SpecialistJobDetailScreen() {
         animationType="slide"
         onRequestClose={() => setIncompleteModalVisible(false)}
       >
-        <View style={styles.modalOverlay}>
+        <KeyboardLift style={styles.modalOverlay}>
           <View style={styles.modalContent}>
+            <ScrollView keyboardShouldPersistTaps="handled">
             <Text style={styles.modalTitle}>{t('jobs.mark_incomplete')}</Text>
 
             <Text style={styles.modalLabel}>{t('jobs.incomplete_reason')}</Text>
@@ -1088,8 +1095,9 @@ export default function SpecialistJobDetailScreen() {
                 )}
               </TouchableOpacity>
             </View>
+            </ScrollView>
           </View>
-        </View>
+        </KeyboardLift>
       </Modal>
 
       {/* Defect Assessment Modal */}
@@ -1099,8 +1107,9 @@ export default function SpecialistJobDetailScreen() {
         animationType="slide"
         onRequestClose={() => setAssessmentModalVisible(false)}
       >
-        <View style={styles.modalOverlay}>
+        <KeyboardLift style={styles.modalOverlay}>
           <View style={styles.modalContent}>
+            <ScrollView keyboardShouldPersistTaps="handled">
             <Text style={styles.modalTitle}>{t('jobs.defect_assessment', 'Defect Assessment')}</Text>
 
             <Text style={styles.modalLabel}>{t('jobs.verdict', 'Verdict')}</Text>
@@ -1162,8 +1171,9 @@ export default function SpecialistJobDetailScreen() {
                 )}
               </TouchableOpacity>
             </View>
+            </ScrollView>
           </View>
-        </View>
+        </KeyboardLift>
       </Modal>
 
       {/* Start Job Modal - Shows defect details first, then planned time input */}
@@ -1173,14 +1183,14 @@ export default function SpecialistJobDetailScreen() {
         animationType="slide"
         onRequestClose={() => setStartModalVisible(false)}
       >
-        <View style={styles.modalOverlay}>
+        <KeyboardLift style={styles.modalOverlay}>
           <View style={styles.modalContent}>
             {startStep === 'details' ? (
               <>
                 <Text style={styles.modalTitle}>{t('jobs.review_before_start', 'Review Before Starting')}</Text>
 
                 {/* Defect Details Section */}
-                <ScrollView style={styles.startModalScroll}>
+                <ScrollView keyboardShouldPersistTaps="handled" style={styles.startModalScroll}>
                   {inspectionAnswer && (
                     <View style={styles.startModalDefectSection}>
                       <Text style={styles.startModalSectionTitle}>{t('jobs.inspectorFinding', "Inspector's Finding")}</Text>
@@ -1284,7 +1294,7 @@ export default function SpecialistJobDetailScreen() {
               </>
             )}
           </View>
-        </View>
+        </KeyboardLift>
       </Modal>
 
       {/* Additional Finding Modal */}
@@ -1294,8 +1304,9 @@ export default function SpecialistJobDetailScreen() {
         animationType="slide"
         onRequestClose={() => setFindingModalVisible(false)}
       >
-        <View style={styles.modalOverlay}>
+        <KeyboardLift style={styles.modalOverlay}>
           <View style={styles.modalContent}>
+            <ScrollView keyboardShouldPersistTaps="handled">
             <Text style={styles.modalTitle}>
               {t('jobs.report_additional_finding', 'Report Additional Finding')}
             </Text>
@@ -1407,8 +1418,9 @@ export default function SpecialistJobDetailScreen() {
                 )}
               </TouchableOpacity>
             </View>
+            </ScrollView>
           </View>
-        </View>
+        </KeyboardLift>
       </Modal>
     </ScrollView>
   );

@@ -10,11 +10,13 @@ import {
   Modal,
   TextInput,
   Alert,
+  ScrollView,
 } from 'react-native';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { workPlansApi, localDay, stepDay } from '@inspection/shared';
+import { workPlansApi, localDay, parseHours, stepDay } from '@inspection/shared';
 import type { DayCloseJob, DayCloseTruth } from '@inspection/shared';
+import KeyboardLift, { KEYBOARD_SWAP_ROOM } from '../../components/common/KeyboardLift';
 
 /**
  * Close the Day on the phone (Ali, 2026-12-30) — the same answers as the web
@@ -81,10 +83,9 @@ export default function DayCloseScreen() {
 
   // Empty = "not said"; anything else must be a real number 0..99 (the web's own range).
   const hoursLeft = useMemo(() => {
-    const raw = hoursText.trim().replace(',', '.');
-    if (raw === '') return { ok: true, value: null as number | null };
-    const n = Number(raw);
-    return Number.isFinite(n) && n >= 0 && n <= 99 ? { ok: true, value: n } : { ok: false, value: null };
+    if (hoursText.trim() === '') return { ok: true, value: null as number | null };
+    const n = parseHours(hoursText);
+    return n !== null && n <= 99 ? { ok: true, value: n } : { ok: false, value: null };
   }, [hoursText]);
 
   const saveNotDone = () => {
@@ -226,8 +227,9 @@ export default function DayCloseScreen() {
       )}
 
       <Modal visible={!!asking} transparent animationType="slide" onRequestClose={() => setAsking(null)}>
-        <View style={styles.sheetBackdrop}>
+        <KeyboardLift style={styles.sheetBackdrop}>
           <View style={styles.sheet} testID="day-close-why-sheet">
+            <ScrollView keyboardShouldPersistTaps="handled">
             <Text style={styles.sheetTitle}>{t('day_close.why_title', { machine: asking?.machine || '' })}</Text>
             <Text style={styles.label}>{t('day_close.pick_reason')}</Text>
             <View style={styles.reasons}>
@@ -280,8 +282,9 @@ export default function DayCloseScreen() {
                 )}
               </TouchableOpacity>
             </View>
+            </ScrollView>
           </View>
-        </View>
+        </KeyboardLift>
       </Modal>
     </View>
   );
@@ -318,7 +321,7 @@ const styles = StyleSheet.create({
   notDoneText: { color: '#c62828', fontSize: 15, fontWeight: '700' },
   notice: { textAlign: 'center', color: '#757575', marginTop: 40, fontSize: 14 },
   sheetBackdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.4)' },
-  sheet: { backgroundColor: '#fff', borderTopLeftRadius: 16, borderTopRightRadius: 16, padding: 16 },
+  sheet: { flexShrink: 1, backgroundColor: '#fff', borderTopLeftRadius: 16, borderTopRightRadius: 16, padding: 16, paddingBottom: KEYBOARD_SWAP_ROOM },
   sheetTitle: { fontSize: 16, fontWeight: '700', marginBottom: 10, color: '#212121' },
   label: { fontSize: 13, color: '#616161', marginTop: 8, marginBottom: 6 },
   reasons: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },

@@ -20,6 +20,7 @@ import { usersApi } from '@inspection/shared';
 import type { User, UserRole, ImportResult, ImportLog, RoleSwapLog } from '@inspection/shared';
 import { usePagedList } from '../../hooks/usePagedList';
 import { useDebouncedValue } from '../../hooks/useDebouncedValue';
+import KeyboardLift from '../../components/common/KeyboardLift';
 
 type RoleFilter = UserRole | 'all';
 const ROLE_FILTERS: RoleFilter[] = ['all', 'admin', 'inspector', 'specialist', 'engineer', 'quality_engineer', 'maintenance'];
@@ -506,9 +507,9 @@ export default function AdminUsersScreen() {
 
       {/* Edit User Modal */}
       <Modal visible={editModalVisible} animationType="slide" transparent onRequestClose={() => setEditModalVisible(false)}>
-        <View style={styles.modalOverlay}>
+        <KeyboardLift style={styles.modalOverlay}>
           <View style={styles.modalContent}>
-            <ScrollView showsVerticalScrollIndicator={false}>
+            <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
               <Text style={styles.modalTitle}>{t('users.edit_user', 'Edit User')}</Text>
 
               <Text style={styles.fieldLabel}>{t('users.full_name', 'Full Name')}</Text>
@@ -632,14 +633,14 @@ export default function AdminUsersScreen() {
               </View>
             </ScrollView>
           </View>
-        </View>
+        </KeyboardLift>
       </Modal>
 
       {/* Create User Modal */}
       <Modal visible={createModalVisible} animationType="slide" transparent onRequestClose={() => setCreateModalVisible(false)}>
-        <View style={styles.modalOverlay}>
+        <KeyboardLift style={styles.modalOverlay}>
           <View style={styles.modalContent}>
-            <ScrollView showsVerticalScrollIndicator={false}>
+            <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
               <Text style={styles.modalTitle}>{t('users.add_user', 'Add User')}</Text>
 
               <Text style={styles.fieldLabel}>{t('users.full_name', 'Full Name')} *</Text>
@@ -757,7 +758,7 @@ export default function AdminUsersScreen() {
               </View>
             </ScrollView>
           </View>
-        </View>
+        </KeyboardLift>
       </Modal>
 
       {/* Import History Modal */}

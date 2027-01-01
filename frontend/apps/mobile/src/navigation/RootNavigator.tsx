@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { View, StyleSheet } from 'react-native';
+import { Platform, StyleSheet } from 'react-native';
+import KeyboardLift from '../components/common/KeyboardLift';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import MainTabNavigator from './MainTabNavigator';
 import { navigationRef } from './navigationRef';
@@ -256,7 +257,8 @@ const Stack = createNativeStackNavigator<RootStackParamList>();
 
 export default function RootNavigator() {
   return (
-    <View style={styles.container}>
+    // Edge-to-edge Android no longer shrinks the screen for the keyboard.
+    <KeyboardLift style={styles.container} enabled={Platform.OS === 'android'}>
       {/* Live Alert Banner — tablet: full ticker, phone: critical alerts only */}
       <BannerWithRouteCheck />
 
@@ -345,7 +347,7 @@ export default function RootNavigator() {
 
       {/* Global Smart FAB - wrapped in error boundary for safety */}
       <SafeFABWrapper />
-    </View>
+    </KeyboardLift>
   );
 }
 

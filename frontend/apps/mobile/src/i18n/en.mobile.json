@@ -934,6 +934,22 @@
     "new_password_hint": "Leave empty to keep the current password",
     "password_min": "At least 6 characters"
   },
+  "finish_job": {
+    "title": "Finish this job",
+    "counted": "The clock counted {{time}}.",
+    "still_paused": "This job is still on pause. Paused time is not counted.",
+    "time_is_right": "Yes, this time is right",
+    "or_type": "Or type the real hours:",
+    "different": "Not right? Type the real hours (optional):",
+    "notes": "Work notes (optional)",
+    "finish": "Finish",
+    "bad_hours": "Type the hours as a number, for example 1.5",
+    "must_confirm": "Tick \"Yes, this time is right\" or type the real hours.",
+    "completed_in": "Completed in {{time}}",
+    "h": "{{n}} h",
+    "min": "{{n}} min",
+    "sec": "{{n}} sec"
+  },
   "work_plan": {
     "complete_job": "Complete Job",
     "done": "done",

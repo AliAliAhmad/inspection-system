@@ -19,6 +19,7 @@ import type { RouteProp } from '@react-navigation/native';
 import type { RootStackParamList } from '../../navigation/RootNavigator';
 import { qualityReviewsApi } from '@inspection/shared';
 import type { QualityReview, RejectionCategory } from '@inspection/shared';
+import KeyboardLift from '../../components/common/KeyboardLift';
 
 const REJECTION_CATEGORIES: RejectionCategory[] = [
   'incomplete_work',
@@ -141,7 +142,7 @@ export default function ReviewDetailScreen() {
   const overdue = isOverdue(review.sla_deadline);
 
   return (
-    <ScrollView
+    <ScrollView keyboardShouldPersistTaps="handled"
       testID="review-detail-screen"
       style={styles.container}
       contentContainerStyle={styles.content}
@@ -296,7 +297,7 @@ export default function ReviewDetailScreen() {
 
       {/* Reject Modal */}
       <Modal visible={rejectModalVisible} animationType="slide" transparent>
-        <View style={styles.modalOverlay}>
+        <KeyboardLift style={styles.modalOverlay}>
           <ScrollView style={styles.modalScroll} contentContainerStyle={styles.modalContent} keyboardShouldPersistTaps="handled">
             <Text style={styles.modalTitle}>{t('quality.reject', 'Reject Review')}</Text>
 
@@ -360,7 +361,7 @@ export default function ReviewDetailScreen() {
               </TouchableOpacity>
             </View>
           </ScrollView>
-        </View>
+        </KeyboardLift>
       </Modal>
     </ScrollView>
   );

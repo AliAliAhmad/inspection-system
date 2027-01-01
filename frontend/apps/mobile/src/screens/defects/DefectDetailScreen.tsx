@@ -34,6 +34,7 @@ import { useAuth } from '../../providers/AuthProvider';
 
 import RiskGauge from '../../components/RiskGauge';
 import SLABadge from '../../components/SLABadge';
+import KeyboardLift from '../../components/common/KeyboardLift';
 
 type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
 type ScreenRoute = RouteProp<RootStackParamList, 'DefectDetail'>;
@@ -197,7 +198,7 @@ export default function DefectDetailScreen() {
   const slaDeadline = (defect as any).sla_deadline;
 
   return (
-    <ScrollView
+    <ScrollView keyboardShouldPersistTaps="handled"
       testID="defect-detail-screen"
       style={styles.container}
       contentContainerStyle={styles.content}
@@ -468,7 +469,7 @@ export default function DefectDetailScreen() {
 
       {/* Assign Inspector Modal */}
       <Modal visible={showAssignInspectorModal} transparent animationType="slide">
-        <View style={styles.modalOverlay}>
+        <KeyboardLift style={styles.modalOverlay}>
           <View style={styles.modalContent}>
             <Text style={styles.modalTitle}>{t('defects.assign_to_inspector', 'Assign to Inspector')}</Text>
             <TextInput
@@ -478,7 +479,7 @@ export default function DefectDetailScreen() {
               onChangeText={setInspectorSearch}
               autoCapitalize="none"
             />
-            <FlatList
+            <FlatList keyboardShouldPersistTaps="handled"
               data={inspectors.filter((ins: any) => {
                 // Arabic name and ids too — an Arabic search matched nobody.
                 const q = inspectorSearch.normalize('NFC').toLowerCase().trim();
@@ -512,7 +513,7 @@ export default function DefectDetailScreen() {
               <Text style={styles.modalCancelText}>{t('common.cancel', 'Cancel')}</Text>
             </TouchableOpacity>
           </View>
-        </View>
+        </KeyboardLift>
       </Modal>
 
       <View style={styles.bottomSpacer} />

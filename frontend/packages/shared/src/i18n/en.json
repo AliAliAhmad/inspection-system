@@ -2465,6 +2465,21 @@
     "failed": "Could not save the rule.",
     "empty": "No machines found."
   },
+  "mark_complete": {
+    "button": "Mark Complete",
+    "title": "Mark this job as completed?",
+    "confirm": "Complete",
+    "hours_label": "Real hours the job took (optional)",
+    "empty_help": "Leave it empty if you do not know. The worker's clock is used if he pressed Start; if not, it is saved as \"not measured\".",
+    "bad_hours": "Type the hours as a number, for example 1.5",
+    "defect": "This will also resolve the linked defect.",
+    "done": "Job marked as completed",
+    "failed": "Could not complete the job",
+    "real_hours": "Real hours: {{hours}} h",
+    "typed_by": "— typed by {{name}}",
+    "clock_said": "(the clock said {{hours}} h)",
+    "not_measured": "Real hours: not measured"
+  },
   "found_ok": {
     "title": "Already repaired?",
     "help": "For a defect an inspection found that was repaired without noticing. Pressing it closes the defect; a planned job for it is marked done.",

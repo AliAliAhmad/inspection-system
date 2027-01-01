@@ -33,7 +33,7 @@ const Tab = createBottomTabNavigator();
 
 function InspectorTabs({ t }: { t: (key: string) => string }) {
   return (
-    <Tab.Navigator screenOptions={{ headerShown: false }}>
+    <Tab.Navigator screenOptions={{ headerShown: false, tabBarHideOnKeyboard: true }}>
       <Tab.Screen name="Home" component={DashboardScreen} options={{ tabBarLabel: t('nav.dashboard') }} />
       <Tab.Screen name="Assignments" component={MyAssignmentsScreen} options={{ tabBarLabel: t('nav.my_assignments') }} />
       <Tab.Screen name="Chat" component={ChannelListScreen} options={{ tabBarLabel: t('nav.chat') }} />
@@ -45,7 +45,7 @@ function InspectorTabs({ t }: { t: (key: string) => string }) {
 
 function SpecialistTabs({ t }: { t: (key: string) => string }) {
   return (
-    <Tab.Navigator screenOptions={{ headerShown: false }}>
+    <Tab.Navigator screenOptions={{ headerShown: false, tabBarHideOnKeyboard: true }}>
       <Tab.Screen name="Home" component={DashboardScreen} options={{ tabBarLabel: t('nav.dashboard') }} />
       <Tab.Screen name="Jobs" component={SpecialistJobsScreen} options={{ tabBarLabel: t('nav.my_jobs') }} />
       <Tab.Screen name="Chat" component={ChannelListScreen} options={{ tabBarLabel: t('nav.chat') }} />
@@ -57,7 +57,7 @@ function SpecialistTabs({ t }: { t: (key: string) => string }) {
 
 function EngineerTabs({ t }: { t: (key: string) => string }) {
   return (
-    <Tab.Navigator screenOptions={{ headerShown: false }}>
+    <Tab.Navigator screenOptions={{ headerShown: false, tabBarHideOnKeyboard: true }}>
       <Tab.Screen name="Home" component={DashboardScreen} options={{ tabBarLabel: t('nav.dashboard') }} />
       <Tab.Screen name="Jobs" component={EngineerJobsScreen} options={{ tabBarLabel: t('nav.my_jobs') }} />
       <Tab.Screen name="Chat" component={ChannelListScreen} options={{ tabBarLabel: t('nav.chat') }} />
@@ -69,7 +69,7 @@ function EngineerTabs({ t }: { t: (key: string) => string }) {
 
 function QETabs({ t }: { t: (key: string) => string }) {
   return (
-    <Tab.Navigator screenOptions={{ headerShown: false }}>
+    <Tab.Navigator screenOptions={{ headerShown: false, tabBarHideOnKeyboard: true }}>
       <Tab.Screen name="Home" component={DashboardScreen} options={{ tabBarLabel: t('nav.dashboard') }} />
       <Tab.Screen name="Reviews" component={PendingReviewsScreen} options={{ tabBarLabel: t('nav.pending_reviews') }} />
       <Tab.Screen name="Chat" component={ChannelListScreen} options={{ tabBarLabel: t('nav.chat') }} />
@@ -81,7 +81,7 @@ function QETabs({ t }: { t: (key: string) => string }) {
 
 function AdminTabs({ t }: { t: (key: string) => string }) {
   return (
-    <Tab.Navigator screenOptions={{ headerShown: false }}>
+    <Tab.Navigator screenOptions={{ headerShown: false, tabBarHideOnKeyboard: true }}>
       <Tab.Screen name="Home" component={DashboardScreen} options={{ tabBarLabel: t('nav.dashboard') }} />
       <Tab.Screen name="WorkPlan" component={WorkPlanOverviewScreen} options={{ tabBarLabel: t('nav.work_planning') }} />
       <Tab.Screen name="Chat" component={ChannelListScreen} options={{ tabBarLabel: t('nav.chat') }} />

@@ -21,6 +21,7 @@ import type { RouteProp } from '@react-navigation/native';
 import type { RootStackParamList } from '../../navigation/RootNavigator';
 import { engineerJobsApi } from '@inspection/shared';
 import type { EngineerJob, PauseCategory } from '@inspection/shared';
+import KeyboardLift from '../../components/common/KeyboardLift';
 
 const PAUSE_CATEGORIES: PauseCategory[] = [
   'parts',
@@ -228,7 +229,7 @@ export default function EngineerJobDetailScreen() {
   }
 
   return (
-    <ScrollView
+    <ScrollView keyboardShouldPersistTaps="handled"
       testID="engineer-job-detail-screen"
       style={styles.container}
       contentContainerStyle={styles.content}
@@ -414,8 +415,9 @@ export default function EngineerJobDetailScreen() {
 
       {/* Pause Modal */}
       <Modal visible={pauseModalVisible} animationType="slide" transparent>
-        <View style={styles.modalOverlay}>
+        <KeyboardLift style={styles.modalOverlay}>
           <View style={styles.modalContent}>
+            <ScrollView keyboardShouldPersistTaps="handled">
             <Text style={styles.modalTitle}>{t('jobs.pause', 'Request Pause')}</Text>
 
             <Text style={styles.inputLabel}>{t('jobs.pause_reason', 'Reason Category')}</Text>
@@ -483,14 +485,16 @@ export default function EngineerJobDetailScreen() {
                 )}
               </TouchableOpacity>
             </View>
+            </ScrollView>
           </View>
-        </View>
+        </KeyboardLift>
       </Modal>
 
       {/* Complete Modal */}
       <Modal visible={completeModalVisible} animationType="slide" transparent>
-        <View style={styles.modalOverlay}>
+        <KeyboardLift style={styles.modalOverlay}>
           <View style={styles.modalContent}>
+            <ScrollView keyboardShouldPersistTaps="handled">
             <Text style={styles.modalTitle}>{t('jobs.complete', 'Complete Job')}</Text>
 
             <Text style={styles.inputLabel}>{t('jobs.work_notes', 'Work Notes')}</Text>
@@ -547,8 +551,9 @@ export default function EngineerJobDetailScreen() {
                 )}
               </TouchableOpacity>
             </View>
+            </ScrollView>
           </View>
-        </View>
+        </KeyboardLift>
       </Modal>
     </ScrollView>
   );

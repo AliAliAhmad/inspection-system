@@ -22,6 +22,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { workPlansApi } from '@inspection/shared';
 import type { CrewChangeRequest } from '@inspection/shared';
+import KeyboardLift from './common/KeyboardLift';
 
 interface Props {
   jobId: number;
@@ -127,13 +128,13 @@ export default function CrewChangeCard({ jobId }: Props) {
       </TouchableOpacity>
 
       <Modal visible={open} animationType="slide" onRequestClose={() => { reset(); setOpen(false); }}>
-        <View style={styles.modal}>
+        <KeyboardLift style={styles.modal}>
           <Text style={[styles.modalTitle, align]}>{t('crew_change.title', 'Ask to change the crew')}</Text>
 
           {options.isLoading ? (
             <ActivityIndicator style={{ marginTop: 24 }} />
           ) : (
-            <ScrollView contentContainerStyle={{ paddingBottom: 24 }}>
+            <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: 24 }}>
               <Text style={[started ? styles.warn : styles.info, align]}>
                 {started
                   ? t('crew_change.started', 'This job has started. Its crew can no longer change.')
@@ -202,7 +203,7 @@ export default function CrewChangeCard({ jobId }: Props) {
                 : <Text style={styles.sendText}>{t('crew_change.send', 'Send for approval')}</Text>}
             </TouchableOpacity>
           </View>
-        </View>
+        </KeyboardLift>
       </Modal>
     </View>
   );

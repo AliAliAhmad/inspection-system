@@ -27,6 +27,7 @@ import { useTranslation } from 'react-i18next';
 import { performanceApi } from '@inspection/shared';
 
 import ProgressRing from '../../components/ProgressRing';
+import KeyboardLift from '../../components/common/KeyboardLift';
 
 interface Goal {
   id: number;
@@ -435,7 +436,7 @@ export default function GoalsScreen() {
 
       {/* Create/Edit Modal */}
       <Modal visible={modalVisible} transparent animationType="slide">
-        <View style={styles.modalOverlay}>
+        <KeyboardLift style={styles.modalOverlay}>
           <View style={styles.modalContent}>
             <Text style={styles.modalTitle}>
               {editingGoal ? 'Edit Goal' : 'Create Goal'}
@@ -451,7 +452,7 @@ export default function GoalsScreen() {
             />
 
             <Text style={styles.modalLabel}>{t('goals.type', 'Goal Type')}</Text>
-            <ScrollView
+            <ScrollView keyboardShouldPersistTaps="handled"
               horizontal
               showsHorizontalScrollIndicator={false}
               contentContainerStyle={styles.typeOptions}
@@ -542,7 +543,7 @@ export default function GoalsScreen() {
               </TouchableOpacity>
             </View>
           </View>
-        </View>
+        </KeyboardLift>
       </Modal>
     </View>
   );

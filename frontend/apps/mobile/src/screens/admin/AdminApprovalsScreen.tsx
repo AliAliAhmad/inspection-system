@@ -26,6 +26,7 @@ import type {
   BonusStar,
   FinalAssessment,
 } from '@inspection/shared';
+import KeyboardLift, { KEYBOARD_SWAP_ROOM } from '../../components/common/KeyboardLift';
 
 type ApprovalTab = 'leaves' | 'pauses' | 'bonus' | 'conflicts';
 const TABS: ApprovalTab[] = ['leaves', 'pauses', 'bonus', 'conflicts'];
@@ -518,8 +519,9 @@ export default function AdminApprovalsScreen() {
 
       {/* Rejection Reason Modal */}
       <Modal visible={rejectModalVisible} animationType="fade" transparent onRequestClose={() => setRejectModalVisible(false)}>
-        <View style={styles.modalOverlay}>
+        <KeyboardLift style={styles.modalOverlay}>
           <View style={styles.modalContentSmall}>
+            <ScrollView keyboardShouldPersistTaps="handled">
             <Text style={styles.modalTitle}>{t('approvals.rejection_reason', 'Rejection Reason')}</Text>
             <TextInput
               style={[styles.input, styles.textArea]}
@@ -550,8 +552,9 @@ export default function AdminApprovalsScreen() {
                 )}
               </TouchableOpacity>
             </View>
+            </ScrollView>
           </View>
-        </View>
+        </KeyboardLift>
       </Modal>
 
       {/* Coverage Modal */}
@@ -592,8 +595,9 @@ export default function AdminApprovalsScreen() {
 
       {/* Award Bonus Modal */}
       <Modal visible={awardModalVisible} animationType="fade" transparent onRequestClose={() => setAwardModalVisible(false)}>
-        <View style={styles.modalOverlay}>
-          <View style={styles.modalContentSmall}>
+        <KeyboardLift style={styles.modalOverlay}>
+          <View style={[styles.modalContentSmall, { paddingBottom: KEYBOARD_SWAP_ROOM }]}>
+            <ScrollView keyboardShouldPersistTaps="handled">
             <Text style={styles.modalTitle}>{t('approvals.award_bonus', 'Award Bonus')}</Text>
 
             <Text style={styles.fieldLabel}>{t('users.user_id', 'User ID')}</Text>
@@ -643,14 +647,16 @@ export default function AdminApprovalsScreen() {
                 )}
               </TouchableOpacity>
             </View>
+            </ScrollView>
           </View>
-        </View>
+        </KeyboardLift>
       </Modal>
 
       {/* Resolve Conflict Modal */}
       <Modal visible={resolveModalVisible} animationType="fade" transparent onRequestClose={() => setResolveModalVisible(false)}>
-        <View style={styles.modalOverlay}>
+        <KeyboardLift style={styles.modalOverlay}>
           <View style={styles.modalContentSmall}>
+            <ScrollView keyboardShouldPersistTaps="handled">
             <Text style={styles.modalTitle}>{t('approvals.resolve_conflict', 'Resolve Conflict')}</Text>
 
             {resolvingAssessment && (
@@ -724,8 +730,9 @@ export default function AdminApprovalsScreen() {
                 )}
               </TouchableOpacity>
             </View>
+            </ScrollView>
           </View>
-        </View>
+        </KeyboardLift>
       </Modal>
     </View>
   );

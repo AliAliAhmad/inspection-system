@@ -17,6 +17,7 @@ import { useTranslation } from 'react-i18next';
 import { useAuth } from '../../providers/AuthProvider';
 import { leavesApi } from '@inspection/shared';
 import type { Leave, LeaveStatus } from '@inspection/shared';
+import KeyboardLift from '../../components/common/KeyboardLift';
 
 // Leave type codes as strings
 type LeaveTypeCode = 'sick' | 'annual' | 'emergency' | 'training' | 'other';
@@ -240,9 +241,9 @@ export default function LeavesScreen() {
         transparent
         onRequestClose={() => setModalVisible(false)}
       >
-        <View style={styles.modalOverlay}>
+        <KeyboardLift style={styles.modalOverlay}>
           <View style={styles.modalContent}>
-            <ScrollView showsVerticalScrollIndicator={false}>
+            <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
               <Text style={styles.modalTitle}>
                 {t('leaves.request_leave', 'Request Leave')}
               </Text>
@@ -372,7 +373,7 @@ export default function LeavesScreen() {
               </View>
             </ScrollView>
           </View>
-        </View>
+        </KeyboardLift>
       </Modal>
     </View>
   );

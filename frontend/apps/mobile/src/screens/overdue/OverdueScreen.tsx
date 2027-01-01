@@ -34,6 +34,7 @@ import {
 
 import DaysOverdueBadge from '../../components/DaysOverdueBadge';
 import { StatCard } from '../../components/shared/StatCard';
+import KeyboardLift from '../../components/common/KeyboardLift';
 
 type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
 
@@ -356,8 +357,9 @@ export default function OverdueScreen() {
 
       {/* Reschedule Modal */}
       <Modal visible={rescheduleModalVisible} transparent animationType="slide">
-        <View style={styles.modalOverlay}>
+        <KeyboardLift style={styles.modalOverlay}>
           <View style={styles.modalContent}>
+            <ScrollView keyboardShouldPersistTaps="handled">
             <Text style={styles.modalTitle}>{t('schedules.reschedule_item', 'Reschedule Item')}</Text>
 
             {selectedItem && (
@@ -412,8 +414,9 @@ export default function OverdueScreen() {
                 )}
               </TouchableOpacity>
             </View>
+            </ScrollView>
           </View>
-        </View>
+        </KeyboardLift>
       </Modal>
     </View>
   );
@@ -512,7 +515,7 @@ const styles = StyleSheet.create({
 
   // Modal
   modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' },
-  modalContent: { backgroundColor: '#fff', borderTopLeftRadius: 20, borderTopRightRadius: 20, padding: 24 },
+  modalContent: { flexShrink: 1, backgroundColor: '#fff', borderTopLeftRadius: 20, borderTopRightRadius: 20, padding: 24 },
   modalTitle: { fontSize: 20, fontWeight: '700', color: '#212121', marginBottom: 16, textAlign: 'center' },
   selectedItemInfo: {
     flexDirection: 'row',

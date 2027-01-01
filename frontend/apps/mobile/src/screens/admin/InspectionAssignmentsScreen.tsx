@@ -19,6 +19,7 @@ import { useTranslation } from 'react-i18next';
 import { inspectionAssignmentsApi, rosterApi, usersApi } from '@inspection/shared';
 import type { AssignTeamPayload, AssignmentStats, InspectorSuggestion } from '@inspection/shared';
 import { SmartBatchView, TemplateList, WorkloadBalancer } from '../../components/inspection-assignments';
+import KeyboardLift from '../../components/common/KeyboardLift';
 
 const STATUS_COLORS: Record<string, string> = {
   unassigned: '#757575',
@@ -684,7 +685,7 @@ export default function InspectionAssignmentsScreen() {
 
       {/* Generate Modal */}
       <Modal visible={generateModalVisible} animationType="slide" presentationStyle="pageSheet">
-        <View style={styles.modalContainer}>
+        <KeyboardLift style={styles.modalContainer}>
           <View style={styles.modalHeader}>
             <TouchableOpacity onPress={() => setGenerateModalVisible(false)}>
               <Text style={styles.modalCancel}>{t('common.cancel', 'Cancel')}</Text>
@@ -699,7 +700,7 @@ export default function InspectionAssignmentsScreen() {
             </TouchableOpacity>
           </View>
 
-          <ScrollView style={styles.modalContent}>
+          <ScrollView keyboardShouldPersistTaps="handled" style={styles.modalContent}>
             <Text style={styles.fieldLabel}>{t('assignments.targetDate', 'Target Date')}</Text>
             <TextInput
               testID="inspection-generate-date-input"
@@ -745,7 +746,7 @@ export default function InspectionAssignmentsScreen() {
               </TouchableOpacity>
             </View>
           </ScrollView>
-        </View>
+        </KeyboardLift>
       </Modal>
 
       {/* Assign Team Modal */}

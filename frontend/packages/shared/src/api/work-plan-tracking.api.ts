@@ -68,7 +68,7 @@ export const workPlanTrackingApi = {
       `${BASE}/jobs/${jobId}/free-for-more`, {});
   },
 
-  adminCompleteJob(jobId: number, payload?: { notes?: string }) {
+  adminCompleteJob(jobId: number, payload?: { notes?: string; actual_hours?: number }) {
     return getApiClient().post<TrackingResponse>(`${BASE}/jobs/${jobId}/admin-complete`, payload);
   },
 

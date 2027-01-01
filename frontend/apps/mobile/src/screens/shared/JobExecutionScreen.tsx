@@ -11,11 +11,13 @@ import {
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { useRoute, useNavigation } from '@react-navigation/native';
-import { workPlanTrackingApi } from '@inspection/shared';
+import { parseHours, workPlanTrackingApi } from '@inspection/shared';
 import type {
-  WorkPlanJobTracking, TrackingStatus, PauseReasonCategory,
+  CompleteTrackingJobPayload, WorkPlanJobTracking, TrackingStatus, PauseReasonCategory,
   IncompleteReasonCategory, PAUSE_REASON_LABELS, INCOMPLETE_REASON_LABELS,
 } from '@inspection/shared';
+import FinishJobModal from '../../components/FinishJobModal';
+import KeyboardLift, { KEYBOARD_SWAP_ROOM } from '../../components/common/KeyboardLift';
 
 const STATUS_COLORS: Record<TrackingStatus, string> = {
   pending: '#9E9E9E',
@@ -54,7 +56,6 @@ export default function JobExecutionScreen() {
   const [showCompleteModal, setShowCompleteModal] = useState(false);
   const [selectedReason, setSelectedReason] = useState<string>('');
   const [reasonDetails, setReasonDetails] = useState('');
-  const [workNotes, setWorkNotes] = useState('');
   const [elapsedTime, setElapsedTime] = useState(0);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
@@ -136,7 +137,7 @@ export default function JobExecutionScreen() {
   });
 
   const completeMutation = useMutation({
-    mutationFn: (payload: { work_notes?: string }) => workPlanTrackingApi.completeJob(jobId, payload),
+    mutationFn: (payload: CompleteTrackingJobPayload) => workPlanTrackingApi.completeJob(jobId, payload),
     onSuccess: () => {
       setShowCompleteModal(false);
       queryClient.invalidateQueries({ queryKey: ['job-tracking', jobId] });
@@ -190,7 +191,7 @@ export default function JobExecutionScreen() {
   }
 
   return (
-    <ScrollView style={styles.container} testID="job-execution-screen">
+    <ScrollView keyboardShouldPersistTaps="handled" style={styles.container} testID="job-execution-screen">
       {/* Carry-over banner */}
       {carryOverFrom && (
         <View style={styles.carryOverBanner}>
@@ -331,8 +332,9 @@ export default function JobExecutionScreen() {
 
       {/* Pause Modal */}
       <Modal visible={showPauseModal} transparent animationType="slide">
-        <View style={styles.modalOverlay}>
+        <KeyboardLift style={styles.modalOverlay}>
           <View style={styles.modalContent}>
+            <ScrollView keyboardShouldPersistTaps="handled">
             <Text style={styles.modalTitle}>{t('job_execution.pause_reason')}</Text>
             {PAUSE_REASON_KEYS.map((reason) => (
               <TouchableOpacity
@@ -389,51 +391,24 @@ export default function JobExecutionScreen() {
                 )}
               </TouchableOpacity>
             </View>
+            </ScrollView>
           </View>
-        </View>
+        </KeyboardLift>
       </Modal>
 
-      {/* Complete Modal */}
-      <Modal visible={showCompleteModal} transparent animationType="slide">
-        <View style={styles.modalOverlay}>
-          <View style={styles.modalContent}>
-            <Text style={styles.modalTitle}>{t('job_execution.complete_job')}</Text>
-            <TextInput
-              style={[styles.textInput, { height: 80 }]}
-              placeholder={t('job_execution.work_notes_placeholder')}
-              value={workNotes}
-              onChangeText={setWorkNotes}
-              multiline
-              testID="work-notes-input"
-            />
-            <View style={styles.modalActions}>
-              <TouchableOpacity
-                style={styles.modalCancel}
-                onPress={() => setShowCompleteModal(false)}
-              >
-                <Text style={styles.modalCancelText}>{t('job_execution.cancel')}</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={styles.modalConfirm}
-                onPress={() => completeMutation.mutate({ work_notes: workNotes || undefined })}
-                disabled={completeMutation.isPending}
-                testID="complete-confirm-btn"
-              >
-                {completeMutation.isPending ? (
-                  <ActivityIndicator color="#fff" size="small" />
-                ) : (
-                  <Text style={styles.modalConfirmText}>{t('job_execution.complete_confirm')}</Text>
-                )}
-              </TouchableOpacity>
-            </View>
-          </View>
-        </View>
-      </Modal>
+      <FinishJobModal
+        visible={showCompleteModal}
+        clock={tracking}
+        pending={completeMutation.isPending}
+        onCancel={() => setShowCompleteModal(false)}
+        onFinish={(payload) => completeMutation.mutate(payload)}
+      />
 
       {/* Incomplete Modal */}
       <Modal visible={showIncompleteModal} transparent animationType="slide">
-        <View style={styles.modalOverlay}>
-          <View style={styles.modalContent}>
+        <KeyboardLift style={styles.modalOverlay}>
+          <View style={[styles.modalContent, { paddingBottom: KEYBOARD_SWAP_ROOM }]}>
+            <ScrollView keyboardShouldPersistTaps="handled">
             <Text style={styles.modalTitle}>{t('job_execution.mark_incomplete_title')}</Text>
             <Text style={styles.modalSubtitle}>{t('job_execution.select_reason')}</Text>
             {INCOMPLETE_REASON_KEYS.map((reason) => (
@@ -482,12 +457,11 @@ export default function JobExecutionScreen() {
                 style={[styles.modalConfirm, styles.incompleteConfirm, !selectedReason && styles.modalConfirmDisabled]}
                 onPress={() => {
                   if (selectedReason) {
-                    const parsed = parseFloat(remainingHours);
+                    const parsed = parseHours(remainingHours);
                     incompleteMutation.mutate({
                       reason_category: selectedReason,
                       reason_details: reasonDetails || undefined,
-                      remaining_hours:
-                        Number.isFinite(parsed) && parsed >= 0 ? parsed : undefined,
+                      remaining_hours: parsed ?? undefined,
                     });
                   }
                 }}
@@ -501,8 +475,9 @@ export default function JobExecutionScreen() {
                 )}
               </TouchableOpacity>
             </View>
+            </ScrollView>
           </View>
-        </View>
+        </KeyboardLift>
       </Modal>
     </ScrollView>
   );

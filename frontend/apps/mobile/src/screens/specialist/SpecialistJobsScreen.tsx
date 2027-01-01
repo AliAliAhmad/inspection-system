@@ -19,12 +19,14 @@ import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../../navigation/RootNavigator';
 import {
+  parseWorkedHours,
   specialistJobsApi,
   SpecialistJob,
   MySpecialistStats,
   AITimeEstimate,
 } from '@inspection/shared';
 import { StatCard } from '../../components/shared/StatCard';
+import KeyboardLift from '../../components/common/KeyboardLift';
 
 type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
 
@@ -134,7 +136,8 @@ export default function SpecialistJobsScreen() {
       const res = await specialistJobsApi.getAITimeEstimate(jobId);
       if (res.data?.data) {
         setAiEstimate(res.data.data);
-        setPlannedHoursInput(String(res.data.data.estimated_hours));
+        const suggested = String(res.data.data.estimated_hours);
+        setPlannedHoursInput((typed) => typed || suggested);
       }
     } catch {
       // AI estimate is optional
@@ -159,10 +162,14 @@ export default function SpecialistJobsScreen() {
   );
 
   const handleSubmitPlannedTime = useCallback(() => {
-    const hours = parseFloat(plannedHoursInput);
-    if (isNaN(hours) || hours <= 0 || selectedJobId === null) return;
+    if (selectedJobId === null) return;
+    const hours = parseWorkedHours(plannedHoursInput);
+    if (hours === null) {
+      Alert.alert(t('common.error'), t('finish_job.bad_hours'));
+      return;
+    }
     enterPlannedTimeMutation.mutate({ jobId: selectedJobId, hours });
-  }, [plannedHoursInput, selectedJobId, enterPlannedTimeMutation]);
+  }, [plannedHoursInput, selectedJobId, enterPlannedTimeMutation, t]);
 
   const getTabLabel = (tab: FilterTab): string => {
     switch (tab) {
@@ -397,8 +404,9 @@ export default function SpecialistJobsScreen() {
         animationType="fade"
         onRequestClose={() => setPlannedTimeModalVisible(false)}
       >
-        <View style={styles.modalOverlay}>
+        <KeyboardLift style={styles.modalOverlay}>
           <View style={styles.modalContent}>
+            <ScrollView keyboardShouldPersistTaps="handled">
             <Text style={styles.modalTitle}>{t('jobs.enter_planned_time')}</Text>
 
             {/* AI Estimation Section */}
@@ -498,8 +506,9 @@ export default function SpecialistJobsScreen() {
                 )}
               </TouchableOpacity>
             </View>
+            </ScrollView>
           </View>
-        </View>
+        </KeyboardLift>
       </Modal>
     </View>
   );
@@ -658,7 +667,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
   },
-  modalContent: {
+  modalContent: { flexShrink: 1,
     backgroundColor: '#fff',
     borderRadius: 14,
     padding: 24,

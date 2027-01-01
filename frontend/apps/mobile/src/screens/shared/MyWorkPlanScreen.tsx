@@ -11,6 +11,7 @@ import {
   Alert,
   Modal,
   TextInput,
+  ScrollView,
 } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { runOnJS } from 'react-native-reanimated';
@@ -18,8 +19,9 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { useNavigation } from '@react-navigation/native';
 import { useAuth } from '../../providers/AuthProvider';
-import { workPlansApi, workPlanTrackingApi, AITimeEstimate, tomorrowPreview } from '@inspection/shared';
+import { workPlansApi, workPlanTrackingApi, AITimeEstimate, tomorrowPreview, parseWorkedHours } from '@inspection/shared';
 import type {
+  CompleteTrackingJobPayload,
   MyWorkPlanDay,
   WorkPlanJob,
   JobSubTask,
@@ -28,6 +30,8 @@ import type {
   TrackingStatus,
   PauseReasonCategory,
 } from '@inspection/shared';
+import FinishJobModal, { durationLabel } from '../../components/FinishJobModal';
+import KeyboardLift from '../../components/common/KeyboardLift';
 
 // Extended job type with tracking info
 interface ExtendedWorkPlanJob extends WorkPlanJob {
@@ -177,7 +181,6 @@ export default function MyWorkPlanScreen() {
   const [selectedJobId, setSelectedJobId] = useState<number | null>(null);
   const [selectedReason, setSelectedReason] = useState<string>('');
   const [reasonDetails, setReasonDetails] = useState('');
-  const [workNotes, setWorkNotes] = useState('');
 
   // Planned-time entry modal (worker commits time + AI estimate before starting)
   const [showPlannedTimeModal, setShowPlannedTimeModal] = useState(false);
@@ -325,12 +328,11 @@ export default function MyWorkPlanScreen() {
 
   // Complete mutation
   const completeMutation = useMutation({
-    mutationFn: ({ jobId, payload }: { jobId: number; payload: { work_notes?: string } }) =>
+    mutationFn: ({ jobId, payload }: { jobId: number; payload: CompleteTrackingJobPayload }) =>
       workPlanTrackingApi.completeJob(jobId, payload),
     onSuccess: () => {
       setShowCompleteModal(false);
       setSelectedJobId(null);
-      setWorkNotes('');
       queryClient.invalidateQueries({ queryKey: ['my-work-plan'] });
       queryClient.invalidateQueries({ queryKey: ['my-jobs'] });
       Alert.alert(t('common.success', 'Success'), t('job_execution.job_completed_msg', 'Job completed!'));
@@ -399,7 +401,8 @@ export default function MyWorkPlanScreen() {
       const est = res.data?.data;
       if (est) {
         setAiEstimate(est);
-        setPlannedHoursInput(String(est.estimated_hours));
+        // A late answer must not wipe what he already typed.
+        setPlannedHoursInput((typed) => typed || String(est.estimated_hours));
       }
     } catch {
       // AI estimate is optional — worker can still type a value
@@ -430,10 +433,14 @@ export default function MyWorkPlanScreen() {
   }, [startMutation, fetchAIEstimate, t]);
 
   const handleSubmitPlannedTime = useCallback(() => {
-    const hours = parseFloat(plannedHoursInput);
-    if (isNaN(hours) || hours <= 0 || selectedJobId == null) return;
+    if (selectedJobId == null) return;
+    const hours = parseWorkedHours(plannedHoursInput);
+    if (hours === null) {
+      Alert.alert(t('common.error', 'Error'), t('finish_job.bad_hours'));
+      return;
+    }
     startMutation.mutate({ jobId: selectedJobId, hours });
-  }, [plannedHoursInput, selectedJobId, startMutation]);
+  }, [plannedHoursInput, selectedJobId, startMutation, t]);
 
   const handlePauseJob = useCallback((jobId: number) => {
     setSelectedJobId(jobId);
@@ -448,6 +455,8 @@ export default function MyWorkPlanScreen() {
     setSelectedJobId(jobId);
     setShowCompleteModal(true);
   }, []);
+
+  const finishingJob = myJobs.flatMap((day: any) => day.jobs).find((job: any) => job.id === selectedJobId);
 
   const handleViewDetails = useCallback((jobId: number) => {
     navigation.navigate('JobDetails', { jobId });
@@ -622,7 +631,9 @@ export default function MyWorkPlanScreen() {
           {isCompleted && job.tracking?.actual_hours && (
             <View style={styles.completedInfo}>
               <Text style={styles.completedText}>
-                \u2705 Completed in {job.tracking.actual_hours.toFixed(1)}h
+                ✅ {t('finish_job.completed_in', {
+                  time: durationLabel(t as any, job.tracking.actual_hours * 3600),
+                })}
               </Text>
             </View>
           )}
@@ -649,7 +660,7 @@ export default function MyWorkPlanScreen() {
                     <ActivityIndicator size="small" color="#fff" />
                   ) : (
                     <>
-                      <Text style={styles.quickActionIcon}>\u25B6\uFE0F</Text>
+                      <Text style={styles.quickActionIcon}>▶️</Text>
                       <Text style={styles.quickActionText}>{t('common.start', 'Start')}</Text>
                     </>
                   )}
@@ -670,7 +681,7 @@ export default function MyWorkPlanScreen() {
                       <ActivityIndicator size="small" color="#fff" />
                     ) : (
                       <>
-                        <Text style={styles.quickActionIcon}>\u23F8\uFE0F</Text>
+                        <Text style={styles.quickActionIcon}>⏸️</Text>
                         <Text style={styles.quickActionText}>{t('common.pause', 'Pause')}</Text>
                       </>
                     )}
@@ -688,7 +699,7 @@ export default function MyWorkPlanScreen() {
                       <ActivityIndicator size="small" color="#fff" />
                     ) : (
                       <>
-                        <Text style={styles.quickActionIcon}>\u2705</Text>
+                        <Text style={styles.quickActionIcon}>✅</Text>
                         <Text style={styles.quickActionText}>{t('common.complete', 'Complete')}</Text>
                       </>
                     )}
@@ -710,7 +721,7 @@ export default function MyWorkPlanScreen() {
                       <ActivityIndicator size="small" color="#fff" />
                     ) : (
                       <>
-                        <Text style={styles.quickActionIcon}>\u25B6\uFE0F</Text>
+                        <Text style={styles.quickActionIcon}>▶️</Text>
                         <Text style={styles.quickActionText}>{t('common.resume', 'Resume')}</Text>
                       </>
                     )}
@@ -725,7 +736,7 @@ export default function MyWorkPlanScreen() {
                     disabled={isJobLoading}
                   >
                     <>
-                      <Text style={styles.quickActionIcon}>\u2705</Text>
+                      <Text style={styles.quickActionIcon}>✅</Text>
                       <Text style={styles.quickActionText}>{t('common.complete', 'Complete')}</Text>
                     </>
                   </TouchableOpacity>
@@ -978,8 +989,9 @@ export default function MyWorkPlanScreen() {
 
       {/* Pause Modal */}
       <Modal visible={showPauseModal} transparent animationType="slide">
-        <View style={styles.modalOverlay}>
+        <KeyboardLift style={styles.modalOverlay}>
           <View style={styles.modalContent}>
+            <ScrollView keyboardShouldPersistTaps="handled">
             <Text style={styles.modalTitle}>{t('work_plan.pause_reason', 'Pause Reason')}</Text>
             <Text style={styles.modalSubtitle}>Select why you need to pause:</Text>
             {PAUSE_REASONS.map((reason) => (
@@ -1042,62 +1054,29 @@ export default function MyWorkPlanScreen() {
                 )}
               </TouchableOpacity>
             </View>
+            </ScrollView>
           </View>
-        </View>
+        </KeyboardLift>
       </Modal>
 
-      {/* Complete Modal */}
-      <Modal visible={showCompleteModal} transparent animationType="slide">
-        <View style={styles.modalOverlay}>
-          <View style={styles.modalContent}>
-            <Text style={styles.modalTitle}>{t('work_plan.complete_job', 'Complete Job')}</Text>
-            <Text style={styles.modalSubtitle}>Add any notes about the work completed:</Text>
-            <TextInput
-              style={[styles.textInput, { height: 100 }]}
-              placeholder={t('jobs.work_notes_optional_placeholder', 'Work notes (optional)...')}
-              value={workNotes}
-              onChangeText={setWorkNotes}
-              multiline
-              textAlignVertical="top"
-            />
-            <View style={styles.modalActions}>
-              <TouchableOpacity
-                style={styles.modalCancel}
-                onPress={() => {
-                  setShowCompleteModal(false);
-                  setSelectedJobId(null);
-                  setWorkNotes('');
-                }}
-              >
-                <Text style={styles.modalCancelText}>{t('common.cancel', 'Cancel')}</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={[styles.modalConfirm, styles.completeConfirm]}
-                onPress={() => {
-                  if (selectedJobId) {
-                    completeMutation.mutate({
-                      jobId: selectedJobId,
-                      payload: { work_notes: workNotes || undefined },
-                    });
-                  }
-                }}
-                disabled={completeMutation.isPending}
-              >
-                {completeMutation.isPending ? (
-                  <ActivityIndicator color="#fff" size="small" />
-                ) : (
-                  <Text style={styles.modalConfirmText}>{t('common.complete', 'Complete')}</Text>
-                )}
-              </TouchableOpacity>
-            </View>
-          </View>
-        </View>
-      </Modal>
+      <FinishJobModal
+        visible={showCompleteModal}
+        clock={finishingJob?.tracking}
+        pending={completeMutation.isPending}
+        onCancel={() => {
+          setShowCompleteModal(false);
+          setSelectedJobId(null);
+        }}
+        onFinish={(payload) => {
+          if (selectedJobId) completeMutation.mutate({ jobId: selectedJobId, payload });
+        }}
+      />
 
       {/* Planned-Time Modal (worker commits time + AI suggestion before starting) */}
       <Modal visible={showPlannedTimeModal} transparent animationType="fade">
-        <View style={styles.modalOverlay}>
+        <KeyboardLift style={styles.modalOverlay}>
           <View style={styles.modalContent}>
+            <ScrollView keyboardShouldPersistTaps="handled">
             <Text style={styles.modalTitle}>
               {t('work_plan.enter_planned_time', 'Enter Planned Time')}
             </Text>
@@ -1176,8 +1155,9 @@ export default function MyWorkPlanScreen() {
                 )}
               </TouchableOpacity>
             </View>
+            </ScrollView>
           </View>
-        </View>
+        </KeyboardLift>
       </Modal>
     </View>
   );

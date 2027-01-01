@@ -56,6 +56,45 @@ def get_job_or_404(job_id):
     return job
 
 
+def typed_hours(data):
+    """The real hours a person typed for a finished job, or None (not typed).
+
+    Ali, 2027-01-01: the clock only measures from Start to Finish. Two presses
+    seconds apart, or a forgotten pause, saved 0.01h for a real job.
+    """
+    raw = data.get('actual_hours')
+    if raw is None:
+        return None
+    try:
+        hours = round(float(raw), 2)
+    except (TypeError, ValueError, OverflowError):
+        raise ValidationError("actual_hours must be a number")
+    if isinstance(raw, bool) or not 0 < hours <= 99:
+        raise ValidationError("actual_hours must be above 0 and at most 99")
+    return hours
+
+
+def close_clock(tracking, now):
+    """Stop the clock at `now` and return its hours. An open pause is not work."""
+    if tracking.status == 'paused' and tracking.paused_at:
+        pause_duration = int((now - tracking.paused_at).total_seconds() / 60)
+        tracking.total_paused_minutes = (tracking.total_paused_minutes or 0) + pause_duration
+        tracking.paused_at = None
+    tracking.completed_at = now
+    return tracking.calculate_actual_hours()
+
+
+def hours_record(typed, clock_hours):
+    """Both numbers, for the job's log: what counts, who said it, what the clock said."""
+    hours = typed if typed is not None else clock_hours
+    return {
+        'actual_hours': hours,
+        'hours_source': 'typed' if typed is not None else
+                        'clock' if clock_hours is not None else 'not_measured',
+        'clock_hours': clock_hours,
+    }
+
+
 def get_or_create_tracking(job_id):
     """Get existing tracking or create new one for a job."""
     tracking = WorkPlanJobTracking.query.filter_by(work_plan_job_id=job_id).first()
@@ -459,25 +498,20 @@ def complete_job(job_id):
         raise BusinessError(f"Cannot complete job in '{tracking.status}' status")
 
     data = request.get_json() or {}
+    typed = typed_hours(data)
 
     now = datetime.utcnow()
-
-    # If was paused, add remaining pause time
-    if tracking.status == 'paused' and tracking.paused_at:
-        pause_duration = int((now - tracking.paused_at).total_seconds() / 60)
-        tracking.total_paused_minutes = (tracking.total_paused_minutes or 0) + pause_duration
-        tracking.paused_at = None
+    hours = hours_record(typed, close_clock(tracking, now))
 
     tracking.status = 'completed'
-    tracking.completed_at = now
     tracking.work_notes = data.get('work_notes')
     tracking.completion_photo_id = data.get('completion_photo_id')
 
-    # Calculate actual hours
-    tracking.actual_hours = tracking.calculate_actual_hours()
+    tracking.actual_hours = hours['actual_hours']
 
     create_log_entry(job_id, user.id, 'completed', {
-        'actual_hours': float(tracking.actual_hours) if tracking.actual_hours else None,
+        **hours,
+        'time_confirmed': data.get('time_confirmed') is True,
         'work_notes': data.get('work_notes')
     })
 
@@ -548,21 +582,30 @@ def admin_complete_job(job_id):
 
     now = datetime.utcnow()
     data = request.get_json() or {}
+    typed = typed_hours(data)
 
-    # If never started, set started_at so hours calc works
+    # Nobody pressed Start and nobody typed the hours: the time is NOT KNOWN.
+    # It used to save the estimate here, which then read as a measured time
+    # (Ali, 2027-01-01).
+    # A clock that stopped earlier (the end-of-day check) stays stopped: counting
+    # on to now would record the night as work.
+    stopped = tracking.status == 'incomplete'
+    hours = hours_record(
+        typed,
+        tracking.calculate_actual_hours() if stopped else close_clock(tracking, now))
+    tracking.completed_at = now
     if not tracking.started_at:
         tracking.started_at = now
 
     tracking.status = 'completed'
-    tracking.completed_at = now
     tracking.work_notes = data.get('notes')
-    tracking.actual_hours = tracking.calculate_actual_hours() or job.estimated_hours
+    tracking.actual_hours = hours['actual_hours']
 
     # 'completed' + a flag: the log table's CHECK (check_valid_log_event_type) has
     # no 'admin_completed', so that name made EVERY Mark Complete a 500 (2026-12-12).
     create_log_entry(job_id, user.id, 'completed', {
         'admin_completed': True,
-        'actual_hours': float(tracking.actual_hours) if tracking.actual_hours else None,
+        **hours,
         'notes': data.get('notes'),
     })
 

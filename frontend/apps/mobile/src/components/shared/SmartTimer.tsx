@@ -9,8 +9,10 @@ import {
   Alert,
   AppState,
   AppStateStatus,
+  ScrollView,
 } from 'react-native';
 import { useTranslation } from 'react-i18next';
+import KeyboardLift from '../common/KeyboardLift';
 
 // Generic job type - can be 'specialist_job', 'engineer_job', or any other
 export type TimerJobType = 'specialist_job' | 'engineer_job' | string;
@@ -244,8 +246,9 @@ export function SmartTimer({
           animationType="slide"
           onRequestClose={() => setShowPauseModal(false)}
         >
-          <View style={styles.modalOverlay}>
+          <KeyboardLift style={styles.modalOverlay}>
             <View style={styles.modalContent}>
+              <ScrollView keyboardShouldPersistTaps="handled">
               <Text style={styles.modalTitle}>{t('jobs.pause_job', 'Pause Job')}</Text>
 
               <Text style={styles.modalLabel}>{t('jobs.pause_reason', 'Reason')}</Text>
@@ -306,8 +309,9 @@ export function SmartTimer({
                   <Text style={styles.modalSubmitText}>{t('jobs.pause', 'Pause')}</Text>
                 </TouchableOpacity>
               </View>
+              </ScrollView>
             </View>
-          </View>
+          </KeyboardLift>
         </Modal>
       </View>
     );
@@ -381,8 +385,9 @@ export function SmartTimer({
         animationType="slide"
         onRequestClose={() => setShowPauseModal(false)}
       >
-        <View style={styles.modalOverlay}>
+        <KeyboardLift style={styles.modalOverlay}>
           <View style={styles.modalContent}>
+            <ScrollView keyboardShouldPersistTaps="handled">
             <Text style={styles.modalTitle}>{t('jobs.pause_job', 'Pause Job')}</Text>
 
             <Text style={styles.modalLabel}>{t('jobs.pause_reason', 'Reason')}</Text>
@@ -443,8 +448,9 @@ export function SmartTimer({
                 <Text style={styles.modalSubmitText}>{t('jobs.pause', 'Pause')}</Text>
               </TouchableOpacity>
             </View>
+            </ScrollView>
           </View>
-        </View>
+        </KeyboardLift>
       </Modal>
     </View>
   );
