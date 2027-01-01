@@ -338,6 +338,17 @@ def test_a_phone_number_split_over_lines_is_removed(db_session, admin_user, toda
     assert "[number removed]" in answer and "4567" not in answer
 
 
+def test_full_numbers_beside_a_split_one_cannot_hide_it(db_session, admin_user, today,
+                                                        monkeypatch):
+    """Review 2027-01-01: two whole numbers on their own lines must not let a
+    split third one through (checking the raw text merged them into one mark)."""
+    _week(admin_user)
+    _use(monkeypatch, FakeAI(_done("+9647701234567\n+9647709876543\n+964\n771\n555\n1212")))
+    run = chat.ask(admin_user, "Anything?", "en", "web")
+    answer = chat.chat_payload(run)["answer"]
+    assert "1212" not in answer and "555" not in answer
+
+
 def test_switching_to_manual_mid_answer_stops_the_change(db_session, admin_user, ai_on,
                                                          monkeypatch):
     """Security review 2027-01-01: the mode is read again before every change."""
@@ -372,3 +383,11 @@ def test_a_star_needs_an_order_the_planner_was_shown(db_session, admin_user, ai_
     chat.ask(admin_user, "Star 7100", "en", "web")
     assert WorkPlanMustDo.query.filter_by(sap_order_number="7100").count() == 0
     assert fake.results(0)[0].get("is_error") is True
+
+
+def test_a_normal_answer_keeps_its_lines(db_session, admin_user, today, monkeypatch):
+    """The stricter one-line version is used only when the two checks disagree."""
+    _week(admin_user)
+    _use(monkeypatch, FakeAI(_done("Tuesday is full.\nWednesday has room for 7001.")))
+    run = chat.ask(admin_user, "Anything?", "en", "web")
+    assert chat.chat_payload(run)["answer"] == "Tuesday is full.\nWednesday has room for 7001."

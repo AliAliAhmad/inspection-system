@@ -1760,7 +1760,7 @@
 - One filename hint: `COURIER_FILENAME_HINT` in `roster_import.py`, used by the timer, `flask import-roster` and the line.
 - **Needs push + phone OTA** (phone roster + picker). Not seen in a browser or on a phone yet.
 
-### AI planner step 6 — talking to the planner — 2027-01-01, commits `11d6bbba` + security fixes
+### AI planner step 6 — talking to the planner — ✅ DEPLOYED `cc3e3dd4` (live 2027-01-01 08:27 UTC)
 - Ali chose 1a 2b 3b. Board: **Ask the planner** button (`AskPlannerButton.tsx`) beside the AI drawer, shown whenever
   `PLAN_AGENT_ENABLED` is on — in Manual mode too, where it only answers. Telegram: plain words (not a /command) go to
   the planner ONLY when they are not a command the bot knows (bare `today` / `plan east` still answer as before; an
@@ -1781,7 +1781,11 @@
 - Security review fixes (same day, before the push): `generate` / `undo` in Telegram run only WITH "/" ("undo the move
   of 7001" goes to the planner); AI mode re-read fresh before every change; the answer is cleaned line by line AND
   whole (a phone number split over lines); a star only for an order the planner was shown.
-- 17 tests `tests/test_plan_agent_chat.py` (each rule broken -> a test fails), 2 web. EN/AR
+- 17 tests `tests/test_plan_agent_chat.py` (each rule broken -> a test fails), 2 web.
+- **On the Mac, NOT pushed:** a second review found the whole-text check could be fooled (two full numbers merged with
+  a split one into one mark). Now: if the line-by-line result and the one-line result disagree in ANY way, the
+  stricter one-line version is sent. Test `test_full_numbers_beside_a_split_one_cannot_hide_it` fails on `cc3e3dd4`;
+  `test_a_normal_answer_keeps_its_lines` proves ordinary answers keep their lines. 19 chat tests. EN/AR
   `planner_chat.*`; run label reuses the existing `plan_agent.kind_chat` ("Your order" / "أمرك").
 - **Not tried with a real AI yet** (only Ollama glm-5.4 works today). Web + backend only, no phone update.
 

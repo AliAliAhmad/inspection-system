@@ -313,10 +313,6 @@ def _still_ai():
     return ai_mode_on()
 
 
-def _removed(text):
-    return sum(text.count(m) for m in ("[number removed]", "[link removed]", "[address removed]"))
-
-
 def _no_week(name, data):
     raise brain.ToolRefused("there is no planning week for today; nothing can change")
 
@@ -461,13 +457,17 @@ def answer(run_id, client=None):
             clean_ai_text(line, ANSWER_LIMIT, allowed)
             for line in (result.get("text") or "").splitlines()
         ]
-        words = "\n".join(line for line in lines if line).strip()[:ANSWER_LIMIT]
+        joined = "\n".join(line for line in lines if line).strip()
         # Line by line keeps the answer readable, but a phone number split over
-        # several lines passes that way. The whole text, as one line, is checked
-        # too; if it removes more, the one-line version is what the person gets.
-        whole = clean_ai_text(result.get("text") or "", ANSWER_LIMIT, allowed)
-        if _removed(whole) > _removed(words):
-            words = whole
+        # several lines passes that way. The raw answer is also cleaned as ONE
+        # line; if the two disagree in any way, the stricter one-line version is
+        # what the person gets (review 2027-01-01: comparing counts of marks
+        # could be fooled — full numbers merging with a split one into one mark).
+        raw = result.get("text") or ""
+        whole = clean_ai_text(raw, len(raw) * 4 + 100, allowed)
+        if " ".join(joined.split()) != whole:
+            joined = whole
+        words = joined[:ANSWER_LIMIT]
         changes = chat.changes if chat else []
         if not words and result["stopped"] not in ("end_turn", "max_rounds"):
             words = _said(language, "stopped").format(why=result["stopped"])
