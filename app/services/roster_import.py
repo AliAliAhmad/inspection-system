@@ -38,6 +38,10 @@ from datetime import date, datetime
 logger = logging.getLogger(__name__)
 
 SHEET_NAME = 'All Employees Off Days'
+# The courier's workbook, found by this part of its name (it still says 2026
+# while holding January 2027 — Ali, 2027-01-01). One copy, read by the timer
+# and by the team pool's "roster from" line.
+COURIER_FILENAME_HINT = 'Engineering 2026_v1'
 
 # Row and column geography, 0-based, measured from the real file.
 HEADER_ROW = 0        # Company | Section | Name | SAP ID | ...
@@ -60,6 +64,7 @@ SHIFT_CODES = {
     'D': 'day',
     'N': 'night',
     'X': 'off',
+    'L': 'leave',     # leave (Ali, 2027-01-01) — 56 cells were skipped as unknown
     'PL': 'leave',    # planned / paid leave
     'PSL': 'leave',   # paid sick leave
     'COM': 'leave',   # holiday (Ali, 2026-09-04)

@@ -12,7 +12,7 @@ import {
 } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { rosterApi, leavesApi } from '@inspection/shared';
+import { rosterApi, leavesApi, rosterCode, ROSTER_CODE_COLORS } from '@inspection/shared';
 import type { RosterWeekUser } from '@inspection/shared';
 
 const ROLE_COLORS: Record<string, string> = {
@@ -23,13 +23,6 @@ const ROLE_COLORS: Record<string, string> = {
   admin: '#E53935',
 };
 
-const SHIFT_DISPLAY: Record<string, { label: string; color: string }> = {
-  day: { label: 'D', color: '#1976D2' },
-  night: { label: 'N', color: '#7B1FA2' },
-  off: { label: 'Off', color: '#757575' },
-  leave: { label: 'L', color: '#E53935' },
-};
-
 function Badge({ label, color }: { label: string; color: string }) {
   return (
     <View style={[styles.badge, { backgroundColor: color }]}>
@@ -38,12 +31,16 @@ function Badge({ label, color }: { label: string; color: string }) {
   );
 }
 
-function ShiftCell({ shift }: { shift: string | undefined }) {
+// SD / SN (standby) come from the same helper as every other screen, so an SN
+// man is never drawn as a plain N (Ali, 2027-01-01).
+function ShiftCell({ shift, standby }: { shift: string | undefined; standby?: boolean }) {
   if (!shift) return <Text style={styles.shiftEmpty}>-</Text>;
-  const display = SHIFT_DISPLAY[shift] ?? { label: shift, color: '#757575' };
+  const code = rosterCode(shift, standby);
+  const label = code ?? shift;
+  const color = code ? ROSTER_CODE_COLORS[code] : '#757575';
   return (
-    <View style={[styles.shiftCell, { backgroundColor: display.color }]}>
-      <Text style={styles.shiftCellText}>{display.label}</Text>
+    <View style={[styles.shiftCell, { backgroundColor: color }]}>
+      <Text style={styles.shiftCellText}>{label}</Text>
     </View>
   );
 }
@@ -98,7 +95,7 @@ function UserCard({ user, dates, onPress }: UserCardProps) {
             <View key={date} style={styles.dateColumn}>
               <Text style={styles.dateDayText}>{formatted.day}</Text>
               <Text style={styles.dateDateText}>{formatted.date}</Text>
-              <ShiftCell shift={user.entries[date]} />
+              <ShiftCell shift={user.entries[date]} standby={!!user.standby?.includes(date)} />
             </View>
           );
         })}

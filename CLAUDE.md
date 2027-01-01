@@ -1727,13 +1727,38 @@
   (`inspection_assignments.py:1065`); a person's `unassign_team` leaves the synced inspection job on the Monday
   plan; the generator's defect dedupe is per plan, so an unfinished defect is planned again next week.
 
-### Close the Day on the phone — BUILT 2026-12-30, NOT PUSHED, needs OTA
+### Close the Day on the phone — ✅ DEPLOYED `42032e92` (live 2026-12-30 04:21 UTC) + OTA `7930b0ef-0c63-4fc4-a106-5577fbca7912` (preview)
+- **OTA sent from a clean worktree of the commit** — the Mac's folder holds the login work, and `eas update` bundles the DISK.
 - Ali chose "2 than 6". New `mobile/src/screens/shared/DayCloseScreen.tsx` (route `DayClose`): same answers as the
   web `/day-close` — ✅ Done in one tap, ❌ Not done -> reason chips + hours left (0-99, empty allowed) + note (NFC).
   ‹ › day arrows back from today, never forward (`stepDay` in `packages/shared/src/utils/day-step.ts`, 3 tests).
   All / East / West, counts. Ways in: top of My Work Plan (admin/engineer/specialist/maintenance, not inspectors)
   and admin More. No server change; the server still decides who sees which jobs. 4 new `day_close.*` words EN/AR.
 - Checks: mobile tsc 0, web tsc 0, shared 107, web 183, `tests/test_day_close.py` 13. **Not tapped on a real phone.**
+
+### Roster code `L` = leave — 2027-01-01, NOT PUSHED
+- Ali: "L is leave". The courier's roster had 56 `L` cells skipped as unknown (men looked free on a day at home).
+  `'L': 'leave'` in `SHIFT_CODES` (`app/services/roster_import.py`); test `test_l_is_leave` (fails without it).
+- Checked: January 2027 DID arrive — file at 2026-12-31 20:20 UTC had 396 date columns (2026 + 31 Jan days),
+  created 1,178 days for the 45 matched men. 58 of 103 SAP ids are not app users (skipped by design).
+- Takes effect on the courier's NEXT roster file (the current one is already marked read).
+
+### SD / SN shown on every roster screen + "Roster from the courier" line — 2027-01-01, NOT PUSHED
+- Ali: Hassan (SAP 500807) is SN 1-4 Jan but showed as N. The DATA was right (night + standby=True, checked in the
+  Render shell); only 2 screens read the standby mark since 2026-12-02. Now also: phone Team Roster
+  (`TeamRosterScreen.tsx`, phone night is navy now — purple = standby), web Dashboard "(SN)", web + phone inspector
+  pickers "Standby" (admin AND engineer `TeamAssignmentPage`). One helper `rosterCode()`
+  (`packages/shared/src/utils/roster-code.ts`, 3 tests). **Board team-pool pills now print `SN` / `SD`** — an SN pill
+  showed only 🌙 like a plain night and the navy/purple colours are too close (likely what Ali saw).
+- Guard `apps/web/src/utils/roster-standby-guard.test.ts`: every screen calling `rosterApi.getWeek/getDayAvailability`
+  must read `.standby` in code (comments ignored) or be listed with a reason (EmployeePool: leave only). Verified by
+  breaking it.
+- Team pool grey line: "Roster last changed by the courier: <when> · covers to <day>", orange when fewer than 7 days of
+  roster are left or no file ever came. NOT "file is old": a file sent again unchanged is answered `already_have` and
+  keeps its old `received_at`, so age would warn falsely. Same reason `L` lands on the next CHANGED roster file. `GET /api/pool-freshness` now carries `roster` (`roster_freshness()` in `app/api/pool_freshness.py`; covers_to =
+  last COURIER day, a hand-typed later day does not count). 4 tests in `test_backlog_overlay.py`. EN/AR `roster_code.*`.
+- One filename hint: `COURIER_FILENAME_HINT` in `roster_import.py`, used by the timer, `flask import-roster` and the line.
+- **Needs push + phone OTA** (phone roster + picker). Not seen in a browser or on a phone yet.
 
 ### Still open
 - **PARKED by Ali 2026-12-28 (do NOT build):** (1) WhatsApp to technicians (no WhatsApp code exists; needs Meta

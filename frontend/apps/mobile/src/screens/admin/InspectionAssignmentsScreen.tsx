@@ -438,6 +438,8 @@ export default function InspectionAssignmentsScreen() {
   const rosterOnLeave: any[] = availData?.on_leave ?? [];
   const availableUserIds = new Set<number>(rosterAvailable.map((u: any) => u.id));
   const onLeaveUserIds = new Set<number>(rosterOnLeave.map((u: any) => u.id));
+  // SD / SN men: on shift and standby (Ali, 2027-01-01).
+  const standbyUserIds = new Set<number>(rosterAvailable.filter((u: any) => u.standby).map((u: any) => u.id));
 
   // Build inspector options from ALL users (not shift-filtered) — matching web behavior
   const allAssignableUsers: any[] = allUsersQuery.data?.data ?? [];
@@ -449,6 +451,7 @@ export default function InspectionAssignmentsScreen() {
       ...u,
       isOnLeave: onLeaveUserIds.has(u.id),
       isOnShift: availableUserIds.has(u.id),
+      isStandby: standbyUserIds.has(u.id),
     }))
     // Sort: on-shift first, then off-shift, then on-leave last
     .sort((a: any, b: any) => {
@@ -465,6 +468,7 @@ export default function InspectionAssignmentsScreen() {
       ...u,
       isOnLeave: onLeaveUserIds.has(u.id),
       isOnShift: availableUserIds.has(u.id),
+      isStandby: standbyUserIds.has(u.id),
     }))
     .sort((a: any, b: any) => {
       if (a.isOnShift && !b.isOnShift) return -1;
@@ -959,7 +963,7 @@ export default function InspectionAssignmentsScreen() {
                         : item.isOnLeave
                           ? 'On Leave'
                           : isOnShift
-                            ? 'On Shift'
+                            ? ((item as any).isStandby ? `On Shift · ${t('roster_code.standby', 'Standby')}` : 'On Shift')
                             : 'Off Shift'}
                     </Text>
                   </TouchableOpacity>

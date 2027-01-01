@@ -1074,7 +1074,7 @@ def init_scheduler(app):
     # `All Employees Off Days` sheet, and it arrives on its OWN schedule — 08:41
     # on 2026-09-04, hours away from the 21:16 SAP batch — so it rides the same
     # delivery-settled marker rather than a second timer.
-    ROSTER_FILENAME_HINT = 'Engineering 2026_v1'
+    from app.services.roster_import import COURIER_FILENAME_HINT as ROSTER_FILENAME_HINT
 
     @run_with_context
     def import_roster_after_delivery():

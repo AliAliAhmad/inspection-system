@@ -75,7 +75,7 @@ import {
 import { CSS } from '@dnd-kit/utilities';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { workPlansApi, workPlanTrackingApi, equipmentApi, rosterApi, usersApi, materialsApi, defectsApi, jobSubTasksApi, getApiClient, type WorkPlan, type WorkPlanJob, type WorkPlanDay, type Berth, type JobType, type JobPriority, type WorkPlanMaterial, type Material, type MaterialKit, type GenerationResult, type PlanScore as PlanScoreType, type PdfFilters, type RelatedJobCandidate, type WorkPlanAssignment } from '@inspection/shared';
+import { workPlansApi, workPlanTrackingApi, equipmentApi, rosterApi, poolFreshnessApi, usersApi, materialsApi, defectsApi, jobSubTasksApi, getApiClient, type WorkPlan, type WorkPlanJob, type WorkPlanDay, type Berth, type JobType, type JobPriority, type WorkPlanMaterial, type Material, type MaterialKit, type GenerationResult, type PlanScore as PlanScoreType, type PdfFilters, type RelatedJobCandidate, type WorkPlanAssignment } from '@inspection/shared';
 import dayjs from 'dayjs';
 import isoWeek from 'dayjs/plugin/isoWeek';
 import {
@@ -112,6 +112,7 @@ import MachinePicker from '../../components/work-planning/MachinePicker';
 import JobWhyHere from '../../components/work-planning/JobWhyHere';
 import CrewRequestBanner from '../../components/work-planning/CrewRequestBanner';
 import { originalDays } from '../../utils/move-undo';
+import { rosterSourceLine } from '../../utils/pool-freshness';
 import { PANEL_DEFAULT, PANEL_KEY, savedPanelWidth, widthAfterDrag } from '../../utils/panel-width';
 import VoiceTextArea from '../../components/VoiceTextArea';
 import { InputNumber } from 'antd';
@@ -795,6 +796,15 @@ export default function WorkPlanningPage() {
   // leave), and a name search. '' = the whole week, as before.
   const [teamPoolDay, setTeamPoolDay] = useState<string>('');
   const [teamPoolSearch, setTeamPoolSearch] = useState<string>('');
+  // Team pool "last update" (Ali, 2027-01-01). Same request and cache key as the
+  // job pool's grey line, so the board asks the server once.
+  const { data: poolFreshness } = useQuery({
+    queryKey: ['pool-freshness'],
+    queryFn: () => poolFreshnessApi.get().then(r => r.data.data),
+    staleTime: 5 * 60 * 1000,
+    refetchOnWindowFocus: false,
+  });
+  const rosterLine = rosterSourceLine(poolFreshness?.roster, t, isRTL);
   // Folding groups (Ali, 2026-12-02): null = nothing saved yet -> first group open.
   const [teamOpenGroups, setTeamOpenGroups] = useState<string[] | null>(
     () => loadOpenGroups(typeof window !== 'undefined' ? window.localStorage : null));
@@ -4002,6 +4012,12 @@ export default function WorkPlanningPage() {
                           ))}
                         </Space>
                       </div>
+
+                      {rosterLine && (
+                        <div style={{ fontSize: 10, color: rosterLine.warn ? '#d46b08' : '#8c8c8c', marginBottom: 6, flexShrink: 0 }}>
+                          {rosterLine.text}
+                        </div>
+                      )}
 
                       {/* Day filter + name search (Ali, 2026-11-30) */}
                       <div style={{ display: 'flex', gap: 6, marginBottom: 8, flexShrink: 0, alignItems: 'center', flexWrap: 'wrap' }}>

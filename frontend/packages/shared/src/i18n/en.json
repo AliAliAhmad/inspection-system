@@ -2526,5 +2526,12 @@
     "saved": "AI order saved",
     "failed": "Could not save the AI order",
     "need_one": "Keep at least one AI on"
+  },
+  "roster_code": {
+    "standby": "Standby",
+    "roster_from": "Roster last changed by the courier: {{when}}",
+    "covers_to": "covers to {{day}}",
+    "ends_soon": "ends in under a week — ask for the next month",
+    "never": "No roster file from the courier yet"
   }
 }

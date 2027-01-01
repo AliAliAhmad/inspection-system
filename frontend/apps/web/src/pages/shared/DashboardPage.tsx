@@ -27,7 +27,7 @@ import {
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../providers/AuthProvider';
-import { reportsApi, DashboardData, AdminDashboardData, WorkPlanStats, rosterApi } from '@inspection/shared';
+import { reportsApi, DashboardData, AdminDashboardData, WorkPlanStats, rosterApi, rosterCode } from '@inspection/shared';
 import { useOfflineQuery } from '../../hooks/useOfflineQuery';
 import { CACHE_KEYS } from '../../utils/offline-storage';
 import { useQuery } from '@tanstack/react-query';
@@ -634,7 +634,7 @@ export default function DashboardPage() {
                 <div style={{ marginTop: 12, display: 'flex', flexWrap: 'wrap', gap: 4 }}>
                   {rosterData.available.slice(0, 12).map((u: any) => (
                     <Tag key={u.id} style={{ borderRadius: 12, fontSize: 11 }}>
-                      {u.full_name?.split(' ')[0]} {u.shift ? `(${u.shift})` : ''}
+                      {u.full_name?.split(' ')[0]} {u.shift ? `(${rosterCode(u.shift, !!u.standby) ?? u.shift})` : ''}
                     </Tag>
                   ))}
                   {rosterData.available.length > 12 && (

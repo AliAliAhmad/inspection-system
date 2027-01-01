@@ -1,4 +1,4 @@
-import type { PoolFreshness } from '@inspection/shared';
+import type { PoolFreshness, RosterFreshness } from '@inspection/shared';
 
 /** The server stores UTC without a zone suffix; show it in Baghdad time. */
 export function shortBaghdadTime(iso: string | null | undefined, rtl = false): string {
@@ -47,4 +47,27 @@ export function poolSourceLine(f: PoolFreshness | null | undefined, rtl = false)
     return line;
   }
   return rtl ? `من IW39 بتاريخ ${iw39}` : `From IW39 ${iw39}`;
+}
+
+/**
+ * The grey line under the team pool header (Ali, 2027-01-01): when the courier's
+ * roster last changed and which day it reaches; orange when it runs out within a week. `t` is i18next's, words in
+ * roster_code.*. Null while the answer has not come.
+ */
+export function rosterSourceLine(
+  r: RosterFreshness | null | undefined,
+  t: (key: string, vars?: Record<string, string>) => string,
+  rtl = false,
+): { text: string; warn: boolean } | null {
+  if (!r) return null;
+  if (!r.available) return { text: t('roster_code.never'), warn: true };
+  let text = t('roster_code.roster_from', { when: shortBaghdadTime(r.received_at, rtl) });
+  if (r.covers_to) {
+    const [y, m, d] = r.covers_to.split('-').map(Number);
+    const day = new Intl.DateTimeFormat(rtl ? 'ar-IQ' : 'en-GB',
+      { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(Date.UTC(y, m - 1, d)));
+    text += ` · ${t('roster_code.covers_to', { day })}`;
+  }
+  if (r.ends_soon) text += ` · ${t('roster_code.ends_soon')}`;
+  return { text, warn: r.ends_soon };
 }

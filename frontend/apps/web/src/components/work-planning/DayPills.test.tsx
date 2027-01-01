@@ -25,6 +25,18 @@ describe('DayPills', () => {
     expect(screen.getByTestId('day-pills-average').textContent).toBe('2.5h');
   });
 
+  it('a standby pill says SN / SD, not just a moon (Hassan, 1-4 Jan 2027)', () => {
+    render(
+      <DayPills
+        planDates={['2026-01-05', '2026-01-06', '2026-01-07']}
+        roster={{ shifts: { '2026-01-05': 'night', '2026-01-06': 'night', '2026-01-07': 'day' },
+                  standby: ['2026-01-06', '2026-01-07'] }}
+      />,
+    );
+    const marks = screen.getAllByTestId('day-pill').map((p) => p.textContent);
+    expect(marks).toEqual(['🌙', 'SN', 'SD']);
+  });
+
   it('says it in Arabic too', () => {
     render(<DayPills planDates={['2026-01-06']} roster={{ shifts: { '2026-01-06': 'day' }, standby: ['2026-01-06'] }} rtl />);
     expect(screen.getByTestId('day-pill').getAttribute('aria-label')).toContain('احتياط نهاري');

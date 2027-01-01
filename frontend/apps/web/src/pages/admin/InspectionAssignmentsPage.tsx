@@ -982,8 +982,11 @@ export default function InspectionAssignmentsPage() {
   const onLeaveUserIds = new Set<number>(onLeaveUsers.map((u: any) => u.id));
 
   const coverUserIds = new Set<number>();
+  // SD / SN men: on shift, and named as standby so a planner sees it (Ali, 2027-01-01).
+  const standbyUserIds = new Set<number>();
   for (const u of availableUsers) {
     if (u.covering_for) coverUserIds.add(u.id);
+    if (u.standby) standbyUserIds.add(u.id);
   }
 
   // Field users filtered by specialization — mech dropdown: mechanical + unspecified + other, elec dropdown: electrical + unspecified + other
@@ -1172,6 +1175,7 @@ export default function InspectionAssignmentsPage() {
           {badge} {u.full_name} ({u.role_id})
           {onLeave ? ' — On Leave' : ''}
           {isCover ? ' — Covering' : ''}
+          {isAvailable && standbyUserIds.has(u.id) ? ` — ${t('roster_code.standby', 'Standby')}` : ''}
           {isOffShift ? ' — Off/Other shift' : ''}
         </span>
       </Select.Option>

@@ -27,6 +27,16 @@ export interface PoolFreshness {
   rebuilt_at: string | null;   // UTC, no zone suffix
   iw39_file_at: string | null;
   backlog: PoolBacklogInfo | null;
+  /** The courier's roster workbook (Ali, 2027-01-01: team pool "last update"). */
+  roster?: RosterFreshness;
+}
+
+export interface RosterFreshness {
+  available: boolean;
+  received_at: string | null;  // UTC, no zone suffix
+  parsed_at: string | null;
+  covers_to: string | null;    // YYYY-MM-DD, last day the courier's roster gave
+  ends_soon: boolean;          // fewer than 7 days of roster left
 }
 
 export const poolFreshnessApi = {

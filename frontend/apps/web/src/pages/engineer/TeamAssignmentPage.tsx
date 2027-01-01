@@ -90,6 +90,9 @@ export default function TeamAssignmentPage() {
   const availData = (availabilityData?.data as any)?.data ?? availabilityData?.data;
   const onLeaveIds = new Set<number>(
     ((availData?.on_leave ?? []) as any[]).map((u) => u.id));
+  // SD / SN men, named as the admin's picker names them (Ali, 2027-01-01).
+  const standbyIds = new Set<number>(
+    ((availData?.available ?? []) as any[]).filter((u) => u.standby).map((u) => u.id));
 
   /** One option, with the reason visible when a man cannot take the work. */
   const inspectorOption = (u: User) => {
@@ -98,7 +101,9 @@ export default function TeamAssignmentPage() {
       value: u.id,
       label: onLeave
         ? `🔴 ${u.full_name} — ${t('common.on_leave', 'On Leave')}`
-        : u.full_name,
+        : standbyIds.has(u.id)
+          ? `${u.full_name} — ${t('roster_code.standby', 'Standby')}`
+          : u.full_name,
       // The server would refuse this anyway, and it used to refuse it silently.
       disabled: onLeave,
     };

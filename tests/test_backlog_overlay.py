@@ -244,6 +244,60 @@ class TestTheGreyNote:
         assert no.status_code == 403
 
 
+class TestRosterFreshness:
+    """Ali, 2027-01-01: "i should have somewhere in the job pool and team pool
+    last update date". The team pool line reads this."""
+
+    def _file(self, db_session, received_at):
+        from app.models import SapSyncFile
+        r = SapSyncFile(sheet_name='Engineering', source_folder='Source file',
+                        source_filename='Engineering 2026_v1.xlsm', sha256='r' * 64,
+                        file_size=1, received_at=received_at, stored_path='x',
+                        is_current=True, parsed_at=received_at)
+        db_session.session.add(r)
+        db_session.session.commit()
+
+    def test_no_file_says_so(self, db_session):
+        from app.api.pool_freshness import roster_freshness
+        assert roster_freshness()['available'] is False
+
+    def test_it_names_the_file_time_and_the_last_imported_day(self, db_session, admin_user):
+        from datetime import date, datetime
+        from app.api.pool_freshness import roster_freshness
+        from app.models.roster import RosterEntry
+        self._file(db_session, datetime(2026, 12, 31, 20, 16))
+        db_session.session.add(RosterEntry(user_id=admin_user.id, date=date(2027, 1, 31),
+                                           shift='night', source='import'))
+        # A day a person typed further ahead is not "what the courier covers".
+        db_session.session.add(RosterEntry(user_id=admin_user.id, date=date(2027, 3, 1),
+                                           shift='day', source='manual'))
+        db_session.session.commit()
+        got = roster_freshness(today=date(2027, 1, 1))
+        assert got['available'] is True
+        assert got['received_at'] == '2026-12-31T20:16:00'
+        assert got['covers_to'] == '2027-01-31'
+        assert got['ends_soon'] is False
+
+    def test_it_warns_when_the_roster_runs_out_within_a_week(self, db_session, admin_user):
+        """An unchanged file keeps its old date, so the warning is about the
+        roster running out, not about the file's age."""
+        from datetime import date, datetime
+        from app.api.pool_freshness import roster_freshness
+        from app.models.roster import RosterEntry
+        self._file(db_session, datetime(2026, 12, 20, 8, 0))
+        db_session.session.add(RosterEntry(user_id=admin_user.id, date=date(2027, 1, 31),
+                                           shift='night', source='import'))
+        db_session.session.commit()
+        assert roster_freshness(today=date(2027, 1, 1))['ends_soon'] is False
+        assert roster_freshness(today=date(2027, 1, 26))['ends_soon'] is True
+
+    def test_the_route_carries_it(self, client, admin_user):
+        from tests.conftest import get_auth_header
+        r = client.get('/api/pool-freshness',
+                       headers=get_auth_header(client, 'admin@test.com', 'admin123'))
+        assert 'roster' in r.get_json()['data']
+
+
 # ---------------------------------------------------------------- option B
 
 

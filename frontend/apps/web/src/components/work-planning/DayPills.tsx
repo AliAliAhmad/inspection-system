@@ -46,7 +46,10 @@ export const DayPills: React.FC<{
         const hours = hoursByDate?.[date] || 0;
         const working = isWorking(kind);
         const label = `${dayjs(date).format('ddd D')}: ${pillLabel(kind, rtl)}${working ? ` · ${fmtHours(hours)} h` : ''}`;
-        const mark = kind === 'leave' ? '✕' : isNight(kind) ? '🌙' : dayLetter(date, rtl);
+        // Standby pills carry the sheet's own code (Ali, 2027-01-01: an SN pill showed
+        // only 🌙, like a plain night, and the two colours are too close to tell apart).
+        const mark = kind === 'leave' ? '✕' : kind === 'standby_night' ? 'SN'
+          : kind === 'standby_day' ? 'SD' : isNight(kind) ? '🌙' : dayLetter(date, rtl);
         return (
           <Tooltip key={date} title={label} placement="top">
             <span
@@ -57,7 +60,7 @@ export const DayPills: React.FC<{
                 position: 'relative', width: 18, height: 20, borderRadius: 4,
                 border: '1px solid', overflow: 'hidden', flexShrink: 0,
                 display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
-                fontSize: isNight(kind) ? 9 : 10, fontWeight: 700, lineHeight: 1,
+                fontSize: isNight(kind) || kind === 'standby_day' ? 9 : 10, fontWeight: 700, lineHeight: 1,
                 ...STYLE[kind],
               }}
             >

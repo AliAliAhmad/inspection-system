@@ -458,10 +458,10 @@ def create_app(config_name='development'):
         Never overwrites a day somebody set in the app: Ali, 2026-09-04, "what i
         change in the app should be kept as what my change is".
         """
-        from app.services.roster_import import apply_roster
+        from app.services.roster_import import COURIER_FILENAME_HINT, apply_roster
         from app.services.sap_pool_sync import _current_file_bytes
 
-        payload, record = _current_file_bytes(filename_contains='Engineering 2026_v1')
+        payload, record = _current_file_bytes(filename_contains=COURIER_FILENAME_HINT)
         if not payload:
             print('No engineering workbook has been delivered.')
             return

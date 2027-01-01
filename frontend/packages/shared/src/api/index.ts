@@ -235,7 +235,7 @@ export { prmOverdueApi } from './prm-overdue.api';
 export { sapStockApi } from './sap-stock.api';
 export type { SapStock, SapStockLine } from './sap-stock.api';
 export { poolFreshnessApi } from './pool-freshness.api';
-export type { PoolFreshness, PoolBacklogInfo } from './pool-freshness.api';
+export type { PoolFreshness, PoolBacklogInfo, RosterFreshness } from './pool-freshness.api';
 export type { PrmOverdueRow, PrmOverdueList } from './prm-overdue.api';
 export { lastPmApi } from './last-pm.api';
 export type { LastPmList } from './last-pm.api';

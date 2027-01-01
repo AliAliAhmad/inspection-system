@@ -98,6 +98,15 @@ class TestTheSheetIsReadAsItReallyIs:
         assert rows[0]['days'][date(2026, 1, 1)] == 'leave'
         assert report['unknown_codes'] == {}, 'EX must no longer be unknown'
 
+    def test_l_is_leave(self):
+        """Ali, 2027-01-01: "L is leave". 56 cells of the courier's sheet were
+        skipped as unknown before this, so those men looked free on a day at home."""
+        rows, report = parse(_workbook([('500000', 'x', ['L', 'D'])],
+                                       days=(date(2027, 1, 1), date(2027, 1, 2))))
+        assert rows[0]['days'][date(2027, 1, 1)] == 'leave'
+        assert rows[0]['days'][date(2027, 1, 2)] == 'day'
+        assert report['unknown_codes'] == {}, 'L must no longer be unknown'
+
     def test_an_unknown_code_is_skipped_and_counted(self):
         """Never guessed. Reading a code as 'day' would put a man on shift who
         is at home; skipping only loses capacity. Counted so a new code in the
