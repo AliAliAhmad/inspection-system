@@ -3,7 +3,7 @@ AI API endpoints - OpenAI-powered features for inspection system.
 """
 
 from flask import Blueprint, request, jsonify, Response
-from flask_jwt_extended import jwt_required
+from flask_jwt_extended import get_jwt_identity, jwt_required
 from app.extensions import limiter
 from app.utils.decorators import get_current_user
 from app.services import assistant_chat as assistant_service
@@ -328,7 +328,10 @@ def assistant_chat():
     if not isinstance(message, str) or not message.strip():
         return jsonify({'status': 'error', 'message': 'message required'}), 400
 
-    result = assistant_service.chat(message, data.get('history'))
+    if len(message) > assistant_service.MAX_MESSAGE:
+        return jsonify({'status': 'error', 'message': 'message too long'}), 400
+
+    result = assistant_service.chat(get_jwt_identity(), message, data.get('history'))
 
     if result.get('success'):
         return jsonify({'status': 'success', 'data': result}), 200

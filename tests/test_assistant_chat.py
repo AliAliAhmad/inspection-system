@@ -85,22 +85,73 @@ def test_no_ai_set_up(client, headers):
     assert client.post(URL, json={"message": "hi"}, headers=headers).status_code == 503
 
 
-@pytest.mark.parametrize("body", [{}, {"message": "  "}, {"message": 5}, ["x"]])
+@pytest.mark.parametrize("body", [{}, {"message": "  "}, {"message": 5}, ["x"],
+                                  {"message": "x" * 8001}])
 def test_a_bad_message_is_refused(client, headers, body):
     assert client.post(URL, json=body, headers=headers).status_code == 400
 
 
 def test_slow_answers_cannot_take_every_thread(client, headers, ai):
     fake = ai(FakeOllama())
-    held = [assistant_chat._slots.acquire(blocking=False) for _ in range(assistant_chat.MAX_AT_ONCE)]
+    held = [f"other-{i}" for i in range(assistant_chat.MAX_AT_ONCE)]
     try:
-        assert all(held)
+        assert all([assistant_chat._take_a_place(h) for h in held])
         assert client.post(URL, json={"message": "hi"}, headers=headers).status_code == 503
         assert fake.requests == []
     finally:
-        for _ in held:
-            assistant_chat._slots.release()
+        assistant_chat._asking.clear()
     assert client.post(URL, json={"message": "hi"}, headers=headers).status_code == 200
+
+
+def test_one_person_has_one_question_open(client, headers, ai, mech_inspector):
+    fake = ai(FakeOllama())
+    me = str(mech_inspector.id)
+    assert assistant_chat._take_a_place(me)
+    try:
+        assert client.post(URL, json={"message": "hi"}, headers=headers).status_code == 503
+        assert fake.requests == []
+    finally:
+        assistant_chat._asking.clear()
+
+
+def test_a_long_text_is_cut_before_it_is_tidied(monkeypatch):
+    seen = []
+    monkeypatch.setattr(assistant_chat.unicodedata, "normalize",
+                        lambda form, text: seen.append(len(text)) or text)
+    assistant_chat._clean("x" * 100_000, 50)
+    assert seen == [50]
+
+
+def test_claude_is_cut_off_at_the_time_limit():
+    """A slow trickle of pieces must not outlive the limit; no retries."""
+    options = {}
+
+    class Trickle:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+        def __iter__(self):
+            while True:
+                yield "piece"
+
+        def get_final_message(self):
+            raise AssertionError("waited for the whole answer")
+
+    class Claude:
+        beta = NS(messages=NS(stream=lambda **k: Trickle()))
+
+        def with_options(self, **kwargs):
+            options.update(kwargs)
+            return self
+
+    talker = brain.ClaudeTalker(Claude())
+    talker.hard_stop = True
+    with pytest.raises(TimeoutError):
+        talker.ask(talker.start("s", "hi", []), 0.05)
+    assert options == {"timeout": 0.05, "max_retries": 0}
 
 
 def test_every_talker_leaves_out_an_empty_tool_list():

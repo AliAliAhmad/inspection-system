@@ -8,7 +8,8 @@ can only talk. It is given no plan, job or roster data.
   * Nothing is stored. The page sends the last messages with each question.
   * The browser gives up after 90 s, so the whole chain of AIs gets 80 s.
   * The server has ONE process with 8 threads. At most MAX_AT_ONCE questions
-    wait for an AI together, so slow answers can never stop the whole app.
+    wait for an AI together, and one person has one question open at a time,
+    so slow answers can never stop the whole app.
 """
 
 import json
@@ -27,7 +28,8 @@ MAX_MESSAGE = 8000
 MAX_HISTORY = 8  # messages, both sides
 MAX_HISTORY_TEXT = 2000  # characters of each
 
-_slots = threading.BoundedSemaphore(MAX_AT_ONCE)
+_lock = threading.Lock()
+_asking = set()  # ids of the people whose question is open now
 
 SYSTEM = """You are an expert industrial equipment maintenance and inspection \
 assistant for a container terminal. You help engineers, specialists, inspectors and \
@@ -46,7 +48,8 @@ on the work plan board.
 
 
 def _clean(text, limit):
-    return unicodedata.normalize("NFC", text).strip()[:limit]
+    # Cut first: normalizing a huge text is the expensive part.
+    return unicodedata.normalize("NFC", text[:limit]).strip()[:limit]
 
 
 def _earlier(history):
@@ -66,9 +69,17 @@ def _no_tools(name, data):
     raise brain.ToolRefused("there are no tools here")
 
 
-def chat(message, history=None, client=None):
+def _take_a_place(user_id):
+    with _lock:
+        if user_id in _asking or len(_asking) >= MAX_AT_ONCE:
+            return False
+        _asking.add(user_id)
+        return True
+
+
+def chat(user_id, message, history=None, client=None):
     """-> {"success": True, "response": text} or {"success": False, "error": why}."""
-    if not _slots.acquire(blocking=False):
+    if not _take_a_place(user_id):
         return {"success": False, "error": "The assistant is busy. Try again in a minute."}
     try:
         client = client or brain.make_client()
@@ -76,6 +87,7 @@ def chat(message, history=None, client=None):
             return {"success": False, "error": "No AI is set up"}
         for _, talker in client.links:
             talker.effort = "low"  # a chat answer, not a week plan
+            talker.hard_stop = True
         text = _clean(message, MAX_MESSAGE)
         earlier = _earlier(history)
         if earlier:
@@ -105,4 +117,5 @@ def chat(message, history=None, client=None):
         logger.error("assistant: every AI failed (%s)", type(error).__name__)
         return {"success": False, "error": "The AI is not available now"}
     finally:
-        _slots.release()
+        with _lock:
+            _asking.discard(user_id)

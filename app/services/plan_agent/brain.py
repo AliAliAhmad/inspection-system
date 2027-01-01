@@ -167,6 +167,7 @@ class ClaudeTalker:
     provider = "claude"
     validates = False  # strict tools: the API keeps the arguments to the schema
     effort = "high"
+    hard_stop = False  # True: no retry, and the answer is cut off at `timeout`
 
     def __init__(self, client):
         self.client = client
@@ -192,7 +193,7 @@ class ClaudeTalker:
         }
         if not request["tools"]:
             del request["tools"]
-        response = _ask(self.client, request)
+        response = _ask(self.client, request, timeout if self.hard_stop else None)
         usage = getattr(response, "usage", None)
         calls = [
             Call(b.id, b.name, b.input if isinstance(b.input, dict) else {})
@@ -594,8 +595,17 @@ def make_client(order=None):
     return Chain(links) if links else None
 
 
-def _ask(client, request):
+def _ask(client, request, hard_timeout=None):
+    if hard_timeout is None:
+        with client.beta.messages.stream(**request) as stream:
+            return stream.get_final_message()
+    # A stream's own timeout is per piece, so a slow trickle would never end.
+    ends = time.monotonic() + hard_timeout
+    client = client.with_options(timeout=hard_timeout, max_retries=0)
     with client.beta.messages.stream(**request) as stream:
+        for _ in stream:
+            if time.monotonic() > ends:
+                raise TimeoutError("the answer took too long")
         return stream.get_final_message()
 
 

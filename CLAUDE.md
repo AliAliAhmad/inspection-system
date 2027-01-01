@@ -1797,7 +1797,9 @@
 - PM Templates "generate with AI" uses the same route; while it was dead it silently filled in a ready-made list.
 - `check_red_zone` (job past 80% of planned hours) crashed on Postgres (`json ~~ text`), so the planner was never
   warned. The "already warned?" check is now done in Python; the notice has Arabic. Goes to the plan's creator only.
-- 15 tests (`test_assistant_chat.py`, `test_red_zone_warning.py`). No real AI call made yet. Web + backend, no OTA.
+- Security review before the push: too-long messages refused, text cut before tidying, one open question per person,
+  Claude cut off at the limit (`hard_stop`, bubble only; the planner's request is unchanged).
+- 19 tests (`test_assistant_chat.py`, `test_red_zone_warning.py`). No real AI call made yet. Web + backend, no OTA.
 - **Noticed, not fixed:** `useAIInsights.ts` (Profile page) holds made-up insights as fixed text.
 
 ### Still open
