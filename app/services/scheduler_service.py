@@ -343,23 +343,32 @@ def init_scheduler(app):
             if working_hours >= threshold:
                 # Already sent alert? Check logs
                 from app.models.work_plan_job_log import WorkPlanJobLog
-                already_alerted = WorkPlanJobLog.query.filter_by(
-                    work_plan_job_id=job.id,
-                    event_type='auto_flagged'
-                ).filter(
-                    WorkPlanJobLog.event_data.contains({'type': 'red_zone'})
-                ).first()
+                # Compared here, not in SQL: event_data is a plain JSON column and
+                # Postgres has no "contains" for it (crashed until 2027-01-01).
+                already_alerted = any(
+                    (log.event_data or {}).get('type') == 'red_zone'
+                    for log in WorkPlanJobLog.query.filter_by(
+                        work_plan_job_id=job.id,
+                        event_type='auto_flagged'
+                    )
+                )
 
                 if not already_alerted:
                     day = db.session.get(WorkPlanDay, job.work_plan_day_id)
                     plan = db.session.get(WorkPlan, day.work_plan_id) if day else None
 
                     if plan and plan.created_by_id:
+                        machine = job.equipment.name if job.equipment else None
                         NotificationService.create_notification(
                             user_id=plan.created_by_id,
                             type='red_zone_alert',
+                            title_ar='تنبيه: الوقت المخطط يوشك على الانتهاء',
+                            message_ar=(
+                                f'العمل على {machine or "معدة غير معروفة"} تجاوز 80% من الوقت المخطط '
+                                f'({round(working_hours, 1)} من {job.estimated_hours} ساعة)'
+                            ),
                             title='Red Zone Alert',
-                            message=f'Job on {job.equipment.name if job.equipment else "unknown"} has exceeded 80% of estimated time ({round(working_hours, 1)}h / {job.estimated_hours}h)',
+                            message=f'Job on {machine or "unknown"} has exceeded 80% of estimated time ({round(working_hours, 1)}h / {job.estimated_hours}h)',
                             related_type='work_plan_job',
                             related_id=job.id,
                             priority='urgent'

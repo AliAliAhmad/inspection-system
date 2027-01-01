@@ -58,7 +58,6 @@ export interface SearchResult {
 
 export interface AssistantResponse {
   response: string;
-  thread_id: string;
   success: boolean;
 }
 
@@ -161,11 +160,11 @@ export const aiApi = {
 
   // -------- ASSISTANT --------
 
-  /** Chat with the AI assistant */
-  chat(message: string, threadId?: string) {
+  /** Chat with the AI assistant. The server remembers nothing: send the last messages. */
+  chat(message: string, history?: { role: 'user' | 'assistant'; content: string }[]) {
     return getApiClient().post<ApiResponse<AssistantResponse>>('/api/ai/assistant/chat', {
       message,
-      thread_id: threadId,
+      history,
     });
   },
 

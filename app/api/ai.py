@@ -6,7 +6,8 @@ from flask import Blueprint, request, jsonify, Response
 from flask_jwt_extended import jwt_required
 from app.extensions import limiter
 from app.utils.decorators import get_current_user
-from app.services.openai_service import vision, reports, embeddings, tts, assistant
+from app.services import assistant_chat as assistant_service
+from app.services.openai_service import vision, reports, embeddings, tts
 
 bp = Blueprint('ai', __name__)
 
@@ -317,21 +318,22 @@ def assistant_chat():
     """
     Chat with the AI assistant.
 
-    Body: {"message": "How do I diagnose motor vibration?", "thread_id": "optional"}
+    Body: {"message": "How do I diagnose motor vibration?",
+           "history": [{"role": "user"|"assistant", "content": "..."}]}  (optional)
     """
-    data = request.get_json()
+    data = request.get_json(silent=True)
+    data = data if isinstance(data, dict) else {}
     message = data.get('message')
-    thread_id = data.get('thread_id')
 
-    if not message:
+    if not isinstance(message, str) or not message.strip():
         return jsonify({'status': 'error', 'message': 'message required'}), 400
 
-    result = assistant.chat(message, thread_id)
+    result = assistant_service.chat(message, data.get('history'))
 
     if result.get('success'):
         return jsonify({'status': 'success', 'data': result}), 200
     else:
-        return jsonify({'status': 'error', 'message': result.get('error', 'Chat failed')}), 500
+        return jsonify({'status': 'error', 'message': result.get('error', 'Chat failed')}), 503
 
 
 # ============================================

@@ -166,6 +166,7 @@ def providers_status():
 class ClaudeTalker:
     provider = "claude"
     validates = False  # strict tools: the API keeps the arguments to the schema
+    effort = "high"
 
     def __init__(self, client):
         self.client = client
@@ -185,10 +186,12 @@ class ClaudeTalker:
             "system": state["system"],
             "tools": state["tools"],
             "messages": state["messages"],
-            "output_config": {"effort": "high"},
+            "output_config": {"effort": self.effort},
             "betas": [FALLBACK_BETA],
             "fallbacks": "default",
         }
+        if not request["tools"]:
+            del request["tools"]
         response = _ask(self.client, request)
         usage = getattr(response, "usage", None)
         calls = [
@@ -237,6 +240,7 @@ class OpenAITalker:
 
     provider = "openai"
     validates = True
+    effort = "high"
 
     def __init__(self, client=None):
         self.client = client
@@ -273,9 +277,11 @@ class OpenAITalker:
             "input": state["input"],
             "tools": state["tools"],
             "max_output_tokens": MAX_TOKENS,
-            "reasoning": {"effort": "high"},
+            "reasoning": {"effort": self.effort},
             "timeout": timeout,
         }
+        if not kwargs["tools"]:
+            del kwargs["tools"]
         if state["previous"]:
             kwargs["previous_response_id"] = state["previous"]
         response = self._client().responses.create(**kwargs)
@@ -360,12 +366,13 @@ class OllamaTalker:
         }
 
     def ask(self, state, timeout):
+        kwargs = {"tools": state["tools"]} if state["tools"] else {}
         response = self._client().chat.completions.create(
             model=self.model,
             messages=state["messages"],
-            tools=state["tools"],
             max_tokens=MAX_TOKENS,
             timeout=timeout,
+            **kwargs,
         )
         choice = response.choices[0]
         message = choice.message
@@ -480,6 +487,8 @@ class GeminiTalker:
             "tools": state["tools"],
             "generationConfig": {"maxOutputTokens": MAX_TOKENS},
         }
+        if not state["tools"][0]["functionDeclarations"]:
+            del body["tools"]
         response = post(
             _GEMINI_URL.format(model=self.model),
             json=body,

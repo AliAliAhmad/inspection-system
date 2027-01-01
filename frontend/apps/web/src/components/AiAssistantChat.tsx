@@ -8,6 +8,8 @@ interface Message {
   role: 'user' | 'assistant';
   content: string;
   timestamp: Date;
+  /** Our own words (welcome, error): never sent to the AI as conversation. */
+  local?: boolean;
 }
 
 export default function AiAssistantChat() {
@@ -16,7 +18,6 @@ export default function AiAssistantChat() {
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
-  const [threadId, setThreadId] = useState<string | undefined>();
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const isArabic = i18n.language === 'ar';
 
@@ -34,6 +35,7 @@ export default function AiAssistantChat() {
           ? 'مرحباً! أنا مساعد الفحص الذكي. كيف يمكنني مساعدتك اليوم؟ يمكنني المساعدة في:\n• تشخيص مشاكل المعدات\n• فهم تقارير العيوب\n• اقتراح أولويات الإصلاح\n• الإجابة على أسئلة الصيانة'
           : "Hello! I'm your AI inspection assistant. How can I help you today? I can assist with:\n• Diagnosing equipment issues\n• Understanding defect reports\n• Suggesting repair priorities\n• Answering maintenance questions",
         timestamp: new Date(),
+        local: true,
       }]);
     }
   }, [open, messages.length, isArabic]);
@@ -52,11 +54,13 @@ export default function AiAssistantChat() {
     setLoading(true);
 
     try {
-      const response = await aiApi.chat(userMessage.content, threadId);
+      const response = await aiApi.chat(
+        userMessage.content,
+        messages.filter((m) => !m.local).slice(-8).map(({ role, content }) => ({ role, content })),
+      );
       const data = (response.data as any)?.data;
 
       if (data?.success) {
-        setThreadId(data.thread_id);
         setMessages((prev) => [...prev, {
           role: 'assistant',
           content: data.response,
@@ -72,6 +76,7 @@ export default function AiAssistantChat() {
           ? 'عذراً، حدث خطأ. يرجى المحاولة مرة أخرى.'
           : 'Sorry, an error occurred. Please try again.',
         timestamp: new Date(),
+        local: true,
       }]);
     } finally {
       setLoading(false);
