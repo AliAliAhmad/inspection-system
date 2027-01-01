@@ -187,6 +187,7 @@ class _Chat(_Morning):
         self.may_change = may_change
         self.author_id = author_id
         self.next_plan = None
+        self.pool_numbers = set()  # the orders the model was shown; a star needs one
 
     def _count(self):
         if len(self.changes) >= MAX_CHAT_CHANGES:
@@ -195,7 +196,9 @@ class _Chat(_Morning):
             )
 
     def handle(self, name, data):
-        if not self.may_change:
+        # Checked again before EVERY change, from a fresh settings row: an answer
+        # can take minutes and the board may be switched to Manual meanwhile.
+        if not (self.may_change and _still_ai()):
             raise brain.ToolRefused(
                 "the board is in Manual mode: the planner may answer but change nothing"
             )
@@ -222,6 +225,8 @@ class _Chat(_Morning):
         )
         if not reason:
             raise brain.ToolRefused("a reason is required")
+        if number not in self.pool_numbers:
+            raise brain.ToolRefused("that order is not in the pool data you were given")
         order = SAPWorkOrder.query.filter_by(order_number=number).first()
         if order is None or order.status != "pending" or order.work_plan_id is not None:
             raise brain.ToolRefused("that order is not waiting in the pool")
@@ -296,6 +301,20 @@ def _tell_moved(user_ids, plan, to_date):
                 message_ar=f"نُقل عمل من أعمالك إلى {to_date}.")
         except Exception:
             logger.warning("plan agent chat: notice to user %s failed", uid, exc_info=True)
+
+
+def _still_ai():
+    """AI mode, read from a fresh settings row (never a copy held in memory)."""
+    from app.services.plan_agent.mode import ai_mode_on, read_settings
+
+    row = read_settings()
+    if row is not None:
+        db.session.refresh(row)
+    return ai_mode_on()
+
+
+def _removed(text):
+    return sum(text.count(m) for m in ("[number removed]", "[link removed]", "[address removed]"))
 
 
 def _no_week(name, data):
@@ -403,6 +422,9 @@ def answer(run_id, client=None):
             if plan
             else None
         )
+        pool = _pool(plan, jobs) if plan else []
+        if chat is not None:
+            chat.pool_numbers = {p["order_number"] for p in (pool or [])}
         facts = {
             "today": today.isoformat(),
             "mode": "ai" if may_change else "manual",
@@ -416,7 +438,7 @@ def answer(run_id, client=None):
             "jobs": jobs,
             "ledger": _recent_actions(plan) if plan else [],
             "machines_not_available": machines_down(),
-            "pool": _pool(plan, jobs) if plan else [],
+            "pool": pool,
             "earlier_in_this_conversation": _history(run.triggered_by_id, run.id),
         }
         result = brain.converse(
@@ -440,6 +462,12 @@ def answer(run_id, client=None):
             for line in (result.get("text") or "").splitlines()
         ]
         words = "\n".join(line for line in lines if line).strip()[:ANSWER_LIMIT]
+        # Line by line keeps the answer readable, but a phone number split over
+        # several lines passes that way. The whole text, as one line, is checked
+        # too; if it removes more, the one-line version is what the person gets.
+        whole = clean_ai_text(result.get("text") or "", ANSWER_LIMIT, allowed)
+        if _removed(whole) > _removed(words):
+            words = whole
         changes = chat.changes if chat else []
         if not words and result["stopped"] not in ("end_turn", "max_rounds"):
             words = _said(language, "stopped").format(why=result["stopped"])

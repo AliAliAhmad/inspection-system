@@ -15,6 +15,9 @@ from app.models.plan_agent import PlanAgentRun
 from app.services.plan_agent import chat
 from app.services.plan_agent.mode import set_mode
 from app.services.telegram.dispatcher import handle
+# Loaded here, before any test swaps planning_today: the module copies the
+# function at import, and a fake date would stay in it for every later test.
+import app.services.telegram.generate  # noqa: E402,F401
 from tests.conftest import get_auth_header
 from tests.test_generator_assignment import _machine, _order
 from tests.test_plan_agent_head import FakeAI, _call, _done, _turn
@@ -305,3 +308,67 @@ def test_the_crew_is_sent_by_short_name(db_session, admin_user, today, mech_insp
     name = mech_inspector.full_name.split()
     short = name[0] + "".join("." + p[0] for p in name[1:])
     assert f'"crew": ["{short}"]' in fake.requests[0]["messages"][0]["content"]
+
+
+def test_undo_in_plain_words_goes_to_the_planner_not_the_undo_command(db_session, admin_user,
+                                                                      today, monkeypatch):
+    """Security review 2027-01-01: "undo the move of 7001" must never run /undo."""
+    called = []
+    monkeypatch.setattr("app.services.telegram.generate.undo",
+                        lambda *a, **k: called.append(1) or ["undone"])
+    monkeypatch.setattr("app.services.telegram.client.TelegramClient.send_message",
+                        lambda self, chat_id, text, reply_markup=None: None)
+    _week(admin_user)
+    _use(monkeypatch, FakeAI(_done("Which move do you mean?")))
+    update = {"update_id": 1, "message": {"message_id": 1, "text": "undo the move of 7001",
+                                          "from": {"id": 5, "language_code": "en"},
+                                          "chat": {"id": 5, "type": "private"}}}
+    assert handle(update, admin_user) == ["Which move do you mean?"]
+    assert called == []
+    update["message"]["text"] = "/undo"
+    assert handle(update, admin_user) == ["undone"] and called == [1]
+
+
+def test_a_phone_number_split_over_lines_is_removed(db_session, admin_user, today, monkeypatch):
+    """Security review 2027-01-01: the answer is cleaned line by line AND whole."""
+    _week(admin_user)
+    _use(monkeypatch, FakeAI(_done("Call us:\n+964\n770\n123\n4567")))
+    run = chat.ask(admin_user, "Anything?", "en", "web")
+    answer = chat.chat_payload(run)["answer"]
+    assert "[number removed]" in answer and "4567" not in answer
+
+
+def test_switching_to_manual_mid_answer_stops_the_change(db_session, admin_user, ai_on,
+                                                         monkeypatch):
+    """Security review 2027-01-01: the mode is read again before every change."""
+    _plan, days = _week(admin_user)
+    job = _job(days[3], "7001")
+
+    def switch_then_move():
+        set_mode("manual", admin_user.id)
+        db.session.commit()
+        return _turn(_call("move_job", job_id=job.id, to_date=days[2].date.isoformat(),
+                           reason="asked"))
+
+    class Late(FakeAI):
+        def _create(self, **request):
+            self.requests.append(request)
+            return switch_then_move() if len(self.requests) == 1 else _done("Stopped.")
+
+    _use(monkeypatch, Late())
+    chat.ask(admin_user, "Put 7001 on Tuesday", "en", "web")
+    db.session.refresh(job)
+    assert job.work_plan_day_id == days[3].id
+
+
+def test_a_star_needs_an_order_the_planner_was_shown(db_session, admin_user, ai_on, monkeypatch):
+    _week(admin_user)
+    _order(db_session, _machine(db_session, "RS109", "RS"), "7100", job_type="pm",
+           hours=4, description="250HR SERVICE")
+    monkeypatch.setattr("app.services.plan_agent.chat._pool", lambda plan, jobs: [])
+    fake = FakeAI(_turn(_call("star_must_do", order_number="7100", reason="asked")),
+                  _done("I could not star it."))
+    _use(monkeypatch, fake)
+    chat.ask(admin_user, "Star 7100", "en", "web")
+    assert WorkPlanMustDo.query.filter_by(sap_order_number="7100").count() == 0
+    assert fake.results(0)[0].get("is_error") is True

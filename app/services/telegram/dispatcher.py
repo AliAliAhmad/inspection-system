@@ -152,6 +152,11 @@ def handle(update, user):
     argument = argument.strip().lower()
 
     try:
+        # The two commands that CHANGE something run only when typed with "/":
+        # "undo the move of 7001" written to the planner must never remove the
+        # generator's draft (security review, 2027-01-01).
+        if command in ('generate', 'undo') and not text.startswith('/'):
+            return _ask_the_planner(update, user, text, language)
         chunks = _dispatch(command, argument, language, user)
         if chunks is not None:
             return chunks

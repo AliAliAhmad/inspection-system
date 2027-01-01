@@ -1760,7 +1760,7 @@
 - One filename hint: `COURIER_FILENAME_HINT` in `roster_import.py`, used by the timer, `flask import-roster` and the line.
 - **Needs push + phone OTA** (phone roster + picker). Not seen in a browser or on a phone yet.
 
-### AI planner step 6 — talking to the planner — 2027-01-01, NOT PUSHED
+### AI planner step 6 — talking to the planner — 2027-01-01, commits `11d6bbba` + security fixes
 - Ali chose 1a 2b 3b. Board: **Ask the planner** button (`AskPlannerButton.tsx`) beside the AI drawer, shown whenever
   `PLAN_AGENT_ENABLED` is on — in Manual mode too, where it only answers. Telegram: plain words (not a /command) go to
   the planner ONLY when they are not a command the bot knows (bare `today` / `plan east` still answer as before; an
@@ -1778,8 +1778,10 @@
   plan; question-only chats stay the asker's. 3b: `engineer_or_admin_required`; only the asker may read an answer.
 - Routes in `work_plans_agent.py`: `POST /agent/chat` (202, background thread — an answer can outlive the 120 s web
   timeout), `GET /agent/chat` (my last 20), `GET /agent/chat/<id>`. One open question per person (15 min).
-- 12 tests `tests/test_plan_agent_chat.py` (manual mode, owner check, past-day guard, crew notice, drawer filter each
-  broken -> a test fails), 2 web. EN/AR
+- Security review fixes (same day, before the push): `generate` / `undo` in Telegram run only WITH "/" ("undo the move
+  of 7001" goes to the planner); AI mode re-read fresh before every change; the answer is cleaned line by line AND
+  whole (a phone number split over lines); a star only for an order the planner was shown.
+- 17 tests `tests/test_plan_agent_chat.py` (each rule broken -> a test fails), 2 web. EN/AR
   `planner_chat.*`; run label reuses the existing `plan_agent.kind_chat` ("Your order" / "أمرك").
 - **Not tried with a real AI yet** (only Ollama glm-5.4 works today). Web + backend only, no phone update.
 
