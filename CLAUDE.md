@@ -1736,14 +1736,14 @@
   and admin More. No server change; the server still decides who sees which jobs. 4 new `day_close.*` words EN/AR.
 - Checks: mobile tsc 0, web tsc 0, shared 107, web 183, `tests/test_day_close.py` 13. **Not tapped on a real phone.**
 
-### Roster code `L` = leave — 2027-01-01, NOT PUSHED
+### Roster code `L` = leave — ✅ DEPLOYED `b9f0ece0` (live 2027-01-01 07:22 UTC)
 - Ali: "L is leave". The courier's roster had 56 `L` cells skipped as unknown (men looked free on a day at home).
   `'L': 'leave'` in `SHIFT_CODES` (`app/services/roster_import.py`); test `test_l_is_leave` (fails without it).
 - Checked: January 2027 DID arrive — file at 2026-12-31 20:20 UTC had 396 date columns (2026 + 31 Jan days),
   created 1,178 days for the 45 matched men. 58 of 103 SAP ids are not app users (skipped by design).
 - Takes effect on the courier's NEXT roster file (the current one is already marked read).
 
-### SD / SN shown on every roster screen + "Roster from the courier" line — 2027-01-01, NOT PUSHED
+### SD / SN shown on every roster screen + "Roster from the courier" line — ✅ DEPLOYED `b9f0ece0` + OTA `39081f96-a374-4fcd-98d1-986d8867afdb` (preview)
 - Ali: Hassan (SAP 500807) is SN 1-4 Jan but showed as N. The DATA was right (night + standby=True, checked in the
   Render shell); only 2 screens read the standby mark since 2026-12-02. Now also: phone Team Roster
   (`TeamRosterScreen.tsx`, phone night is navy now — purple = standby), web Dashboard "(SN)", web + phone inspector
@@ -1759,6 +1759,29 @@
   last COURIER day, a hand-typed later day does not count). 4 tests in `test_backlog_overlay.py`. EN/AR `roster_code.*`.
 - One filename hint: `COURIER_FILENAME_HINT` in `roster_import.py`, used by the timer, `flask import-roster` and the line.
 - **Needs push + phone OTA** (phone roster + picker). Not seen in a browser or on a phone yet.
+
+### AI planner step 6 — talking to the planner — 2027-01-01, NOT PUSHED
+- Ali chose 1a 2b 3b. Board: **Ask the planner** button (`AskPlannerButton.tsx`) beside the AI drawer, shown whenever
+  `PLAN_AGENT_ENABLED` is on — in Manual mode too, where it only answers. Telegram: plain words (not a /command) go to
+  the planner ONLY when they are not a command the bot knows (bare `today` / `plan east` still answer as before; an
+  unknown `/word` is still "I do not know that one"); "⏳ thinking" first, the full answer after (1a: chat answers
+  only — weekly/morning reports stay app-only).
+- `app/services/plan_agent/chat.py`: one run of kind `chat` per question (`RUN_KINDS` already had it — no schema
+  change). Facts: this week's jobs with their stored `why` (`plan_reason`) and the crew's short names (Ali,
+  2027-01-01: "yes names" — the weekly head still sends none), the week's ledger, the pool (weekly head's `pool_view`, 80 max), machines down, the person's
+  last 6 questions (24 h). Dates written "Tue 5 Jan": `clean_ai_text` removes any 7+ digit run by design. Fenced like the weekly head; answer cleaned line by line (`clean_ai_text`).
+- 2b: tools `move_job` (the morning check's guard `head_daily._Morning`, unchanged: not started, not locked, today..week
+  end, crew's full shift; the guard gets only jobs from today on) and `star_must_do` (a pending pool order, on NEXT week's plan via `ensure_week`; refused when
+  next week is published). Max 5 changes a question. Manual mode: every tool refused with the reason. Undo (admin) from
+  the AI drawer, as for any run — a chat that changed something becomes the newest run, so it holds the Undo button
+  until undone. On a published week the moved job's crew is told. The drawer lists a chat only when it changed the
+  plan; question-only chats stay the asker's. 3b: `engineer_or_admin_required`; only the asker may read an answer.
+- Routes in `work_plans_agent.py`: `POST /agent/chat` (202, background thread — an answer can outlive the 120 s web
+  timeout), `GET /agent/chat` (my last 20), `GET /agent/chat/<id>`. One open question per person (15 min).
+- 12 tests `tests/test_plan_agent_chat.py` (manual mode, owner check, past-day guard, crew notice, drawer filter each
+  broken -> a test fails), 2 web. EN/AR
+  `planner_chat.*`; run label reuses the existing `plan_agent.kind_chat` ("Your order" / "أمرك").
+- **Not tried with a real AI yet** (only Ollama glm-5.4 works today). Web + backend only, no phone update.
 
 ### Still open
 - **PARKED by Ali 2026-12-28 (do NOT build):** (1) WhatsApp to technicians (no WhatsApp code exists; needs Meta

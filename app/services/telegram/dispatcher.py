@@ -38,7 +38,8 @@ HELP = {
         '/pool — what is waiting in the job box\n'
         '/sap — what changed in SAP that affects the plan\n'
         '/ping — check I am awake\n\n'
-        'Every job carries a #number. That is its handle.'
+        'Every job carries a #number. That is its handle.\n\n'
+        'Or just type a question or an order in plain words — the planner answers.'
     ),
     'ar': (
         'ما يمكنني فعله:\n\n'
@@ -51,7 +52,8 @@ HELP = {
         '/pool — ما ينتظر في صندوق المهام\n'
         '/sap — ما تغيّر في SAP ويؤثر على الخطة\n'
         '/ping — للتأكد أنني أعمل\n\n'
-        'كل مهمة تحمل رقم #. هذا هو معرّفها.'
+        'كل مهمة تحمل رقم #. هذا هو معرّفها.\n\n'
+        'أو اكتب سؤالاً أو طلباً بكلمات عادية — وسيرد المخطِّط.'
     ),
 }
 
@@ -150,7 +152,16 @@ def handle(update, user):
     argument = argument.strip().lower()
 
     try:
-        return _dispatch(command, argument, language, user)
+        chunks = _dispatch(command, argument, language, user)
+        if chunks is not None:
+            return chunks
+        # Not a command the bot knows. Typed with a "/" it stays "I do not
+        # know that one"; plain words go to the planner (AI planner step 6,
+        # Ali 2027-01-01: "1a"). Bare "today" / "plan east" still answer as
+        # before — only words the bot never understood reach the AI.
+        if text.startswith('/'):
+            return [UNKNOWN.get(language, UNKNOWN['en'])]
+        return _ask_the_planner(update, user, text, language)
     except Exception as e:  # noqa: BLE001
         # A crash here would leave Ali staring at a bot that received his
         # message and said nothing, which is indistinguishable from being
@@ -162,6 +173,37 @@ def handle(update, user):
         # with an allowlist of one, so the error itself is the useful answer.
         logger.exception('Telegram command failed: %r', text)
         return [f'/{command} failed: {type(e).__name__}: {e}'[:600]]
+
+
+THINKING = {
+    'en': '⏳ The planner is thinking… (up to a few minutes)',
+    'ar': '⏳ المخطِّط يفكّر… (قد يستغرق بضع دقائق)',
+}
+NOT_A_PLANNER = {
+    'en': 'Only engineers and admins can talk to the planner.',
+    'ar': 'التحدث مع المخطِّط للمهندسين والمشرفين فقط.',
+}
+
+
+def _ask_the_planner(update, user, text, language):
+    """One question to the planner. This runs in the webhook's own thread, so
+    waiting for the AI here blocks nobody; "thinking" goes first so a slow
+    answer never looks like a bot that ignored the message."""
+    from app.services.plan_agent.chat import ask, chat_payload
+    from app.services.telegram.auth import chat_id_of
+    from app.services.telegram.client import TelegramClient
+    from app.utils.roles import PLANNING_ROLES
+
+    if user is None or user.role not in PLANNING_ROLES:
+        return [NOT_A_PLANNER.get(language, NOT_A_PLANNER['en'])]
+    chat_id = chat_id_of(update)
+    if chat_id is not None:
+        TelegramClient().send_message(chat_id, THINKING.get(language, THINKING['en']))
+    try:
+        run = ask(user, text, language, 'telegram')
+    except ValueError as error:
+        return [str(error)]
+    return [chat_payload(run)['answer']]
 
 
 def _dispatch(command, argument, language, user=None):
@@ -204,7 +246,7 @@ def _dispatch(command, argument, language, user=None):
     if command in ('sap', 'alerts'):
         return [_sap_events(language)]
 
-    return [UNKNOWN.get(language, UNKNOWN['en'])]
+    return None  # not a command: handle() decides (UNKNOWN or the planner)
 
 
 POOL_WORDS = {

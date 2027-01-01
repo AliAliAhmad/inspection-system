@@ -93,6 +93,17 @@ export interface SAPImportResponse {
 export type MustDoTarget = { sap_order_number: string } | { defect_id: number };
 
 /** The AI planner's standing switch (2026-12-10). `effective_mode` is what is really in force. */
+/** One question to the planner and its answer (AI planner step 6, 2027-01-01). */
+export interface PlannerChatItem {
+  run_id: number;
+  status: 'running' | 'done' | 'skipped' | 'failed' | 'undone';
+  question: string | null;
+  answer: string | null;
+  changes: Array<{ kind: 'move' | 'star'; job_id?: number; order?: string; date?: string;
+                   week_start?: string; reason?: string }>;
+  asked_at: string | null;
+}
+
 export interface PlanAgentSettings {
   mode: 'manual' | 'ai';
   effective_mode: 'manual' | 'ai';
@@ -1080,6 +1091,21 @@ export const workPlansApi = {
   runAgentNow(weekStart: string) {
     return getApiClient().post<{ status: string; data: { run_id: number; work_plan_id: number; week_start: string } }>(
       '/api/work-plans/agent/run', { week_start: weekStart });
+  },
+
+  /** Engineers and admins: ask the planner. Answers at once with the run; the
+   *  answer itself comes from getPlannerAnswer when it is ready. */
+  askPlanner(message: string) {
+    return getApiClient().post<{ status: string; data: PlannerChatItem }>('/api/work-plans/agent/chat', { message });
+  },
+
+  /** This person's last 20 questions and answers, oldest first. */
+  getPlannerChat() {
+    return getApiClient().get<{ status: string; data: PlannerChatItem[] }>('/api/work-plans/agent/chat');
+  },
+
+  getPlannerAnswer(runId: number) {
+    return getApiClient().get<{ status: string; data: PlannerChatItem }>(`/api/work-plans/agent/chat/${runId}`);
   },
 
   getAgentRuns(planId: number) {

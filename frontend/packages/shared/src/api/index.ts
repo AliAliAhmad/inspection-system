@@ -195,6 +195,7 @@ export type {
   WeekSupervisorsResponse,
   DayGaugeRow,
   PlanAgentSettings,
+  PlannerChatItem,
   PlanAgentProvider,
   PlanAgentProviderName,
   PlanAgentRun,

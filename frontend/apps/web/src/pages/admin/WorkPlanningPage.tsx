@@ -128,6 +128,7 @@ import { DayPills } from '../../components/work-planning/DayPills';
 import { DayGauge } from '../../components/work-planning/DayGauge';
 import { PlanModeToggle, usePlanAgentSettings } from '../../components/work-planning/PlanModeToggle';
 import { AgentRunsButton } from '../../components/work-planning/AgentRunsButton';
+import { AskPlannerButton } from '../../components/work-planning/AskPlannerButton';
 import { FoundOkButton } from '../../components/work-planning/FoundOkButton';
 import { BoardRail, RailButton, RailDivider } from '../../components/work-planning/BoardRail';
 import { BerthCards } from '../../components/work-planning/BerthCards';
@@ -898,7 +899,8 @@ export default function WorkPlanningPage() {
   });
   const isDraft = currentPlan?.status === 'draft';
   // AI planner (2026-12-10): while the agent plans, the buttons that would fight it are off.
-  const aiPlanning = usePlanAgentSettings().data?.effective_mode === 'ai';
+  const agentSettings = usePlanAgentSettings().data;
+  const aiPlanning = agentSettings?.effective_mode === 'ai';
   // Local date, not toISOString() — that converts to UTC first, so between
   // 00:00 and 03:00 Baghdad it reports yesterday.
   const todayISO = dayjs().format('YYYY-MM-DD');
@@ -2979,6 +2981,8 @@ export default function WorkPlanningPage() {
             </Space>
             <div className="wp-view-toggle"><ViewToggle value={viewMode} onChange={setViewMode} /></div>
             {aiPlanning && <AgentRunsButton planId={currentPlan?.id} weekStart={weekStartStr} />}
+            {/* Talk to the planner (step 6, 2027-01-01): also in Manual mode, where it only answers. */}
+            {agentSettings?.enabled && <AskPlannerButton aiMode={aiPlanning} />}
             {/* ONE status pill that never wraps (2026-12-12: "draft become vertical").
                 Red only for a draft week that has begun — the crews see nothing. */}
             {currentPlan && (() => {

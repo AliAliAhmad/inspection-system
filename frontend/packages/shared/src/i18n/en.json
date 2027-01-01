@@ -2533,5 +2533,18 @@
     "covers_to": "covers to {{day}}",
     "ends_soon": "ends in under a week — ask for the next month",
     "never": "No roster file from the courier yet"
+  },
+  "planner_chat": {
+    "button": "Ask the planner",
+    "title": "Talk to the planner",
+    "placeholder": "Ask a question, or give an order (\"put RS109 on Tuesday\")",
+    "send": "Send",
+    "thinking": "The planner is thinking… (up to a few minutes)",
+    "empty": "Ask why a job is on its day, what is left, or tell it what to change.",
+    "manual_note": "The board is in Manual mode: the planner answers but changes nothing.",
+    "changed": "Changed",
+    "moved": "Moved job #{{job}} to {{date}}",
+    "starred": "Starred {{order}} for the week of {{week}}",
+    "failed": "Could not send the question"
   }
 }

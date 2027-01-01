@@ -116,6 +116,14 @@ def list_agent_runs(plan_id):
         raise NotFoundError("Work plan not found")
     runs = (
         PlanAgentRun.query.filter_by(work_plan_id=plan_id)
+        # A chat that only answered is the asker's own (step 6, 2027-01-01); one
+        # that changed the plan is shown to every planner, with its Undo.
+        .filter(
+            db.or_(
+                PlanAgentRun.kind != "chat",
+                PlanAgentRun.status.in_(("done", "undone")),
+            )
+        )
         .order_by(PlanAgentRun.started_at.desc())
         .limit(50)
         .all()
@@ -255,3 +263,67 @@ def put_fleet_rule(equipment_type):
         raise ValidationError(str(error))
     db.session.commit()
     return jsonify({'status': 'success', 'data': row.to_dict()}), 200
+
+
+# ── Step 6: talking to the planner (Ali, 2027-01-01: "1a 2b 3b") ─────────────
+
+def _answer_in_background(run_id):
+    """An AI answer can take minutes and a web request ends at 120 s, so the
+    answer is worked out in its own thread; the board asks for it again."""
+    import threading
+
+    from flask import current_app
+    app = current_app._get_current_object()
+
+    def work():
+        with app.app_context():
+            from app.services.plan_agent.chat import answer
+            try:
+                answer(run_id)
+            finally:
+                db.session.remove()
+
+    threading.Thread(target=work, daemon=True).start()
+
+
+@bp.route('/agent/chat', methods=['POST'])
+@jwt_required()
+def ask_the_planner():
+    """Body: {"message": "..."}. Engineers and admins. Answers at once with the
+    run id; GET /agent/chat/<id> gives the answer when it is ready."""
+    from app.services.plan_agent.chat import chat_payload, start
+
+    user = engineer_or_admin_required()
+    data = request.get_json(silent=True) or {}
+    try:
+        run = start(user, data.get('message'), get_language(), 'web')
+    except ValueError as error:
+        raise ValidationError(str(error))
+    _answer_in_background(run.id)
+    return jsonify({'status': 'success', 'data': chat_payload(run)}), 202
+
+
+@bp.route('/agent/chat', methods=['GET'])
+@jwt_required()
+def my_planner_chat():
+    """This person's last 20 questions and answers, oldest first."""
+    from app.services.plan_agent.chat import chat_payload
+
+    user = engineer_or_admin_required()
+    runs = (PlanAgentRun.query.filter_by(kind='chat', triggered_by_id=user.id)
+            .order_by(PlanAgentRun.id.desc()).limit(20).all())
+    return jsonify({'status': 'success',
+                    'data': [chat_payload(r) for r in reversed(runs)]}), 200
+
+
+@bp.route('/agent/chat/<int:run_id>', methods=['GET'])
+@jwt_required()
+def one_planner_answer(run_id):
+    """One question and its answer — only the person who asked may read it."""
+    from app.services.plan_agent.chat import chat_payload
+
+    user = engineer_or_admin_required()
+    run = db.session.get(PlanAgentRun, run_id)
+    if run is None or run.kind != 'chat' or run.triggered_by_id != user.id:
+        raise NotFoundError('No such question')
+    return jsonify({'status': 'success', 'data': chat_payload(run)}), 200
